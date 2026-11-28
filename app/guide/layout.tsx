@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Business Guide: Add Your Business to Google Maps & Create a Business Email",
+    title: "Small Business Setup Guides: Google Maps, Business Email, Pricing & First Clients",
     description:
-      "Beginner-friendly step-by-step guide to add your business to Google Maps using a Gmail or Google account, create a professional business email, and get ready for online bookings.",
+      "Free beginner guides for small service businesses: get on Google Maps, create a business email, set your prices, accept payments, advertise and win your first clients.",
     keywords: [
-      "add business to google maps",
-      "google business profile",
-      "how to list business on google maps",
+      "small business setup guide",
+      "service business guide",
+      "small business checklist",
       "create business email",
       "google workspace email",
       "small business setup",

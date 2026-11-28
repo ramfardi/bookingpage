@@ -1,44 +1,45 @@
 import type { Metadata } from "next";
 
+const OG_IMAGE = "https://simplebookme.com/images/guide/google/og-google-maps.jpg";
+
 export const metadata: Metadata = {
-  title: "Add Your Business to Google Maps | Small Business Setup Guide",
+  title: "How to Add Your Business to Google Maps (Free Step-by-Step Guide)",
   description:
-    "Step-by-step guide to adding your business to Google Maps using Google Business Profile. Learn how to verify your business, optimize your listing, get reviews, and attract more local customers.",
+    "Add your business to Google Maps for free in about 15 minutes. Real screenshots of each step, verification options, how to hide your home address, fixes for common problems, and how to rank higher.",
   keywords: [
     "add business to Google Maps",
-    "Google Business Profile guide",
-    "how to list business on Google",
-    "Google My Business setup",
-    "local business SEO",
-    "Google Maps business listing",
+    "how to add my business to google maps",
+    "how to get my business on google maps",
+    "put my business on google maps",
+    "Google Business Profile setup",
+    "Google Business verification",
+    "service area business google maps",
   ],
   alternates: {
     canonical: "https://simplebookme.com/guide/google-business",
   },
   openGraph: {
-    title: "Add Your Business to Google Maps",
+    title: "How to Add Your Business to Google Maps (Free Guide)",
     description:
-      "Learn how to create and optimize your Google Business Profile to attract more local customers and improve your visibility on Google Search and Maps.",
+      "Step-by-step with real screenshots: create your Google Business Profile, verify it and start showing up on Google Maps.",
     url: "https://simplebookme.com/guide/google-business",
     siteName: "SimpleBookMe",
     type: "article",
     images: [
       {
-        url: "https://simplebookme.com/images/guide/google/step1.png",
+        url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "Google Business Profile dashboard example",
+        alt: "How to add your business to Google Maps — free step-by-step guide",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Add Your Business to Google Maps",
+    title: "How to Add Your Business to Google Maps (Free Guide)",
     description:
-      "Complete step-by-step guide to setting up and optimizing your Google Business Profile.",
-    images: [
-      "https://simplebookme.com/images/guide/google/step1.png",
-    ],
+      "Step-by-step with real screenshots: create your Google Business Profile, verify it and get found on Google Maps.",
+    images: [OG_IMAGE],
   },
   robots: {
     index: true,
