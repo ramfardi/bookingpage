@@ -6,14 +6,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
 
   title:
-    "Free Pricing Page Generator | Create & Share Your Price List | SimpleBookMe",
+    "Pricing Page Generator | Create & Share Your Price List | 14-Day Free Trial | SimpleBookMe",
 
   description:
-    "Create a professional pricing page for your business in minutes. Add services, prices, descriptions, your logo, and contact details. Share your personalized pricing link with customers. Start with a 14-day free trial.",
+    "Create a professional pricing page for your business in minutes. Add services, prices, descriptions, your logo, and contact details. Share your personalized pricing link with customers. Try it free for 14 days, then keep it for a one-time $9.99 USD.",
 
   keywords: [
     "pricing page generator",
-    "free pricing page generator",
     "online price list maker",
     "service price list generator",
     "business pricing page",

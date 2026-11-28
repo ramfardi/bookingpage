@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Home Services Website & Booking System | SimpleBookMe",
   description:
-    "Create a professional website for your home service business and accept bookings online. Perfect for plumbers, electricians, handymen, HVAC technicians, and home repair professionals. Display services, pricing, and scheduling with no monthly fees.",
+    "Create a professional website for your home service business and accept bookings online. Perfect for plumbers, electricians, handymen, HVAC technicians, and home repair professionals. Display services, pricing, and scheduling. Free to create, no monthly fees.",
 
   keywords: [
     "home services website",

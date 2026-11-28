@@ -141,8 +141,8 @@ export default function HomePage({
                     desc: "Clients book via email with automatic confirmation and calendar invites (.ics).",
                   },
                   {
-                    title: "One-time setup. No monthly fees.",
-                    desc: "Pay once and keep using it — no subscriptions.",
+                    title: "Free booking website.",
+                    desc: "Create and use your booking website for free — no subscription, no card needed.",
                   },
                 ].map((f) => (
                   <motion.div
@@ -201,11 +201,11 @@ export default function HomePage({
                 {[
                   {
                     q: "Do I need to pay monthly?",
-                    a: "No. SimpleBookMe does not charge any recurring monthly fees.",
+                    a: "No. The SimpleBookMe booking website is currently free, with no monthly fees.",
                   },
 				  {
-					  q: "Can I preview and test my website before purchasing?",
-					  a: "Yes. You can preview your custom website, test the booking flow, and make changes before completing your purchase.",
+					  q: "Can I preview and test my website before publishing?",
+					  a: "Yes. You can preview your custom website, test the booking flow, and make changes anytime. The booking website is free.",
 					},
                   {
                     q: "Can I use my existing booking system?",

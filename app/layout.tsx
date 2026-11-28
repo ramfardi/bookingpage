@@ -13,10 +13,10 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
 
   title:
-    "Booking Website with Reminders & Review Follow-Ups | No Monthly Fee | SimpleBookMe",
+    "Free Booking Website with Reminders & Review Follow-Ups | SimpleBookMe",
 
   description:
-    "Create a professional booking website for your service business. Accept appointments online, send booking confirmations, calendar invites and automatic appointment reminders, request Google reviews after appointments, display pricing, availability and portfolios — with no monthly fee.",
+    "Create a professional booking website for your service business. Accept appointments online, send booking confirmations, calendar invites and automatic appointment reminders, request Google reviews after appointments, display pricing, availability and portfolios. Free to create, no monthly fee.",
 
   keywords: [
     // Core booking
@@ -112,7 +112,7 @@ export const metadata: Metadata = {
       "Booking Website with Automatic Reminders & Review Requests | SimpleBookMe",
 
     description:
-      "Accept bookings online, send appointment reminders automatically and request Google reviews after appointments. Build your service business website with no monthly fee.",
+      "Accept bookings online, send appointment reminders automatically and request Google reviews after appointments. Build your service business website for free.",
 
     url: "/",
 
@@ -166,7 +166,7 @@ export const metadata: Metadata = {
       "Booking Website with Automatic Reminders | SimpleBookMe",
 
     description:
-      "Create a booking website that confirms appointments, sends automatic reminders and asks customers for Google reviews. No monthly fee.",
+      "Create a booking website that confirms appointments, sends automatic reminders and asks customers for Google reviews. Free to create.",
 
     images: ["/images/og-home.jpg"],
   },

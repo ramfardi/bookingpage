@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Free Weekly Availability Link Generator | Shareable & Editable Calendar | SimpleBookMe",
+  title: "Shareable Weekly Availability Calendar Link | 14-Day Free Trial | SimpleBookMe",
   description:
-    "Create a dynamic weekly availability calendar and share it with a simple link. Let clients view your schedule, update your hours anytime, and share via Instagram, WhatsApp, or QR code. Perfect for freelancers and service businesses.",
+    "Create an online calendar of your weekly availability and share it as one link in your Instagram bio, WhatsApp or a QR code. Update your hours anytime. Free for 14 days, then a one-time $9.99, no subscription.",
 
   keywords: [
     "availability link generator",
@@ -28,9 +28,9 @@ export const metadata: Metadata = {
   },
 
   openGraph: {
-    title: "Free Weekly Availability Link Generator | SimpleBookMe",
+    title: "Shareable Weekly Availability Calendar Link | SimpleBookMe",
     description:
-      "Generate a shareable availability link with your weekly schedule. Update anytime and let clients easily view when you're available.",
+      "Generate a shareable availability link with your weekly schedule. Update anytime and let clients easily view when you're available. 14-day free trial.",
     url: "https://simplebookme.com/availability",
     siteName: "SimpleBookMe",
     type: "website",

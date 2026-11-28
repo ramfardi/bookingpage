@@ -3,7 +3,43 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import JsonLd from "@/components/JsonLd";
+
+// Shown on the page and as FAQPage structured data; keep both in sync
+// by editing only this list. Answers match the /pricing page.
+const AVAILABILITY_FAQ = [
+  {
+    q: "How do I create an online shareable calendar of my availability?",
+    a: "Pick the days you work, set your start and end time for each day, add your business name and contact details, then click generate. You get a public link that shows your weekly availability and a private edit link to change your hours anytime.",
+  },
+  {
+    q: "Is the availability link free?",
+    a: "You can create it and use it free for 14 days. After that, keep it active with a one-time payment of $9.99 USD. There is no monthly subscription and your link stays the same.",
+  },
+  {
+    q: "Can I put my availability link in my Instagram bio?",
+    a: "Yes. Paste the public link into your Instagram bio, WhatsApp profile, Facebook page or text messages, or turn it into a QR code for flyers and business cards.",
+  },
+  {
+    q: "Can I update my availability after sharing the link?",
+    a: "Yes. Open your private edit link, change your days or hours, and the same public link shows the new schedule right away.",
+  },
+  {
+    q: "What is the difference between an availability link and a booking website?",
+    a: "An availability link shows when you work, and clients contact you to confirm a time. A booking website lets clients choose a service and send a booking request themselves. The SimpleBookMe booking website is free.",
+  },
+];
+
+const AVAILABILITY_FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: AVAILABILITY_FAQ.map((item) => ({
+    "@type": "Question",
+    name: item.q,
+    acceptedAnswer: { "@type": "Answer", text: item.a },
+  })),
+};
+
 const DAYS = [
   "Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday",
 ];
@@ -12,7 +48,6 @@ export default function AvailabilityGeneratorPage() {
   const [selectedDays, setSelectedDays] = useState<string[]>([
     "Monday","Tuesday","Wednesday","Thursday","Friday",
   ]);
-  const router = useRouter();
 
   const [dayTimes, setDayTimes] = useState<
     Record<string, { start: string; end: string }>
@@ -275,13 +310,13 @@ export default function AvailabilityGeneratorPage() {
       <div className="w-full max-w-4xl">
 
         <h1 className="text-4xl font-bold text-gray-900">
-          Weekly Availability Link Generator
+          Shareable Weekly Availability Calendar Link
         </h1>
 
         <p className="mt-4 text-gray-600">
-          Create a shareable weekly availability page for your business. 
-Let clients see when you're available and contact or book instantly.
-          Create your page with a 14-day free trial, then keep it active with a one-time payment.
+          Create an online calendar of your weekly availability and share it as one link.
+          Clients see when you&apos;re available and can contact or book you instantly.
+          Free for 14 days, then keep it active with a one-time $9.99 USD payment. No subscription.
         </p>
 
         {/* INPUT */}
@@ -708,24 +743,51 @@ Let clients see when you're available and contact or book instantly.
     By combining your availability page with tools like QR codes, social media, and direct messaging, you create a seamless experience that turns interest into real bookings.
   </p>
 
+  <h2 className="text-2xl font-semibold text-gray-900">
+    Frequently Asked Questions
+  </h2>
+
+  <dl className="space-y-6">
+    {AVAILABILITY_FAQ.map((item) => (
+      <div key={item.q}>
+        <dt className="font-semibold text-gray-900">{item.q}</dt>
+        <dd className="mt-2">{item.a}</dd>
+      </div>
+    ))}
+  </dl>
+
+  <p>
+    Only need a picture of your week for an Instagram story? Use the free{" "}
+    <Link href="/calendar" className="text-indigo-600 font-medium hover:underline">
+      availability calendar image generator
+    </Link>
+    . Want clients to pick a time themselves? A{" "}
+    <Link href="/setup" className="text-indigo-600 font-medium hover:underline">
+      free booking website
+    </Link>{" "}
+    includes your weekly schedule and booking requests.
+  </p>
+
+  <JsonLd data={AVAILABILITY_FAQ_SCHEMA} />
+
 </div>
         {/* CTA */}
         <div className="mt-16 p-8 bg-gray-50 rounded-2xl text-center">
           <h3 className="text-2xl font-semibold text-gray-900">
-            Need a Booking Website to Attach to Your QR?
+            Want Clients to Book a Time Themselves?
           </h3>
 
           <p className="mt-4 text-gray-600">
-            Create a professional booking website and generate QR codes
-            that allow customers to scan and book instantly.
+            Create a free booking website with your services, weekly schedule
+            and booking requests. No monthly fee.
           </p>
 
-          <button
-            onClick={() => router.push("/setup")}
-            className="mt-6 rounded-xl bg-indigo-600 text-white px-8 py-3 font-semibold hover:bg-indigo-700 transition"
+          <Link
+            href="/setup"
+            className="mt-6 inline-block rounded-xl bg-indigo-600 text-white px-8 py-3 font-semibold hover:bg-indigo-700 transition"
           >
-            Create Your Booking Website
-          </button>
+            Create Your Free Booking Website
+          </Link>
         </div>
       </div>
     </main>

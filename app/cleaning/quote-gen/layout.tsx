@@ -6,14 +6,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
 
   title:
-    "Free Cleaning Quote Generator | Create Your Instant Quote Link | SimpleBookMe",
+    "Cleaning Quote Generator | Create Your Instant Quote Link | 14-Day Free Trial | SimpleBookMe",
 
   description:
-    "Create a professional cleaning quote calculator for your business. Set your own rates, customize services and extras, and share an instant quote link with customers. Start with a 14-day free trial.",
+    "Create a professional cleaning quote calculator for your business. Set your own rates, customize services and extras, and share an instant quote link with customers. Try it free for 14 days, then keep it for a one-time $9.99 USD.",
 
   keywords: [
     "cleaning quote generator",
-    "free cleaning quote generator",
     "cleaning quote calculator",
     "cleaning estimate generator",
     "cleaning business quote generator",

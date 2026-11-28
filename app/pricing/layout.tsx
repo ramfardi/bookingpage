@@ -3,21 +3,21 @@ import { customerPageMetadata } from "@/app/lib/customerMetadata";
 
 // simplebookme.com/pricing
 const marketingMetadata: Metadata = {
-  title: "Affordable Booking Website Pricing | One-Time Fee | SimpleBookMe",
+  title: "Pricing | Free Booking Website, $9.99 One-Time Tools | SimpleBookMe",
   description:
-    "Get a professional booking website for a one-time fee. No subscriptions, no hidden costs. Perfect for small businesses, freelancers, and service providers.",
+    "The SimpleBookMe booking website is free. Availability Page, Pricing Page and Cleaning Quote Generator each include a 14-day free trial, then a one-time $9.99 USD payment. No subscriptions.",
 
   keywords: [
     "booking website pricing",
-    "one-time website fee",
+    "free booking website",
     "no subscription website builder",
     "small business website cost",
     "booking system pricing",
     "affordable booking website",
     "website builder without monthly fee",
     "service business website pricing",
-    "cheap booking website",
-    "one-time payment website builder",
+    "free booking website for small business",
+    "one-time payment business tools",
   ],
 
   alternates: {
@@ -25,9 +25,9 @@ const marketingMetadata: Metadata = {
   },
 
   openGraph: {
-    title: "Affordable Booking Website Pricing | One-Time Fee",
+    title: "SimpleBookMe Pricing | Free Booking Website",
     description:
-      "Create your booking website with a single payment. No recurring fees. Ideal for small businesses and freelancers.",
+      "Create your booking website for free. Optional tools are a one-time $9.99 after a 14-day free trial. No recurring fees.",
     url: "https://simplebookme.com/pricing",
     siteName: "SimpleBookMe",
     type: "website",
@@ -37,7 +37,7 @@ const marketingMetadata: Metadata = {
     card: "summary",
     title: "SimpleBookMe Pricing",
     description:
-      "One-time payment booking website. No subscriptions or hidden fees.",
+      "Free booking website. Optional tools are a one-time $9.99. No subscriptions or hidden fees.",
   },
 
   robots: {

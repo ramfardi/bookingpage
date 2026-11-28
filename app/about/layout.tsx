@@ -5,7 +5,7 @@ import { customerPageMetadata } from "@/app/lib/customerMetadata";
 const marketingMetadata: Metadata = {
   title: "About SimpleBookMe | Booking Website for Small Businesses",
   description:
-    "Learn about SimpleBookMe — an easy-to-use booking website builder for small businesses. Create your own professional appointment booking website in minutes with no monthly fees.",
+    "Learn about SimpleBookMe — an easy-to-use booking website builder for small businesses. Create your own professional appointment booking website in minutes, for free.",
 
   keywords: [
     "SimpleBookMe",

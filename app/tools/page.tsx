@@ -65,7 +65,7 @@ export default function ToolsPage() {
   title: "Availability Calendar & Link Generator",
   link: "/availability",
   description:
-    "Generate a dynamic weekly availability calendar and share it with a simple link. Perfect for freelancers and service businesses to display working hours and accept inquiries."
+    "Generate a dynamic weekly availability calendar and share it with a simple link. Perfect for freelancers and service businesses to display working hours and accept inquiries. 14-day free trial, then a one-time $9.99."
 }
   ];
 
