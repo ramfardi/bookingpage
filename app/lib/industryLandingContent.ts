@@ -29,7 +29,15 @@ export type IndustryLandingContent = {
   h1: string;
   intro: string;
   chips: [string, string]; // shown after the trial chip
-  mockup: {
+  /* Hero visual: a before/after photo slider, or else the booking-page mockup. */
+  heroBeforeAfter?: {
+    before: string;
+    after: string;
+    beforeAlt: string;
+    afterAlt: string;
+    caption?: string;
+  };
+  mockup?: {
     initials: string;
     roundLogo?: boolean;
     name: string;
@@ -249,24 +257,12 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         },
       ],
     },
-    mockup: {
-      initials: "HT",
-      name: "Happy Tails Mobile Grooming",
-      tagline: "Grooming van · comes to your door",
-      visual: {
-        kind: "sizePicker",
-        label: "Your dog's size",
-        options: ["Small", "Medium", "Large"],
-        selected: 1,
-      },
-      services: [
-        { name: "Bath and tidy · 1 h", price: "$55" },
-        { name: "Full groom · 2 h", price: "$85", highlight: true },
-        { name: "Nail trim add-on · 15 min", price: "$15" },
-      ],
-      day: "Tuesday",
-      times: ["8:30 AM", "11:00 AM", "1:30 PM"],
-      selected: 0,
+    heroBeforeAfter: {
+      before: "/images/before.webp",
+      after: "/images/after.webp",
+      beforeAlt: "Before: a Shiba Inu in a pink mask",
+      afterAlt: "After: the same Shiba Inu in a yellow knit hat",
+      caption: "Drag to compare. Your before-and-after photos sit right next to the Book button.",
     },
     why: {
       h2: "Made for groomers with their hands full",

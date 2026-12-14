@@ -1,5 +1,6 @@
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
+import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import {
   planSummary,
   pricingHref,
@@ -94,7 +95,28 @@ export default function IndustryLanding({
         </div>
 
         <div className="flex min-w-0 flex-[1_1_400px] justify-center">
-          <BookingMockup accent={accent} mockup={content.mockup} />
+          {content.heroBeforeAfter ? (
+            <figure className="flex w-full max-w-[400px] flex-col gap-3">
+              <LandingBeforeAfter
+                beforeImage={content.heroBeforeAfter.before}
+                afterImage={content.heroBeforeAfter.after}
+                beforeAlt={content.heroBeforeAfter.beforeAlt}
+                afterAlt={content.heroBeforeAfter.afterAlt}
+                aspectClass="aspect-[2/3]"
+                priority
+                hint
+              />
+              {content.heroBeforeAfter.caption && (
+                <figcaption className="text-center text-sm text-slate-500">
+                  {content.heroBeforeAfter.caption}
+                </figcaption>
+              )}
+            </figure>
+          ) : (
+            content.mockup && (
+              <BookingMockup accent={accent} mockup={content.mockup} />
+            )
+          )}
         </div>
       </section>
 
@@ -344,7 +366,7 @@ function BookingMockup({
   mockup,
 }: {
   accent: IndustryAccent;
-  mockup: IndustryLandingContent["mockup"];
+  mockup: NonNullable<IndustryLandingContent["mockup"]>;
 }) {
   const selectedTime = mockup.times[mockup.selected];
 
