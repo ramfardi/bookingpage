@@ -10,6 +10,7 @@ import imageCompression from "browser-image-compression";
 import { generateSeo } from "@/app/lib/generateSeo";
 import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
+import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 
 
 export default function SitePage({
@@ -1002,6 +1003,21 @@ const galleryImages = (
     </div>
   )}
 </section>
+
+{/* -------- PET GROOMING TOOLS -------- */}
+{customer.templateId === "pet" && (
+  <section className="mb-8">
+    <h3 className="font-medium mb-3">Pet grooming tools</h3>
+    <PetGroomingSettings
+      rebookReminder={customer.rebookReminder}
+      onRebookReminderChange={(rebookReminder) =>
+        setCustomer({ ...customer, rebookReminder })
+      }
+      petQuote={customer.petQuote}
+      onPetQuoteChange={(petQuote) => setCustomer({ ...customer, petQuote })}
+    />
+  </section>
+)}
           {/* -------- ABOUT -------- */}
           <section className="mb-8">
             <h3 className="font-medium mb-3">About</h3>

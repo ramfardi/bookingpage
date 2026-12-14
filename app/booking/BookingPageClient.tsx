@@ -164,6 +164,9 @@ appointment_at: appointmentAt,
   customer_message:
     formData.get("customer_message"),
 
+  pet_name:
+    formData.get("pet_name"),
+
   company:
     formData.get("company"),
 };
@@ -496,6 +499,17 @@ appointment_at: appointmentAt,
             placeholder="Your name (optional)"
             className="w-full border rounded-xl p-3"
           />
+
+          {/* Pet name (pet grooming sites) */}
+          {customerConfig.templateId === "pet" && (
+            <input
+              type="text"
+              name="pet_name"
+              maxLength={50}
+              placeholder="Your pet's name (optional)"
+              className="w-full border rounded-xl p-3"
+            />
+          )}
 
           {/* Customer email */}
           <input

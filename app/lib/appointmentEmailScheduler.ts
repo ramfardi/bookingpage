@@ -47,9 +47,24 @@ const REVIEW_AFTER_START_MS =
   1000;
 
 
-type EmailKind =
+export type EmailKind =
   | "reminder"
-  | "review";
+  | "review"
+  | "rebook"; // pet grooming, see rebookReminders.ts
+
+/*
+ * The fields ensureOneEmail needs from an appointment-like row.
+ */
+export type EmailTarget = Pick<
+  AppointmentAutomationRow,
+  "event_uid" | "site_id" | "customer_email" | "appointment_at"
+>;
+
+const EMAIL_TAGS: Record<EmailKind, string> = {
+  reminder: "appointment_reminder",
+  review: "appointment_review",
+  rebook: "appointment_rebook",
+};
 
 
 type EmailQuotaReservation = {
@@ -130,7 +145,7 @@ type ConfirmedAppointmentInput = {
    BASIC HELPERS
 ===================================================== */
 
-function escapeHtml(
+export function escapeHtml(
   value: string
 ) {
   return value
@@ -152,7 +167,7 @@ function sanitizeEmailDisplayName(
     .slice(0, 100);
 }
 
-function validUrl(
+export function validUrl(
   value?: string | null
 ) {
   if (!value) {
@@ -194,7 +209,7 @@ function isInsideResendWindow(
    LOAD BUSINESS CONFIG
 ===================================================== */
 
-async function loadBusiness(
+export async function loadBusiness(
   siteId: string
 ) {
   const {
@@ -783,7 +798,7 @@ function buildReviewEmail({
    CANCEL OLD SCHEDULED EMAIL DURING RESCHEDULE
 ===================================================== */
 
-async function prepareOldEmailForReplacement({
+export async function prepareOldEmailForReplacement({
   resendId,
   quotaCounted,
 }: {
@@ -887,19 +902,26 @@ async function prepareOldEmailForReplacement({
    CREATE ONE AUTOMATIC EMAIL
 ===================================================== */
 
-async function ensureOneEmail({
+export async function ensureOneEmail({
   row,
   customer,
   kind,
   sendAt,
   currentResendId,
   quotaCounted,
+  buildEmail,
 }: {
-  row: AppointmentAutomationRow;
+  row: EmailTarget;
 
   customer: CustomerConfig;
 
   kind: EmailKind;
+
+  /*
+   * Called after the window checks and before quota is reserved,
+   * so invalid stored data never leaves a reserved unit behind.
+   */
+  buildEmail: () => { subject: string; html: string };
 
   sendAt: Date;
 
@@ -964,9 +986,7 @@ async function ensureOneEmail({
   // Resolve and validate timezone-dependent content before reserving quota.
   // Invalid stored time/zone data must not leave a newly reserved unit behind.
   const email =
-    kind === "reminder"
-      ? buildReminderEmail({ row, customer })
-      : buildReviewEmail({ row, customer });
+    buildEmail();
 
   let counted =
     quotaCounted;
@@ -1138,9 +1158,7 @@ const emailPayload = {
           "category",
 
         value:
-          kind === "reminder"
-            ? "appointment_reminder"
-            : "appointment_review",
+          EMAIL_TAGS[kind],
       },
     ],
 
@@ -1290,6 +1308,9 @@ export async function ensureAppointmentEmails(
       kind:
         "reminder",
 
+      buildEmail: () =>
+        buildReminderEmail({ row, customer }),
+
       sendAt:
         new Date(
           row.reminder_at
@@ -1362,6 +1383,9 @@ export async function ensureAppointmentEmails(
 
       kind:
         "review",
+
+      buildEmail: () =>
+        buildReviewEmail({ row, customer }),
 
       sendAt:
         new Date(

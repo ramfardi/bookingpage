@@ -13,6 +13,10 @@ export type MockupVisual =
   | { kind: "sizePicker"; label: string; options: string[]; selected: number }
   | { kind: "portfolio"; colors: string[] };
 
+export type SpotlightPreview =
+  | { kind: "email"; subject: string; lines: string[]; button: string }
+  | { kind: "estimate"; rows: [string, string][]; total: string; note: string };
+
 export type IndustryLandingContent = {
   meta: {
     title: string;
@@ -35,6 +39,18 @@ export type IndustryLandingContent = {
     day: string;
     times: string[];
     selected: number;
+  };
+  /* Optional highlight of industry-only features, shown after the hero. */
+  spotlight?: {
+    eyebrow: string;
+    h2: string;
+    intro: string;
+    items: {
+      title: string;
+      text: string;
+      points: string[];
+      preview: SpotlightPreview;
+    }[];
   };
   why: { h2: string; intro: string; cards: { title: string; text: string }[] };
   how: { h2: string; steps: { title: string; text: string }[] };
@@ -163,26 +179,76 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
 
   "pet-grooming": {
     meta: {
-      title: "Booking Website for Mobile Pet Groomers | SimpleBookMe",
+      title: "Dog Grooming Booking Software with Rebook Reminders | SimpleBookMe",
       description:
-        "Booking page for mobile and home-based dog groomers: services by size, open slots and automatic reminders.",
+        "Online booking for mobile and home-based dog groomers, with automatic rebook reminders and an instant price estimate by size, coat and add-ons.",
       keywords: [
+        "dog grooming booking software",
+        "mobile dog grooming software",
+        "pet grooming scheduling software",
+        "dog grooming rebooking reminders",
+        "dog grooming price calculator",
+        "dog grooming price estimate",
         "dog grooming booking website",
         "mobile pet grooming booking app",
-        "pet grooming scheduling software",
         "dog groomer website builder",
         "pet grooming online booking",
-        "home dog grooming booking page",
+        "home dog grooming business software",
       ],
       ogDescription:
-        "Pet parents pick the right service for their dog, choose an open slot and get reminders on their own. No marketplace in between.",
+        "Owners book online, get an instant price estimate for their dog, and get a reminder when it's time for the next groom. Built for mobile and home-based groomers.",
     },
     badge: "for groomers",
     eyebrow: "For mobile and home-based groomers",
     h1: "Fill your calendar without answering every text.",
     intro:
-      "Pet parents pick the right service for their dog, choose an open slot and get reminders on their own. They book you directly, with no marketplace in between.",
-    chips: ["Your clients stay yours", "Looks right on any phone"],
+      "Pet parents get an instant price for their dog, pick an open slot and get a reminder when the next groom is due. They book you directly, with no marketplace in between.",
+    chips: ["Automatic rebook reminders", "Instant price estimates"],
+    spotlight: {
+      eyebrow: "Made for grooming",
+      h2: "Two tools generic booking apps don't give groomers",
+      intro:
+        "Repeat visits and \"how much for my dog?\" are most of your business. These two handle both for you. Turn either one on or off anytime.",
+      items: [
+        {
+          title: "Rebook reminders that bring them back",
+          text: "Most dogs need a groom every 4 to 8 weeks, but owners forget. A week before each pet is due, the owner gets an email with a button to book again.",
+          points: [
+            "Set your usual interval, from 3 to 12 weeks",
+            "Uses the pet's name, so it feels personal",
+            "Skipped if the owner has already rebooked",
+          ],
+          preview: {
+            kind: "email",
+            subject: "Bella is almost due for a groom 🐾",
+            lines: [
+              "Hi Sarah,",
+              "It's been about 5 weeks since Bella's last visit with Happy Tails Mobile Grooming, so Bella will be due for a groom next week.",
+            ],
+            button: "Book the next groom",
+          },
+        },
+        {
+          title: "Instant price estimates by size and coat",
+          text: "Owners pick their dog's size, the service, coat condition and add-ons, and see an estimated price before they message you. The request lands in your inbox.",
+          points: [
+            "Your prices for each size, coat and add-on",
+            "Extra charge for tangles or matting, set by you",
+            "Fewer \"how much?\" texts, fewer surprises at the van",
+          ],
+          preview: {
+            kind: "estimate",
+            rows: [
+              ["Full groom · Medium (21–50 lb)", "$80"],
+              ["Coat: some tangles", "+$15"],
+              ["Nail trim", "+$15"],
+            ],
+            total: "$110",
+            note: "Estimate only · the groomer confirms the final price",
+          },
+        },
+      ],
+    },
     mockup: {
       initials: "HT",
       name: "Happy Tails Mobile Grooming",
@@ -209,7 +275,7 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
       cards: [
         {
           title: "A price for every size and coat",
-          text: "List each service with its price and time, so a doodle and a chihuahua don't book the same slot.",
+          text: "Set prices by size, coat condition and add-on, so a doodle and a chihuahua never get the same quote.",
         },
         {
           title: "Days that match your route",
@@ -269,7 +335,15 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         },
         {
           q: "Can I charge differently for big or matted dogs?",
-          a: "Yes. List separate services by size or coat, or let owners request a quote for special cases.",
+          a: "Yes. The price estimate uses your own price for each size, plus the extra charge you set for tangles or matting. Owners see it before they book.",
+        },
+        {
+          q: "How do rebook reminders work?",
+          a: "You choose how often most pets come back, like every 6 weeks. After you confirm an appointment, the owner automatically gets an email a week before their pet is due, with a button to book again. If they rebook sooner, the reminder is skipped.",
+        },
+        {
+          q: "Can I turn the price estimate or reminders off?",
+          a: "Yes. Both are optional. Switch either one on or off, and change your prices or interval, in your website editor anytime.",
         },
         {
           q: "What if an owner needs to change the time?",

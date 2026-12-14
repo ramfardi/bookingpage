@@ -4,6 +4,7 @@ import {
   ensureAppointmentEmails,
   type AppointmentAutomationRow,
 } from "@/app/lib/appointmentEmailScheduler";
+import { scheduleDueRebookReminders } from "@/app/lib/rebookReminders";
 import { getSupabase } from "@/app/lib/supabase";
 
 const supabase = getSupabase();
@@ -99,11 +100,24 @@ export async function GET(request: Request) {
     }
   }
 
+  /*
+   * Pet grooming rebook reminders entering the window.
+   * Isolated so a problem here never affects the emails above.
+   */
+  let rebook = { found: 0, processed: 0, failed: 0 };
+
+  try {
+    rebook = await scheduleDueRebookReminders(cutoff);
+  } catch (error) {
+    console.error("Daily rebook reminder scheduling error:", error);
+  }
+
   return Response.json({
     success: true,
     checkedAt: now.toISOString(),
     found: appointments.size,
     processed,
     failed,
+    rebook,
   });
 }

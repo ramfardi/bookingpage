@@ -186,6 +186,7 @@ const {
   customer_email,
   customer_name,
   customer_message,
+  pet_name,
   company,
 } = body;
 
@@ -251,11 +252,27 @@ const {
       .trim()
       .slice(0, 100);
 
-    const cleanCustomerMessage = String(
+    const rawCustomerMessage = String(
       customer_message ?? ""
     )
       .trim()
       .slice(0, 1000);
+
+    /*
+     * Pet grooming sites ask for the pet's name. It goes in the
+     * signed token (for the rebook reminder) and at the top of the
+     * message, so the groomer sees it in every booking email.
+     */
+    const cleanPetName = String(pet_name ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 50);
+
+    const cleanCustomerMessage = cleanPetName
+      ? [`Pet: ${cleanPetName}`, rawCustomerMessage]
+          .filter(Boolean)
+          .join("\n")
+      : rawCustomerMessage;
 
     if (
       !cleanCustomerKey ||
@@ -493,6 +510,9 @@ const token = signToken({
 
   customer_message:
     cleanCustomerMessage,
+
+  pet_name:
+    cleanPetName,
 
   eventUID,
 });

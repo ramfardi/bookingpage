@@ -9,6 +9,7 @@ import { getSupabase } from "@/app/lib/supabase";
 import {
   syncConfirmedAppointment,
 } from "@/app/lib/appointmentEmailScheduler";
+import { syncRebookReminder } from "@/app/lib/rebookReminders";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -1343,6 +1344,25 @@ try {
     "Appointment automation setup failed:",
     automationError
   );
+}
+
+/* =====================================================
+   PET GROOMING REBOOK REMINDER (only if the site has it on)
+===================================================== */
+
+try {
+  await syncRebookReminder({
+    eventUID: String(data.eventUID),
+    siteId: String(data.siteId),
+    customerEmail: String(data.customer_email).trim(),
+    customerName: String(data.customer_name || "").trim().slice(0, 100),
+    petName: String(data.pet_name || "").trim().slice(0, 50),
+    service: String(data.service).trim(),
+    appointmentAt: normalizedAppointmentAt,
+  });
+} catch (rebookError) {
+  // Never undo a valid confirmation because of the rebook reminder.
+  console.error("Rebook reminder setup failed:", rebookError);
 }
 
     return createMessageResponse({

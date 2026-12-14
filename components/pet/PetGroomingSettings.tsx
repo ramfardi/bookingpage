@@ -1,0 +1,382 @@
+"use client";
+
+import {
+  DEFAULT_PET_QUOTE,
+  DEFAULT_REBOOK_REMINDER,
+  REBOOK_WEEK_OPTIONS,
+  newOptionId,
+  type PetQuoteConfig,
+  type RebookReminderConfig,
+} from "@/app/lib/petGrooming";
+
+/*
+ * Pet grooming options, shown in setup and in the website editor for
+ * pet sites: rebook reminders and the grooming estimate calculator.
+ * Each can be turned on or off by the business.
+ */
+
+const input =
+  "w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
+const priceInput = `${input} w-24 shrink-0`;
+const removeButton =
+  "shrink-0 rounded-lg px-2 py-1 text-sm text-gray-400 hover:bg-red-50 hover:text-red-600";
+const addButton = "text-sm font-medium text-teal-700 hover:text-teal-900";
+
+function num(value: string): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+export default function PetGroomingSettings({
+  rebookReminder,
+  onRebookReminderChange,
+  petQuote,
+  onPetQuoteChange,
+}: {
+  rebookReminder?: RebookReminderConfig;
+  onRebookReminderChange: (next: RebookReminderConfig) => void;
+  petQuote?: PetQuoteConfig;
+  onPetQuoteChange: (next: PetQuoteConfig) => void;
+}) {
+  const rebook = rebookReminder ?? { ...DEFAULT_REBOOK_REMINDER, enabled: false };
+  const quote = petQuote ?? { ...DEFAULT_PET_QUOTE, enabled: false };
+
+  function setQuote(patch: Partial<PetQuoteConfig>) {
+    onPetQuoteChange({ ...quote, ...patch });
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* ---------------- REBOOK REMINDERS ---------------- */}
+      <div className="rounded-2xl border bg-white p-4 space-y-3">
+        <div>
+          <h3 className="font-semibold">Rebook reminders</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            A week before a pet is due for the next groom, the owner gets an
+            email with a button to book again. Sent automatically after you
+            confirm an appointment.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={rebook.enabled}
+            onChange={(e) =>
+              onRebookReminderChange({ ...rebook, enabled: e.target.checked })
+            }
+          />
+          <span>Send rebook reminders</span>
+        </label>
+
+        {rebook.enabled && (
+          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+            Most pets come back every
+            <select
+              className="rounded-lg border border-gray-300 p-2 text-sm"
+              value={rebook.weeks}
+              onChange={(e) =>
+                onRebookReminderChange({ ...rebook, weeks: Number(e.target.value) })
+              }
+            >
+              {REBOOK_WEEK_OPTIONS.map((weeks) => (
+                <option key={weeks} value={weeks}>
+                  {weeks} weeks
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {/* ---------------- GROOMING ESTIMATE ---------------- */}
+      <div className="rounded-2xl border bg-white p-4 space-y-4">
+        <div>
+          <h3 className="font-semibold">Grooming price estimate</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Adds a &quot;Get a price estimate&quot; button to your website.
+            Owners pick their dog&apos;s size, service, coat condition and
+            add-ons, see an estimated price and send you the request.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={quote.enabled}
+            onChange={(e) => setQuote({ enabled: e.target.checked })}
+          />
+          <span>Show the price estimate on my website</span>
+        </label>
+
+        {quote.enabled && (
+          <div className="space-y-5">
+            {/* Sizes */}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-800">
+                Full-groom price by size
+              </legend>
+              {quote.sizes.map((size, i) => (
+                <div key={size.id} className="flex items-center gap-2">
+                  <input
+                    className={input}
+                    value={size.label}
+                    placeholder="Size"
+                    onChange={(e) =>
+                      setQuote({
+                        sizes: quote.sizes.map((s, j) =>
+                          j === i ? { ...s, label: e.target.value } : s
+                        ),
+                      })
+                    }
+                  />
+                  <input
+                    className={priceInput}
+                    type="number"
+                    min={0}
+                    value={size.price}
+                    aria-label={`${size.label} price`}
+                    onChange={(e) =>
+                      setQuote({
+                        sizes: quote.sizes.map((s, j) =>
+                          j === i ? { ...s, price: num(e.target.value) } : s
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={removeButton}
+                    disabled={quote.sizes.length <= 1}
+                    onClick={() =>
+                      setQuote({ sizes: quote.sizes.filter((_, j) => j !== i) })
+                    }
+                    aria-label="Remove size"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className={addButton}
+                onClick={() =>
+                  setQuote({
+                    sizes: [
+                      ...quote.sizes,
+                      { id: newOptionId(), label: "New size", price: 0 },
+                    ],
+                  })
+                }
+              >
+                + Add size
+              </button>
+            </fieldset>
+
+            {/* Services */}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-800">
+                Services (% of the full-groom price)
+              </legend>
+              {quote.services.map((service, i) => (
+                <div key={service.id} className="flex items-center gap-2">
+                  <input
+                    className={input}
+                    value={service.name}
+                    placeholder="Service"
+                    onChange={(e) =>
+                      setQuote({
+                        services: quote.services.map((s, j) =>
+                          j === i ? { ...s, name: e.target.value } : s
+                        ),
+                      })
+                    }
+                  />
+                  <input
+                    className={priceInput}
+                    type="number"
+                    min={0}
+                    max={300}
+                    value={service.percent}
+                    aria-label={`${service.name} percent`}
+                    onChange={(e) =>
+                      setQuote({
+                        services: quote.services.map((s, j) =>
+                          j === i ? { ...s, percent: num(e.target.value) } : s
+                        ),
+                      })
+                    }
+                  />
+                  <span className="text-sm text-gray-500">%</span>
+                  <button
+                    type="button"
+                    className={removeButton}
+                    disabled={quote.services.length <= 1}
+                    onClick={() =>
+                      setQuote({
+                        services: quote.services.filter((_, j) => j !== i),
+                      })
+                    }
+                    aria-label="Remove service"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className={addButton}
+                onClick={() =>
+                  setQuote({
+                    services: [
+                      ...quote.services,
+                      { id: newOptionId(), name: "New service", percent: 100 },
+                    ],
+                  })
+                }
+              >
+                + Add service
+              </button>
+            </fieldset>
+
+            {/* Coat */}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-800">
+                Coat condition (extra charge)
+              </legend>
+              {quote.coats.map((coat, i) => (
+                <div key={coat.id} className="flex items-center gap-2">
+                  <input
+                    className={input}
+                    value={coat.label}
+                    placeholder="Coat condition"
+                    onChange={(e) =>
+                      setQuote({
+                        coats: quote.coats.map((c, j) =>
+                          j === i ? { ...c, label: e.target.value } : c
+                        ),
+                      })
+                    }
+                  />
+                  <input
+                    className={priceInput}
+                    type="number"
+                    min={0}
+                    value={coat.surcharge}
+                    aria-label={`${coat.label} extra charge`}
+                    onChange={(e) =>
+                      setQuote({
+                        coats: quote.coats.map((c, j) =>
+                          j === i ? { ...c, surcharge: num(e.target.value) } : c
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={removeButton}
+                    disabled={quote.coats.length <= 1}
+                    onClick={() =>
+                      setQuote({ coats: quote.coats.filter((_, j) => j !== i) })
+                    }
+                    aria-label="Remove coat condition"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className={addButton}
+                onClick={() =>
+                  setQuote({
+                    coats: [
+                      ...quote.coats,
+                      { id: newOptionId(), label: "New condition", surcharge: 0 },
+                    ],
+                  })
+                }
+              >
+                + Add coat condition
+              </button>
+            </fieldset>
+
+            {/* Add-ons */}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-800">Add-ons</legend>
+              {quote.addons.map((addon, i) => (
+                <div key={addon.id} className="flex items-center gap-2">
+                  <input
+                    className={input}
+                    value={addon.label}
+                    placeholder="Add-on"
+                    onChange={(e) =>
+                      setQuote({
+                        addons: quote.addons.map((a, j) =>
+                          j === i ? { ...a, label: e.target.value } : a
+                        ),
+                      })
+                    }
+                  />
+                  <input
+                    className={priceInput}
+                    type="number"
+                    min={0}
+                    value={addon.price}
+                    aria-label={`${addon.label} price`}
+                    onChange={(e) =>
+                      setQuote({
+                        addons: quote.addons.map((a, j) =>
+                          j === i ? { ...a, price: num(e.target.value) } : a
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={removeButton}
+                    onClick={() =>
+                      setQuote({ addons: quote.addons.filter((_, j) => j !== i) })
+                    }
+                    aria-label="Remove add-on"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className={addButton}
+                onClick={() =>
+                  setQuote({
+                    addons: [
+                      ...quote.addons,
+                      { id: newOptionId(), label: "New add-on", price: 0 },
+                    ],
+                  })
+                }
+              >
+                + Add add-on
+              </button>
+            </fieldset>
+
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              Currency
+              <select
+                className="rounded-lg border border-gray-300 p-2 text-sm"
+                value={quote.currency}
+                onChange={(e) => setQuote({ currency: e.target.value })}
+              >
+                {["USD", "CAD", "GBP", "EUR", "AUD", "NZD"].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

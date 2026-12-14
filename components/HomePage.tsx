@@ -26,6 +26,7 @@ import { FaInstagram, FaTiktok, FaLinkedin } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
+import PetQuoteModal from "@/components/pet/PetQuoteModal";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -62,6 +63,7 @@ export default function HomePage({
   );
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [petQuoteOpen, setPetQuoteOpen] = useState(false);
 
   const [quoteSubmitting, setQuoteSubmitting] =
     useState(false);
@@ -233,6 +235,15 @@ const customerConfig =
 
 const instantQuoteEnabled =
   customerConfig?.instantQuote?.enabled === true;
+
+// Pet grooming sites: price estimate by size, coat and add-ons.
+const petQuote =
+  customerConfig?.petQuote?.enabled &&
+  customerConfig.petQuote.sizes?.length &&
+  customerConfig.petQuote.services?.length &&
+  customerConfig.petQuote.coats?.length
+    ? customerConfig.petQuote
+    : null;
 
 
 function handleBookAppointment() {
@@ -542,6 +553,16 @@ return (
       Book appointment
     </button>
 
+    {petQuote && (
+      <button
+        type="button"
+        onClick={() => setPetQuoteOpen(true)}
+        className="bg-white text-indigo-700 border border-indigo-200 px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-50 transition shadow-lg"
+      >
+        Get a price estimate
+      </button>
+    )}
+
     {instantQuoteEnabled && (
       <button
         type="button"
@@ -845,6 +866,19 @@ return (
       </a>
     </div>
   </footer>
+)}
+
+{/* PET GROOMING PRICE ESTIMATE */}
+{mode === "client" && petQuoteOpen && petQuote && customerConfig && (
+  <PetQuoteModal
+    customer={customerConfig}
+    quote={petQuote}
+    onClose={() => setPetQuoteOpen(false)}
+    onBook={() => {
+      setPetQuoteOpen(false);
+      handleBookAppointment();
+    }}
+  />
 )}
 
 {/* INSTANT QUOTE MODAL */}

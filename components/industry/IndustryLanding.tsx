@@ -10,6 +10,7 @@ import {
 import type {
   IndustryLandingContent,
   MockupVisual,
+  SpotlightPreview,
 } from "@/app/lib/industryLandingContent";
 
 /*
@@ -96,6 +97,11 @@ export default function IndustryLanding({
           <BookingMockup accent={accent} mockup={content.mockup} />
         </div>
       </section>
+
+      {/* ================= INDUSTRY-ONLY FEATURES ================= */}
+      {content.spotlight && (
+        <Spotlight accent={accent} spotlight={content.spotlight} />
+      )}
 
       {/* ================= WHY ================= */}
       <section className="border-y border-slate-200 bg-white">
@@ -217,6 +223,116 @@ export default function IndustryLanding({
           </span>
         </div>
       </section>
+    </div>
+  );
+}
+
+/* ---------------- industry-only features ---------------- */
+
+function Spotlight({
+  accent,
+  spotlight,
+}: {
+  accent: IndustryAccent;
+  spotlight: NonNullable<IndustryLandingContent["spotlight"]>;
+}) {
+  return (
+    <section className="border-t border-slate-200 bg-white">
+      <div className={`${CONTAINER} flex flex-col gap-10 py-20`}>
+        <div className="flex max-w-2xl flex-col gap-3">
+          <span
+            className={`text-sm font-semibold uppercase tracking-widest ${accent.text}`}
+          >
+            {spotlight.eyebrow}
+          </span>
+          <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+            {spotlight.h2}
+          </h2>
+          <p className="text-lg text-slate-700">{spotlight.intro}</p>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {spotlight.items.map((item) => (
+            <div
+              key={item.title}
+              className="flex flex-col gap-5 rounded-3xl border border-slate-200 bg-stone-50 p-7"
+            >
+              <div className="flex flex-col gap-2">
+                <h3 className="text-2xl font-bold tracking-tight">{item.title}</h3>
+                <p className="text-base text-slate-600">{item.text}</p>
+              </div>
+              <ul className="flex flex-col gap-2 text-[15px]">
+                {item.points.map((point) => (
+                  <li key={point} className="flex gap-2.5">
+                    <span aria-hidden="true" className={`font-bold ${accent.text}`}>
+                      ✓
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+              <SpotlightPreviewCard accent={accent} preview={item.preview} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SpotlightPreviewCard({
+  accent,
+  preview,
+}: {
+  accent: IndustryAccent;
+  preview: SpotlightPreview;
+}) {
+  if (preview.kind === "email") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mt-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="border-b border-slate-100 px-5 py-3 text-sm">
+          <span className="text-slate-500">Subject: </span>
+          <span className="font-semibold">{preview.subject}</span>
+        </div>
+        <div className="flex flex-col gap-2 px-5 py-4 text-sm text-slate-700">
+          {preview.lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <span
+            className={`mt-2 w-fit rounded-lg px-4 py-2 font-semibold text-white ${accent.bg}`}
+          >
+            {preview.button}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+    >
+      <div className="flex flex-col gap-1.5 px-5 py-4 text-sm text-slate-700">
+        {preview.rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-3">
+            <span>{label}</span>
+            <span>{value}</span>
+          </div>
+        ))}
+      </div>
+      <div className={`flex items-center justify-between px-5 py-3 ${accent.soft}`}>
+        <span className={`text-sm font-semibold ${accent.softText}`}>
+          Estimated price
+        </span>
+        <span className={`text-2xl font-extrabold ${accent.softText}`}>
+          {preview.total}
+        </span>
+      </div>
+      <p className="px-5 py-2 text-xs text-slate-500">{preview.note}</p>
     </div>
   );
 }

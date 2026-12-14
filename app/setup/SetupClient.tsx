@@ -13,6 +13,13 @@ import {
   type IndustrySlug,
   type TemplateId,
 } from "@/app/lib/industries";
+import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
+import {
+  DEFAULT_PET_QUOTE,
+  DEFAULT_REBOOK_REMINDER,
+  type PetQuoteConfig,
+  type RebookReminderConfig,
+} from "@/app/lib/petGrooming";
 
 const scheduleDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -322,6 +329,12 @@ const [booking, setBooking] = useState<{
 const [instantQuote, setInstantQuote] = useState({
   enabled: false,
 });
+
+// Pet grooming tools (only saved for the "pet" template). On by default.
+const [rebookReminder, setRebookReminder] =
+  useState<RebookReminderConfig>(DEFAULT_REBOOK_REMINDER);
+const [petQuote, setPetQuote] =
+  useState<PetQuoteConfig>(DEFAULT_PET_QUOTE);
 
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
@@ -767,6 +780,7 @@ heroImage,
 
     booking,
 	instantQuote,
+    ...(templateId === "pet" ? { rebookReminder, petQuote } : {}),
     deposit,
     schedule,
     testimonials,
@@ -1789,6 +1803,19 @@ if (createdSiteId && createdSubdomain) {
 			</div>
 		  )}
 		</div>
+
+		{/* ---------------- PET GROOMING ---------------- */}
+		{templateId === "pet" && (
+		  <div className="space-y-4 border-t pt-8">
+			<h2 className="text-xl font-semibold">Pet grooming tools</h2>
+			<PetGroomingSettings
+			  rebookReminder={rebookReminder}
+			  onRebookReminderChange={setRebookReminder}
+			  petQuote={petQuote}
+			  onPetQuoteChange={setPetQuote}
+			/>
+		  </div>
+		)}
 			
 		  </section>
 		)}

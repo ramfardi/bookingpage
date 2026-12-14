@@ -1,5 +1,7 @@
 // app/lib/customerConfig.ts
 
+import type { PetQuoteConfig, RebookReminderConfig } from "./petGrooming";
+
 export type PricingRow = {
   id: string;          // stable key for React & future edits
   name: string;        // service name (e.g. "Haircut")
@@ -87,6 +89,10 @@ export type CustomerConfig = {
 instantQuote?: {
   enabled: boolean;
 };
+
+  // Pet grooming (templateId "pet"), see app/lib/petGrooming.ts.
+  rebookReminder?: RebookReminderConfig;
+  petQuote?: PetQuoteConfig;
 
   email?: {
     bookingNotifications?: string;

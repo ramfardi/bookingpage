@@ -107,8 +107,9 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
     },
     features: [
       "Your own booking page and link",
-      "Services by size and coat, with prices and durations",
-      "Quote requests for special cases",
+      "Automatic rebook reminders when each pet is due",
+      "Instant price estimates by size, coat and add-ons",
+      "Services with prices and durations",
       "Weekly hours that match your route",
       "Photo gallery and before-and-after slider",
       "Email confirmations, calendar invite and reminder the day before",
