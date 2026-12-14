@@ -1,7 +1,9 @@
 export const runtime = "nodejs";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { verifyToken } from "@/app/lib/bookingTokens";
+import { signToken, verifyToken } from "@/app/lib/bookingTokens";
+import { getServiceDuration } from "@/app/lib/bookingSlots";
+import { findConflict } from "@/app/lib/bookingConflicts";
 import { createICS } from "@/app/lib/calendar";
 import { Temporal } from "@js-temporal/polyfill";
 import { Resend } from "resend";
@@ -161,11 +163,13 @@ function createMessageResponse({
   message,
   status = 200,
   detail,
+  action,
 }: {
   title: string;
   message: string;
   status?: number;
   detail?: string;
+  action?: { label: string; href: string };
 }) {
   return new Response(
     `
@@ -233,6 +237,19 @@ function createMessageResponse({
                     "
                   >
                     ${escapeHtml(detail)}
+                  </p>
+                `
+                : ""
+            }
+
+            ${
+              action
+                ? `
+                  <p style="margin-top:22px;margin-bottom:0;">
+                    <a
+                      href="${escapeHtml(action.href)}"
+                      style="display:inline-block;padding:11px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;"
+                    >${escapeHtml(action.label)}</a>
                   </p>
                 `
                 : ""
@@ -474,6 +491,59 @@ if (businessTimeZone) {
 }
 // Sites without a timezone retain the existing floating calendar behavior.
 
+/* =====================
+   Double-booking check
+   Another confirmed appointment overlapping this one (its service
+   duration, default 1 hour) stops the confirmation unless the owner
+   chooses "Confirm anyway" (e.g. two staff members).
+===================== */
+
+const durationMinutes = getServiceDuration(customer, cleanService);
+const requestedStartMs = new Date(normalizedAppointmentAt).getTime();
+const confirmAnyway = new URL(req.url).searchParams.get("force") === "1";
+
+if (!Number.isNaN(requestedStartMs) && !confirmAnyway) {
+  const conflict = await findConflict(
+    cleanSiteId,
+    customer,
+    requestedStartMs,
+    durationMinutes,
+    cleanEventUID
+  );
+
+  if (conflict) {
+    const forceUrl = new URL(req.url);
+    forceUrl.searchParams.set("force", "1");
+
+    return createMessageResponse({
+      title: "This time is already booked",
+      message: `You already confirmed another appointment${
+        conflict.service ? ` (${conflict.service})` : ""
+      } that overlaps ${appointmentDate} at ${appointmentTime}. This request has not been confirmed.`,
+      detail:
+        "Reply to the client to suggest another time, or confirm anyway if you can take both.",
+      action: { label: "Confirm anyway", href: forceUrl.toString() },
+      status: 409,
+    });
+  }
+}
+
+/* Owner-only link in the confirmation email: frees the time again. */
+const cancelUrl =
+  `${process.env.NEXT_PUBLIC_BASE_URL ?? "https://simplebookme.com"}/api/booking/cancel?token=` +
+  encodeURIComponent(
+    signToken({
+      action: "cancel",
+      siteId: cleanSiteId,
+      eventUID: cleanEventUID,
+      service: cleanService,
+      date: appointmentDate,
+      time: appointmentTime,
+      customer_email: clientEmail,
+      customer_name: String(customer_name ?? "").trim().slice(0, 100),
+    })
+  );
+
 const senderName =
   sanitizeEmailDisplayName(
     customer.businessName || "Booking"
@@ -568,8 +638,9 @@ const safeBusinessContactPhone =
        Calendar
     ===================== */
 
+    // The service's duration as set by the business (default 1 hour).
     const APPOINTMENT_DURATION_MINUTES =
-      60;
+      durationMinutes;
 
     const formatUtcCalendarTime = (milliseconds: number) =>
       new Date(milliseconds).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -1202,6 +1273,19 @@ from:
             </p>
           </div>
 
+          <p
+            style="
+              margin-top:20px;
+              font-size:14px;
+              line-height:1.6;
+              color:#6b7280;
+            "
+          >
+            Need to cancel?
+            <a href="${escapeHtml(cancelUrl)}">Cancel this appointment</a>
+            to free up the time on your booking page.
+          </p>
+
         `,
 
         attachments: [attachment],
@@ -1332,6 +1416,9 @@ try {
 
     appointmentAt:
       normalizedAppointmentAt,
+
+    // Review request goes out 1 hour after this service ends.
+    durationMinutes,
   });
 } catch (
   automationError

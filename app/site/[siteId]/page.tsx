@@ -11,6 +11,13 @@ import { generateSeo } from "@/app/lib/generateSeo";
 import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
+import {
+  DEFAULT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+  buildServiceDurations,
+  formatDuration,
+  getServiceDuration,
+} from "@/app/lib/bookingSlots";
 
 
 export default function SitePage({
@@ -90,6 +97,7 @@ useEffect(() => {
           label: row?.name || "",
           description: row?.includes || "",
           price: row?.price || "",
+          durationMinutes: row?.durationMinutes,
         }))
       : customer?.services?.length
       ? customer.services.map((service: string) => ({
@@ -393,6 +401,7 @@ if (cleanedTimeZone) {
         label: item.label,
         description: item.description || "",
         price: item.price || "",
+        durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
       })),
 
       rows: cleanedItems.map((item: any) => ({
@@ -400,8 +409,17 @@ if (cleanedTimeZone) {
         name: item.label,
         price: item.price || "",
         includes: item.description || "",
+        durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
       })),
     },
+
+    // How long each service takes, so booked time is blocked correctly.
+    serviceDurations: buildServiceDurations(
+      cleanedItems.map((item: any) => ({
+        name: item.label,
+        durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
+      }))
+    ),
   };
   
   updatedCustomer.seo = generateSeo(updatedCustomer);
@@ -900,7 +918,7 @@ const galleryImages = (
                   }}
                 />
 
-                {/* Price + Remove */}
+                {/* Price + Duration + Remove */}
                 <div className="flex gap-2 items-center">
                   <input
                     className="flex-1 border rounded-md p-2"
@@ -922,6 +940,37 @@ const galleryImages = (
                       });
                     }}
                   />
+
+                  <select
+                    aria-label="Duration"
+                    title="How long this service takes (blocks that time when booked)"
+                    className="w-28 border rounded-md p-2 text-sm"
+                    value={
+                      item.durationMinutes ??
+                      getServiceDuration(customer, item.label)
+                    }
+                    onChange={(e) => {
+                      const items = [...normalizedItems];
+                      items[index] = {
+                        ...items[index],
+                        durationMinutes: Number(e.target.value),
+                      };
+
+                      setCustomer({
+                        ...customer,
+                        pricing: {
+                          ...customer.pricing,
+                          items,
+                        },
+                      });
+                    }}
+                  >
+                    {DURATION_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {formatDuration(m)}
+                      </option>
+                    ))}
+                  </select>
 
                   <button
                     type="button"

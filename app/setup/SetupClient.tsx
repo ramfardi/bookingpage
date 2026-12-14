@@ -15,6 +15,12 @@ import {
 } from "@/app/lib/industries";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import {
+  DEFAULT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+  buildServiceDurations,
+  formatDuration,
+} from "@/app/lib/bookingSlots";
+import {
   DEFAULT_PET_QUOTE,
   DEFAULT_REBOOK_REMINDER,
   type PetQuoteConfig,
@@ -66,6 +72,7 @@ type ServiceItem = {
   name: string;
   enabled: boolean;
   price?: string;
+  durationMinutes?: number; // default 60
 };
 
 type Step = "basic" | "content" | "services" | "booking" | "schedule" | "review";
@@ -775,8 +782,19 @@ heroImage,
           id: crypto.randomUUID(),
           name: s.name,
           price: s.price!,
+          durationMinutes: s.durationMinutes ?? DEFAULT_DURATION_MINUTES,
         })),
     },
+
+    // How long each service takes, so booked time is blocked correctly.
+    serviceDurations: buildServiceDurations(
+      services
+        .filter((s) => s.enabled)
+        .map((s) => ({
+          name: s.name,
+          durationMinutes: s.durationMinutes ?? DEFAULT_DURATION_MINUTES,
+        }))
+    ),
 
     booking,
 	instantQuote,
@@ -1623,13 +1641,14 @@ if (createdSiteId && createdSubdomain) {
 	  <section className="space-y-6">
 		<h2 className="text-xl font-semibold">Services & Pricing</h2>
 		<p className="text-gray-500 text-sm">
-		  Select services you offer and enter prices.
+		  Select services you offer, enter prices and how long each takes.
+		  Booked appointments block that much time on your calendar.
 		</p>
 
 		{services.map((s) => (
 		  <div
 			key={s.id}
-			className="flex gap-3 items-center border p-3 rounded-md"
+			className="flex flex-wrap gap-3 items-center border p-3 rounded-md"
 		  >
 			{/* Enable / Disable */}
 			<input
@@ -1673,6 +1692,30 @@ if (createdSiteId && createdSubdomain) {
 				  )
 				}
 			  />
+			)}
+
+			{/* Duration: blocks this much time when booked */}
+			{s.enabled && (
+			  <select
+				aria-label={`${s.name} duration`}
+				className="w-28 border p-2 rounded-md text-sm"
+				value={s.durationMinutes ?? DEFAULT_DURATION_MINUTES}
+				onChange={(e) =>
+				  setServices((prev) =>
+					prev.map((x) =>
+					  x.id === s.id
+						? { ...x, durationMinutes: Number(e.target.value) }
+						: x
+					)
+				  )
+				}
+			  >
+				{DURATION_OPTIONS.map((m) => (
+				  <option key={m} value={m}>
+					{formatDuration(m)}
+				  </option>
+				))}
+			  </select>
 			)}
 
 			{/* ❌ REMOVE (mobile-safe) */}

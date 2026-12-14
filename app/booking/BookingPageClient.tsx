@@ -6,6 +6,7 @@ import {
   type HostConfigProps,
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import TimePicker from "@/components/booking/TimePicker";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -36,6 +37,9 @@ export default function BookingPage(props: HostConfigProps) {
     bookingUnavailableMessage,
     setBookingUnavailableMessage,
   ] = useState("");
+
+  // Bumped to reload open times after a failed request.
+  const [slotRefresh, setSlotRefresh] = useState(0);
 
   // Controlled service selection
   const [selectedService, setSelectedService] =
@@ -300,6 +304,9 @@ appointment_at: appointmentAt,
           ? error.message
           : "Something went wrong. Please try again."
       );
+
+      // The time may have just been booked: reload the open times.
+      setSlotRefresh((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -474,20 +481,11 @@ appointment_at: appointmentAt,
 				{" "}— the business’s local time.
 			  </p>
 			)}
-          {/* Date */}
-          <input
-            type="date"
-            name="preferred_date"
-            required
-            className="w-full border rounded-xl p-3"
-          />
-
-          {/* Time */}
-          <input
-            type="time"
-            name="preferred_time"
-            required
-            className="w-full border rounded-xl p-3"
+          {/* Date + open times (booked times are blocked) */}
+          <TimePicker
+            siteId={customerKey}
+            service={selectedService}
+            refreshKey={slotRefresh}
           />
 
           {/* Customer name */}

@@ -31,20 +31,19 @@ const SCHEDULE_WINDOW_MS =
 
 
 /*
- * We currently don't store individual service durations.
+ * Review request = 1 hour after the appointment ends.
  *
- * Simple assumption:
- *
- * Appointment = 1 hour
- * Review request = 1 hour after appointment ends
- *
- * Therefore review = appointment start + 2 hours.
+ * The appointment's length is its service duration (set per service by
+ * the business, default 1 hour), so a 1-hour appointment gets its
+ * review request 2 hours after it starts, as before.
  */
-const REVIEW_AFTER_START_MS =
-  2 *
+const REVIEW_AFTER_END_MS =
   60 *
   60 *
   1000;
+
+const DEFAULT_APPOINTMENT_MINUTES =
+  60;
 
 
 export type EmailKind =
@@ -138,6 +137,9 @@ type ConfirmedAppointmentInput = {
   appointmentTime: string;
 
   appointmentAt: string;
+
+  /* Service duration in minutes (default 60). */
+  durationMinutes?: number;
 };
 
 
@@ -1478,10 +1480,18 @@ export async function syncConfirmedAppointment(
     );
 
 
+  const durationMinutes =
+    Number.isFinite(input.durationMinutes) &&
+    (input.durationMinutes ?? 0) > 0
+      ? (input.durationMinutes as number)
+      : DEFAULT_APPOINTMENT_MINUTES;
+
+
   const reviewAt =
     new Date(
       appointmentAt.getTime() +
-      REVIEW_AFTER_START_MS
+      durationMinutes * 60 * 1000 +
+      REVIEW_AFTER_END_MS
     );
 
 

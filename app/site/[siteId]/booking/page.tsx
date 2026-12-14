@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getCustomerConfigFromHost } from "@/app/lib/getCustomer";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
+import TimePicker from "@/components/booking/TimePicker";
 
 type BookingService = {
   label: string;
@@ -18,6 +19,8 @@ export default function BookingPage() {
   const [customerKey, setCustomerKey] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [selectedService, setSelectedService] = useState("");
+  const [slotRefresh, setSlotRefresh] = useState(0);
 
   useEffect(() => {
     async function load() {
@@ -99,7 +102,10 @@ export default function BookingPage() {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Booking failed");
+      if (!res.ok) {
+        const result = await res.json().catch(() => null);
+        throw new Error(result?.error || "Something went wrong. Please try again.");
+      }
 
       const deposit = customerConfig.deposit;
 
@@ -109,8 +115,9 @@ export default function BookingPage() {
       }
 
       setSubmitted(true);
-    } catch {
-      alert("Something went wrong. Please try again.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      setSlotRefresh((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -158,6 +165,8 @@ export default function BookingPage() {
           <select
             name="service"
             required
+            value={selectedService}
+            onChange={(e) => setSelectedService(e.target.value)}
             className="w-full border rounded-xl p-3"
           >
             <option value="">Select service</option>
@@ -169,18 +178,10 @@ export default function BookingPage() {
             ))}
           </select>
 
-          <input
-            type="date"
-            name="preferred_date"
-            required
-            className="w-full border rounded-xl p-3"
-          />
-
-          <input
-            type="time"
-            name="preferred_time"
-            required
-            className="w-full border rounded-xl p-3"
+          <TimePicker
+            siteId={customerKey}
+            service={selectedService}
+            refreshKey={slotRefresh}
           />
 
           <input

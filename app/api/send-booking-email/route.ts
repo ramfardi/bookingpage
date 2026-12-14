@@ -3,6 +3,11 @@ export const runtime = "nodejs";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
+import { getServiceDuration } from "@/app/lib/bookingSlots";
+import {
+  checkAgainstSchedule,
+  findConflict,
+} from "@/app/lib/bookingConflicts";
 import crypto from "crypto";
 import { getSupabase } from "@/app/lib/supabase";
 import { Temporal } from "@js-temporal/polyfill";
@@ -406,6 +411,52 @@ const {
       }
 
       normalizedAppointmentAt = parsedAppointmentAt.toISOString();
+    }
+
+    /* =====================
+       Open hours + double-booking
+    ===================== */
+
+    const durationMinutes = getServiceDuration(customer, cleanService);
+    const requestedStart = new Date(normalizedAppointmentAt).getTime();
+
+    if (requestedStart <= Date.now()) {
+      return Response.json(
+        { error: "Please choose a time in the future." },
+        { status: 400 }
+      );
+    }
+
+    const scheduleError = checkAgainstSchedule(
+      customer,
+      cleanDate,
+      cleanTime,
+      durationMinutes
+    );
+
+    if (scheduleError) {
+      return Response.json(
+        { error: scheduleError, code: "OUTSIDE_SCHEDULE" },
+        { status: 400 }
+      );
+    }
+
+    const conflict = await findConflict(
+      cleanCustomerKey,
+      customer,
+      requestedStart,
+      durationMinutes
+    );
+
+    if (conflict) {
+      return Response.json(
+        {
+          error:
+            "Sorry, that time is already booked. Please choose another time.",
+          code: "SLOT_TAKEN",
+        },
+        { status: 409 }
+      );
     }
 	  
 	  const senderName =

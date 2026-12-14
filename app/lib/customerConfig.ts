@@ -7,12 +7,14 @@ export type PricingRow = {
   name: string;        // service name (e.g. "Haircut")
   price: string;       // string on purpose: "$60", "From $80", etc.
   includes?: string;   // optional description
+  durationMinutes?: number; // how long the service takes (default 60)
 };
 
 export type PricingItem = {
   label: string;
   description?: string;
   price?: string;
+  durationMinutes?: number; // how long the service takes (default 60)
 };
 
 export type PricingSection = {
@@ -85,6 +87,9 @@ export type CustomerConfig = {
 	  is_external: boolean;
 	  bookingLink?: string;
 	};
+
+  // Service name -> minutes. Used to block booked time (app/lib/bookingSlots.ts).
+  serviceDurations?: Record<string, number>;
 
 instantQuote?: {
   enabled: boolean;
