@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import {
-  industryFromPath,
   pricingHref,
   setupHref,
 } from "@/app/lib/industries";
@@ -26,9 +26,10 @@ export default function SalesNavbar() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
 
-  // On an industry landing page (/detailing, /detailing/pricing...),
-  // Pricing and Get started go to that industry's pricing and setup.
-  const industry = industryFromPath(pathname);
+  // Arrived from an industry landing page (/detailing, /pet-grooming...):
+  // Pricing and Get started keep going to that industry's pricing and
+  // setup, also on shared pages like /tools and /guide.
+  const industry = useIndustryContext(pathname);
   const menu = industry
     ? MENU.map((item) =>
         item.href === "/pricing"

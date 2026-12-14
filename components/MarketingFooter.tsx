@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import {
   INDUSTRIES,
-  industryFromPath,
   pricingHref,
   setupHref,
 } from "@/app/lib/industries";
@@ -80,12 +80,14 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
 export default function MarketingFooter() {
   const pathname = usePathname() || "/";
 
+  // Visitors from an industry landing page keep that industry's
+  // pricing and setup links while they browse other pages.
+  const industry = useIndustryContext(pathname);
+
   if (HIDDEN_ROUTES.some((route) => route.test(pathname))) {
     return null;
   }
 
-  // Industry landing pages have their own pricing and setup links.
-  const industry = industryFromPath(pathname);
   const columns = industry
     ? COLUMNS.map((column) => ({
         ...column,
