@@ -1,0 +1,341 @@
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { formatDuration } from "@/app/lib/bookingSlots";
+import {
+  EmailBuilder,
+  POWERED_BY,
+  bold,
+  businessContactLine,
+  formatDate,
+  formatTime,
+  isPetSite,
+  join,
+  link,
+  themeFor,
+  type Rich,
+} from "./template";
+
+/*
+ * Appointment emails: request (to the business), confirmation (to both),
+ * reminder, review request and pet-grooming rebook reminder.
+ * Each returns { subject, html, text }. Pet grooming sites get wording
+ * about their pet; everything else is the same for every business.
+ */
+
+export type AppointmentInfo = {
+  customer: CustomerConfig;
+  service: string;
+  date: string; // business-local YYYY-MM-DD
+  time: string; // business-local HH:MM
+  timeZoneLabel?: string;
+  durationMinutes?: number;
+  clientName?: string;
+  clientEmail?: string;
+  petName?: string;
+  message?: string;
+};
+
+type Email = { subject: string; html: string; text: string };
+
+const shortDate = (date: string, time: string) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  const day = Number.isNaN(d.getTime())
+    ? date
+    : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return `${day}, ${formatTime(time)}`;
+};
+
+/* Subjects: no emoji, no ALL CAPS, no "!!!" — all spam-filter triggers. */
+const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim().slice(0, 150);
+
+/* "Pet: Bella\n..." prefix added by the booking API; shown as its own row. */
+function splitPet(info: AppointmentInfo) {
+  let pet = info.petName?.trim() || "";
+  let message = info.message?.trim() || "";
+  const m = /^Pet: (.+?)(?:\n|$)/.exec(message);
+  if (m) {
+    pet = pet || m[1].trim();
+    message = message.slice(m[0].length).trim();
+  }
+  return { pet, message };
+}
+
+function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolean) {
+  return [
+    ...(forBusiness
+      ? ([
+          ["Client", info.clientName],
+          ["Email", info.clientEmail],
+        ] as [string, string | undefined][])
+      : []),
+    ["Pet", pet],
+    ["Service", info.service],
+    ["Date", formatDate(info.date)],
+    ["Time", `${formatTime(info.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
+    ["Length", info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
+    ...(!forBusiness ? ([["With", info.customer.businessName]] as [string, string][]) : []),
+  ] as [string, string | null | undefined][];
+}
+
+/* How a client can reach the business: email and phone as links. */
+function contactRich(customer: CustomerConfig): Rich | null {
+  const email = customer.contact?.email?.trim();
+  const phone = customer.contact?.phone?.trim();
+  const parts: Rich[] = [];
+  if (phone) parts.push(link(phone, `tel:${phone.replace(/[^\d+]/g, "")}`));
+  if (email) parts.push(link(email, `mailto:${email}`));
+  if (!parts.length) return null;
+  return parts.length === 2 ? join(parts[0], " or ", parts[1]) : parts[0];
+}
+
+function clientFooter(customer: CustomerConfig, reason: string): Rich[] {
+  return [businessContactLine(customer), reason, POWERED_BY].filter(Boolean) as Rich[];
+}
+
+/* =====================================================
+   1. New booking request -> business
+===================================================== */
+
+export function bookingRequestEmail(
+  info: AppointmentInfo & { confirmUrl: string; rescheduleUrl: string }
+): Email {
+  const { pet, message } = splitPet(info);
+  const who = info.clientName?.trim() || info.clientEmail || "A client";
+  const e = new EmailBuilder(
+    themeFor(info.customer),
+    `${who} wants ${info.service} on ${shortDate(info.date, info.time)}. Confirm with one tap.`
+  );
+
+  e.heading("New booking request");
+  e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
+  e.details(appointmentRows(info, pet, true));
+  if (message) e.callout(message, "info", "Message from the client");
+  e.buttons([
+    { label: "Confirm appointment", href: info.confirmUrl },
+    { label: "Suggest another time", href: info.rescheduleUrl },
+  ]);
+  e.small(
+    "Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly."
+  );
+
+  return {
+    subject: clean(`New booking request: ${info.service} – ${who} – ${shortDate(info.date, info.time)}`),
+    ...e.build({
+      footer: ["You're receiving this because someone used your SimpleBookMe booking page.", POWERED_BY],
+    }),
+  };
+}
+
+/* =====================================================
+   2. Confirmation -> client
+===================================================== */
+
+export function confirmationToClientEmail(info: AppointmentInfo): Email {
+  const { customer } = info;
+  const { pet, message } = splitPet(info);
+  const business = customer.businessName || "the business";
+  const petSite = isPetSite(customer);
+
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `${info.service} on ${shortDate(info.date, info.time)} is confirmed.`
+  );
+
+  e.heading(petSite && pet ? `${pet} is booked in` : "Your appointment is confirmed");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      petSite && pet
+        ? `**${business}** has confirmed ${pet}'s appointment. Here are the details:`
+        : `**${business}** has confirmed your appointment. Here are the details:`
+    )
+  );
+  e.details(appointmentRows(info, pet, false));
+  if (message) e.callout(message, "info", "Your message");
+
+  if (petSite) {
+    e.callout(
+      "A short walk before the appointment helps most dogs settle. Let us know about any matting, skin sensitivities or behaviour we should be aware of.",
+      "success",
+      "Getting ready"
+    );
+  }
+
+  const contact = contactRich(customer);
+  e.subheading("Need to make a change?");
+  e.paragraph(
+    contact
+      ? join(`Please contact ${business} at `, contact, ", or simply reply to this email.")
+      : `Simply reply to this email to reach ${business}.`
+  );
+  e.small("You'll get a reminder the day before.");
+
+  return {
+    subject: clean(`Confirmed: ${info.service} with ${business} on ${shortDate(info.date, info.time)}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   3. Confirmation -> business
+===================================================== */
+
+export function confirmationToBusinessEmail(
+  info: AppointmentInfo & { googleCalendarUrl: string; cancelUrl: string }
+): Email {
+  const { pet, message } = splitPet(info);
+  const who = info.clientName?.trim() || info.clientEmail || "Client";
+  const e = new EmailBuilder(
+    themeFor(info.customer),
+    `${who} · ${info.service} · ${shortDate(info.date, info.time)}. Added to your bookings.`
+  );
+
+  e.heading("Appointment confirmed");
+  e.paragraph(
+    "The client has been sent a confirmation, and a reminder is scheduled for the day before."
+  );
+  e.details(appointmentRows(info, pet, true));
+  if (message) e.callout(message, "info", "Message from the client");
+  e.button("Add to Google Calendar", info.googleCalendarUrl);
+  e.small("Using Apple Calendar, Outlook or another app? Open the attached calendar file.");
+  e.divider();
+  e.small(
+    join(
+      "Need to cancel? ",
+      link("Cancel this appointment", info.cancelUrl),
+      " to free up the time on your booking page."
+    )
+  );
+
+  return {
+    subject: clean(`Appointment confirmed: ${info.service} – ${who} – ${shortDate(info.date, info.time)}`),
+    ...e.build({
+      footer: ["You're receiving this because you confirmed a booking on SimpleBookMe.", POWERED_BY],
+    }),
+  };
+}
+
+/* =====================================================
+   4. Reminder -> client (day before)
+===================================================== */
+
+export function reminderEmail(info: AppointmentInfo): Email {
+  const { customer } = info;
+  const business = customer.businessName || "the business";
+  const petSite = isPetSite(customer);
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `${info.service} with ${business}, ${shortDate(info.date, info.time)}.`
+  );
+
+  e.heading(petSite ? "See you and your pet soon" : "See you soon");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
+  e.details(appointmentRows(info, "", false));
+
+  const contact = contactRich(customer);
+  e.subheading("Can't make it?");
+  e.paragraph(
+    contact
+      ? join(`Please let ${business} know as soon as possible: `, contact, ", or reply to this email.")
+      : `Please reply to this email to let ${business} know as soon as possible.`
+  );
+
+  return {
+    subject: clean(`Reminder: ${info.service} with ${business} on ${shortDate(info.date, info.time)}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   5. Review request -> client (1 hour after it ends)
+===================================================== */
+
+export function reviewRequestEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string;
+  reviewUrl?: string | null;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "us";
+  const petSite = isPetSite(customer);
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `A quick review helps ${business} more than you might think.`
+  );
+
+  e.heading(petSite ? "How did the groom go?" : `How was your visit?`);
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    petSite
+      ? `Thank you for trusting ${business} with your pet today. We hope they're feeling fresh and happy.`
+      : `Thank you for choosing ${business} today. We hope everything went well.`
+  );
+
+  if (info.reviewUrl) {
+    e.paragraph(
+      "If you have a minute, a short review would mean a lot. It helps other people in the area find us."
+    );
+    e.button("Leave a review", info.reviewUrl);
+    e.small("Something not right? Just reply to this email and we'll make it right.");
+  } else {
+    const contact = contactRich(customer);
+    e.paragraph(
+      contact
+        ? join("We'd love to hear how it went. Reply to this email or reach us at ", contact, ".")
+        : "We'd love to hear how it went. Just reply to this email."
+    );
+  }
+
+  return {
+    subject: clean(petSite ? `How did the groom go? A quick note from ${business}` : `How was your visit to ${business}?`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   6. Rebook reminder -> pet owner (pet grooming)
+===================================================== */
+
+export function rebookReminderEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  weeksSince: number;
+  bookingUrl: string | null;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "your groomer";
+  const pet = info.petName?.trim() || "";
+  const since = info.weeksSince === 1 ? "a week" : `about ${info.weeksSince} weeks`;
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `${pet || "Your pet"} will be due for a groom next week. Book a time that suits you.`
+  );
+
+  e.heading(pet ? `Time for ${pet}'s next groom` : "Time for the next groom");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      `It's been ${since} since ${pet ? `${pet}'s` : "your pet's"} last visit with **${business}**, so ${
+        pet || "they"
+      } will be due for a groom next week.`
+    )
+  );
+  e.paragraph(
+    "Regular grooming keeps coats healthy and mat-free, and booking early gets you the time that suits you best."
+  );
+  if (info.bookingUrl) e.button("Book the next groom", info.bookingUrl);
+
+  const contact = contactRich(customer);
+  if (contact) e.small(join("Questions? Contact ", business, " at ", contact, "."));
+
+  return {
+    subject: clean(pet ? `${pet} is almost due for a groom` : "Time to book your pet's next groom"),
+    ...e.build({
+      footer: clientFooter(
+        customer,
+        `You're receiving this because you booked with ${business}. Don't want these reminders? Reply and let us know.`
+      ),
+    }),
+  };
+}

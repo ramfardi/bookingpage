@@ -4,6 +4,10 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { findConflict } from "@/app/lib/bookingConflicts";
+import {
+  confirmationToBusinessEmail,
+  confirmationToClientEmail,
+} from "@/app/lib/email/appointmentEmails";
 import { createICS } from "@/app/lib/calendar";
 import { Temporal } from "@js-temporal/polyfill";
 import { Resend } from "resend";
@@ -952,6 +956,27 @@ const rescheduleUrl =
        Email → client
     ===================== */
 
+    const appointmentInfo = {
+      customer,
+      service: cleanService,
+      date: appointmentDate,
+      time: appointmentTime,
+      timeZoneLabel: timeZoneLabel || businessTimeZone,
+      durationMinutes,
+      clientName: cleanCustomerName,
+      clientEmail,
+      petName: String(data.pet_name ?? "").trim().slice(0, 50),
+      message: cleanCustomerMessage,
+    };
+
+    const clientConfirmation = confirmationToClientEmail(appointmentInfo);
+
+    const businessConfirmation = confirmationToBusinessEmail({
+      ...appointmentInfo,
+      googleCalendarUrl,
+      cancelUrl,
+    });
+
     const {
       data: clientEmailData,
       error: clientEmailError,
@@ -966,120 +991,13 @@ from:
           customer.email?.replyTo?.trim() ||
           providerEmail,
 
-        subject:
-          `Your appointment is confirmed – ${
-            customer.businessName
-          }`,
+        subject: clientConfirmation.subject,
 
-        html: `
-          <h2>Appointment confirmed</h2>
+        html: clientConfirmation.html,
 
-          <p>
-            <strong>Business:</strong>
-            ${safeBusinessName}
-          </p>
+        text: clientConfirmation.text,
 
-          ${
-            safeCustomerName
-              ? `
-                <p>
-                  <strong>Name:</strong>
-                  ${safeCustomerName}
-                </p>
-              `
-              : ""
-          }
-
-          <p>
-            <strong>Service:</strong>
-            ${safeService}
-          </p>
-
-          <p>
-            <strong>Date:</strong>
-            ${safeDate}
-          </p>
-
-          <p>
-            <strong>Time:</strong>
-            ${safeTime}${safeTimeZone ? ` (${safeTimeZone})` : ""}
-          </p>
-
-          ${
-            safeCustomerMessage
-              ? `
-                <div
-                  style="
-                    margin-top:16px;
-                    padding:14px;
-                    background:#f3f4f6;
-                    border-radius:8px;
-                  "
-                >
-                  <strong>Your message:</strong>
-
-                  <p style="margin-bottom:0;">
-                    ${safeCustomerMessage}
-                  </p>
-                </div>
-              `
-              : ""
-          }
-
-          <div
-            style="
-              margin-top:24px;
-              padding-top:18px;
-              border-top:1px solid #e5e7eb;
-            "
-          >
-            <p
-              style="
-                margin-top:0;
-                margin-bottom:10px;
-              "
-            >
-              <strong>Need to reschedule or make a change?</strong>
-            </p>
-
-            <p
-              style="
-                margin-top:0;
-                color:#4b5563;
-                line-height:1.6;
-              "
-            >
-              Please contact ${safeBusinessName}
-              directly using the contact information below.
-            </p>
-
-            ${
-              safeBusinessContactEmail
-                ? `
-                  <p style="margin:6px 0;">
-                    <strong>Email:</strong>
-                    ${safeBusinessContactEmail}
-                  </p>
-                `
-                : ""
-            }
-
-            ${
-              safeBusinessContactPhone
-                ? `
-                  <p style="margin:6px 0;">
-                    <strong>Phone:</strong>
-                    ${safeBusinessContactPhone}
-                  </p>
-                `
-                : ""
-            }
-          </div>
-        `,
-
-        // OLD: calendar attachment sent to client
-        // attachments: [attachment],
-
+        tags: [{ name: "category", value: "booking_confirmation" }],
       },
       {
         idempotencyKey:
@@ -1161,134 +1079,15 @@ from:
 
         replyTo: clientEmail,
 
-        subject:
-          cleanCustomerName
-            ? `Appointment confirmed – ${cleanService} – ${cleanCustomerName} – ${appointmentDate}`
-            : `Appointment confirmed – ${cleanService} – ${appointmentDate}`,
+        subject: businessConfirmation.subject,
 
-        html: `
-          <h2>Appointment confirmed</h2>
+        html: businessConfirmation.html,
 
-          ${
-            safeCustomerName
-              ? `
-                <p>
-                  <strong>Client name:</strong>
-                  ${safeCustomerName}
-                </p>
-              `
-              : ""
-          }
-
-          <p>
-            <strong>Client email:</strong>
-            ${safeCustomerEmail}
-          </p>
-
-          <p>
-            <strong>Service:</strong>
-            ${safeService}
-          </p>
-
-          <p>
-            <strong>Date:</strong>
-            ${safeDate}
-          </p>
-
-          <p>
-            <strong>Time:</strong>
-            ${safeTime}${safeTimeZone ? ` (${safeTimeZone})` : ""}
-          </p>
-
-          ${
-            safeCustomerMessage
-              ? `
-                <div
-                  style="
-                    margin-top:16px;
-                    padding:14px;
-                    background:#f3f4f6;
-                    border-radius:8px;
-                  "
-                >
-                  <strong>Client message:</strong>
-
-                  <p
-                    style="
-                      margin-bottom:0;
-                      line-height:1.6;
-                    "
-                  >
-                    ${safeCustomerMessage}
-                  </p>
-                </div>
-              `
-              : ""
-          }
-
-          <div
-            style="
-              margin-top:24px;
-              padding-top:20px;
-              border-top:1px solid #e5e7eb;
-            "
-          >
-            <p
-              style="
-                margin-top:0;
-                margin-bottom:12px;
-                font-weight:600;
-              "
-            >
-              Add this appointment to your calendar
-            </p>
-
-            <a
-              href="${safeGoogleCalendarUrl}"
-              style="
-                display:inline-block;
-                padding:11px 18px;
-                background:#2563eb;
-                color:#ffffff;
-                text-decoration:none;
-                border-radius:8px;
-                font-weight:600;
-              "
-            >
-              Add to Google Calendar
-            </a>
-
-            <p
-              style="
-                margin-top:14px;
-                margin-bottom:0;
-                font-size:14px;
-                line-height:1.6;
-                color:#6b7280;
-              "
-            >
-              Using Apple Calendar, Outlook,
-              iPhone, iPad, or another calendar app?
-              Open the attached calendar file.
-            </p>
-          </div>
-
-          <p
-            style="
-              margin-top:20px;
-              font-size:14px;
-              line-height:1.6;
-              color:#6b7280;
-            "
-          >
-            Need to cancel?
-            <a href="${escapeHtml(cancelUrl)}">Cancel this appointment</a>
-            to free up the time on your booking page.
-          </p>
-
-        `,
+        text: businessConfirmation.text,
 
         attachments: [attachment],
+
+        tags: [{ name: "category", value: "booking_confirmation_business" }],
       },
       {
         idempotencyKey:

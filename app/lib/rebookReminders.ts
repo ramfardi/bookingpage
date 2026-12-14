@@ -2,9 +2,9 @@ import { Resend } from "resend";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
+import { rebookReminderEmail } from "@/app/lib/email/appointmentEmails";
 import {
   ensureOneEmail,
-  escapeHtml,
   loadBusiness,
   prepareOldEmailForReplacement,
   validUrl,
@@ -95,67 +95,15 @@ function buildRebookEmail({
   row: RebookReminderRow;
   customer: CustomerConfig;
 }) {
-  const businessName = customer.businessName || "your groomer";
-  const safeBusiness = escapeHtml(businessName);
-  const safeName = escapeHtml(row.customer_name || "");
-  const petName = row.pet_name?.trim() || "";
-  const safePet = escapeHtml(petName);
   const weeks = clampRebookWeeks(customer.rebookReminder?.weeks);
-  const link = bookingUrl(customer);
-  const since = weeks - 1 === 1 ? "a week" : `about ${weeks - 1} weeks`;
 
-  const contactEmail = customer.contact?.email?.trim();
-  const contactPhone = customer.contact?.phone?.trim();
-
-  const subject = petName
-    ? `${petName} is almost due for a groom 🐾`
-    : `Time to book your pet's next groom 🐾`;
-
-  const lead = petName
-    ? `It's been ${since} since ${safePet}'s last visit with <strong>${safeBusiness}</strong>, so ${safePet} will be due for a groom next week.`
-    : `It's been ${since} since your pet's last visit with <strong>${safeBusiness}</strong>, so they'll be due for a groom next week.`;
-
-  const html = `
-    <div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;line-height:1.6;color:#111827;">
-      <h2>${petName ? `Time for ${safePet}'s next groom` : "Time for the next groom"}</h2>
-
-      ${safeName ? `<p>Hi ${safeName},</p>` : ""}
-
-      <p>${lead}</p>
-
-      <p>Regular grooming keeps coats healthy and mat-free, and booking early gets you the time that suits you best.</p>
-
-      ${
-        link
-          ? `<p style="margin:28px 0;">
-               <a href="${escapeHtml(link)}"
-                  style="display:inline-block;padding:12px 18px;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:7px;font-weight:600;">
-                 Book the next groom
-               </a>
-             </p>`
-          : ""
-      }
-
-      ${
-        contactEmail || contactPhone
-          ? `<p>Questions? Contact ${safeBusiness}${
-              contactPhone ? ` at ${escapeHtml(contactPhone)}` : ""
-            }${
-              contactEmail
-                ? `${contactPhone ? " or " : " at "}<a href="mailto:${escapeHtml(contactEmail)}">${escapeHtml(contactEmail)}</a>`
-                : ""
-            }.</p>`
-          : ""
-      }
-
-      <p style="font-size:12px;color:#6b7280;">
-        You're getting this because you booked with ${safeBusiness}.
-        Don't want these reminders? Reply to this email and let them know.
-      </p>
-    </div>
-  `;
-
-  return { subject, html };
+  return rebookReminderEmail({
+    customer,
+    clientName: row.customer_name,
+    petName: row.pet_name,
+    weeksSince: Math.max(1, weeks - 1),
+    bookingUrl: bookingUrl(customer),
+  });
 }
 
 /* =====================================================

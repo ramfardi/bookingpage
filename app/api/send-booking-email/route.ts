@@ -4,6 +4,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
+import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import {
   checkAgainstSchedule,
   findConflict,
@@ -781,6 +782,21 @@ if (quota.duplicate) {
        Provider email
     ===================== */
 
+    const requestEmail = bookingRequestEmail({
+      customer,
+      service: cleanService,
+      date: cleanDate,
+      time: cleanTime,
+      timeZoneLabel: businessTimeZone,
+      durationMinutes,
+      clientName: cleanCustomerName,
+      clientEmail,
+      petName: cleanPetName,
+      message: cleanCustomerMessage,
+      confirmUrl,
+      rescheduleUrl,
+    });
+
     const {
       data: providerEmailData,
       error: providerEmailError,
@@ -794,97 +810,13 @@ from:
         // Replying replies to the person booking.
         replyTo: clientEmail,
 
-        subject:
-          "New booking request",
+        subject: requestEmail.subject,
 
-        html: `
-          <h2>New booking request</h2>
+        html: requestEmail.html,
 
-          ${
-            safeCustomerName
-              ? `
-                <p>
-                  <strong>Client name:</strong>
-                  ${safeCustomerName}
-                </p>
-              `
-              : ""
-          }
+        text: requestEmail.text,
 
-          <p>
-            <strong>Client email:</strong>
-            ${safeClientEmail}
-          </p>
-
-          <p>
-            <strong>Service:</strong>
-            ${safeService}
-          </p>
-
-          <p>
-            <strong>Date:</strong>
-            ${safeDate}
-          </p>
-
-          <p>
-            <strong>Time:</strong>
-            ${safeTime}${safeTimeZone ? ` (${safeTimeZone})` : ""}
-          </p>
-
-          ${
-            safeCustomerMessage
-              ? `
-                <div
-                  style="
-                    margin-top:16px;
-                    padding:14px;
-                    background:#f3f4f6;
-                    border-radius:8px;
-                  "
-                >
-                  <strong>
-                    Questions or special requests:
-                  </strong>
-
-                  <p style="margin-bottom:0;">
-                    ${safeCustomerMessage}
-                  </p>
-                </div>
-              `
-              : ""
-          }
-
-          <p style="margin-top:20px;">
-            <a
-              href="${confirmUrl}"
-              style="
-                display:inline-block;
-                margin-right:8px;
-                padding:10px 14px;
-                background:#16a34a;
-                color:white;
-                text-decoration:none;
-                border-radius:6px;
-              "
-            >
-              Confirm
-            </a>
-
-            <a
-              href="${rescheduleUrl}"
-              style="
-                display:inline-block;
-                padding:10px 14px;
-                background:#f59e0b;
-                color:white;
-                text-decoration:none;
-                border-radius:6px;
-              "
-            >
-              Modify time
-            </a>
-          </p>
-        `,
+        tags: [{ name: "category", value: "booking_request" }],
       },
       {
         idempotencyKey:

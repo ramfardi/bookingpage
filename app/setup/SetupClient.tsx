@@ -862,13 +862,8 @@ try {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      email: cleanedEmail,
-      businessName: form.businessName || cleanedSubdomain,
-      publicUrl,
-      privateUrl,
-      //activationUrl,
-    }),
+    // The server reads the email, name and links from the saved site.
+    body: JSON.stringify({ siteId }),
   });
 
   if (!emailRes.ok) {

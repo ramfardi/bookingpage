@@ -4,6 +4,11 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 import { getSupabase } from "@/app/lib/supabase";
+import { getServiceDuration } from "@/app/lib/bookingSlots";
+import {
+  reminderEmail,
+  reviewRequestEmail,
+} from "@/app/lib/email/appointmentEmails";
 
 
 const supabase =
@@ -394,178 +399,18 @@ function buildReminderEmail({
 
     appointmentDate = local.toPlainDate().toString();
     appointmentTime = local.toPlainTime().toString({ smallestUnit: "minute" });
-    timeZoneLabel = `${businessTimeZone}, UTC${local.offset}`;
+    timeZoneLabel = businessTimeZone;
   }
 
-  const safeTimeZone = escapeHtml(timeZoneLabel);
-
-  const businessName =
-    customer.businessName ||
-    "the business";
-
-
-  const safeBusinessName =
-    escapeHtml(
-      businessName
-    );
-
-
-  const safeName =
-    escapeHtml(
-      row.customer_name ||
-      ""
-    );
-
-
-  const safeService =
-    escapeHtml(
-      row.service
-    );
-
-
-  const safeDate =
-    escapeHtml(
-      appointmentDate
-    );
-
-
-  const safeTime =
-    escapeHtml(
-      appointmentTime
-    );
-	
-	const contactEmail =
-  customer.contact
-    ?.email
-    ?.trim();
-
-const contactPhone =
-  customer.contact
-    ?.phone
-    ?.trim();
-
-
-  return {
-    subject:
-      `Appointment reminder — ${businessName}`,
-
-    html: `
-      <div
-        style="
-          max-width:600px;
-          margin:0 auto;
-          font-family:Arial,sans-serif;
-          line-height:1.6;
-          color:#111827;
-        "
-      >
-
-        <h2>
-          Appointment reminder
-        </h2>
-
-        ${
-          safeName
-            ? `
-              <p>
-                Hi ${safeName},
-              </p>
-            `
-            : ""
-        }
-
-        <p>
-          This is a reminder about your upcoming
-          appointment with
-          <strong>
-            ${safeBusinessName}
-          </strong>.
-        </p>
-
-        <div
-          style="
-            margin:20px 0;
-            padding:16px;
-            background:#f9fafb;
-            border:1px solid #e5e7eb;
-            border-radius:8px;
-          "
-        >
-
-          <p>
-            <strong>Service:</strong>
-            ${safeService}
-          </p>
-
-          <p>
-            <strong>Date:</strong>
-            ${safeDate}
-          </p>
-
-          <p>
-            <strong>Time:</strong>
-            ${safeTime}${safeTimeZone ? ` (${safeTimeZone})` : ""}
-          </p>
-
-        </div>
-
-${
-  contactEmail || contactPhone
-    ? `
-      <div
-        style="
-          margin:20px 0;
-          padding:16px;
-          background:#f9fafb;
-          border:1px solid #e5e7eb;
-          border-radius:8px;
-        "
-      >
-        <p style="margin-top:0;">
-          <strong>Need to make a change?</strong>
-        </p>
-
-        <p>
-          Please contact ${safeBusinessName} directly:
-        </p>
-
-        ${
-          contactEmail
-            ? `
-              <p>
-                <strong>Email:</strong>
-                <a
-                  href="mailto:${escapeHtml(contactEmail)}"
-                >
-                  ${escapeHtml(contactEmail)}
-                </a>
-              </p>
-            `
-            : ""
-        }
-
-        ${
-          contactPhone
-            ? `
-              <p>
-                <strong>Phone:</strong>
-                ${escapeHtml(contactPhone)}
-              </p>
-            `
-            : ""
-        }
-      </div>
-    `
-    : ""
-}
-
-<p>
-  We look forward to seeing you.
-</p>
-
-      </div>
-    `,
-  };
+  return reminderEmail({
+    customer,
+    service: row.service,
+    date: appointmentDate,
+    time: appointmentTime,
+    timeZoneLabel,
+    durationMinutes: getServiceDuration(customer, row.service),
+    clientName: row.customer_name || undefined,
+  });
 }
 
 
@@ -577,222 +422,12 @@ function buildReviewEmail({
 
   customer: CustomerConfig;
 }) {
-  const businessName =
-    customer.businessName ||
-    "the business";
-
-
-  const safeBusinessName =
-    escapeHtml(
-      businessName
-    );
-
-
-  const safeName =
-    escapeHtml(
-      row.customer_name ||
-      ""
-    );
-
-
-  /*
-   * This is already part of your website setup/edit flow.
-   *
-   * It can be the Google Review URL or another review URL.
-   */
-  const reviewLink =
-    validUrl(
-      customer
-        .testimonials
-        ?.googleReviewLink
-    );
-
-
-  /*
-   * Business supplied a review link.
-   */
-  if (
-    reviewLink
-  ) {
-    return {
-      subject:
-        `How was your experience with ${businessName}?`,
-
-      html: `
-        <div
-          style="
-            max-width:600px;
-            margin:0 auto;
-            font-family:Arial,sans-serif;
-            line-height:1.6;
-            color:#111827;
-          "
-        >
-
-          <h2>
-            Thank you for visiting
-            ${safeBusinessName}
-          </h2>
-
-          ${
-            safeName
-              ? `
-                <p>
-                  Hi ${safeName},
-                </p>
-              `
-              : ""
-          }
-
-          <p>
-            We hope everything went well with your
-            appointment.
-          </p>
-
-          <p>
-            Your feedback would be greatly appreciated.
-          </p>
-
-          <p
-            style="
-              margin:28px 0;
-            "
-          >
-
-            <a
-              href="${escapeHtml(reviewLink)}"
-              style="
-                display:inline-block;
-                padding:12px 18px;
-                background:#4f46e5;
-                color:#ffffff;
-                text-decoration:none;
-                border-radius:7px;
-                font-weight:600;
-              "
-            >
-              Leave feedback
-            </a>
-
-          </p>
-
-          <p
-            style="
-              font-size:12px;
-              color:#6b7280;
-            "
-          >
-            Thank you for supporting
-            ${safeBusinessName}.
-          </p>
-
-        </div>
-      `,
-    };
-  }
-
-
-  /*
-   * No review link:
-   *
-   * Fall back to the public business contact information.
-   */
-  const contactEmail =
-    customer.contact
-      ?.email
-      ?.trim();
-
-
-  const contactPhone =
-    customer.contact
-      ?.phone
-      ?.trim();
-
-
-  return {
-    subject:
-      `How was your experience with ${businessName}?`,
-
-    html: `
-      <div
-        style="
-          max-width:600px;
-          margin:0 auto;
-          font-family:Arial,sans-serif;
-          line-height:1.6;
-          color:#111827;
-        "
-      >
-
-        <h2>
-          Thank you for visiting
-          ${safeBusinessName}
-        </h2>
-
-        ${
-          safeName
-            ? `
-              <p>
-                Hi ${safeName},
-              </p>
-            `
-            : ""
-        }
-
-        <p>
-          We hope everything went well with your
-          appointment.
-        </p>
-
-        <p>
-          We would appreciate your feedback.
-          Please feel free to contact
-          ${safeBusinessName}.
-        </p>
-
-        ${
-          contactEmail
-            ? `
-              <p>
-                <strong>Email:</strong>
-
-                <a
-                  href="mailto:${escapeHtml(contactEmail)}"
-                >
-                  ${escapeHtml(contactEmail)}
-                </a>
-              </p>
-            `
-            : ""
-        }
-
-        ${
-          contactPhone
-            ? `
-              <p>
-                <strong>Phone:</strong>
-
-                ${escapeHtml(contactPhone)}
-              </p>
-            `
-            : ""
-        }
-
-        ${
-          !contactEmail &&
-          !contactPhone
-            ? `
-              <p>
-                You can reply directly to this email
-                to share your feedback.
-              </p>
-            `
-            : ""
-        }
-
-      </div>
-    `,
-  };
+  // The business's Google (or other) review link from setup / the editor.
+  return reviewRequestEmail({
+    customer,
+    clientName: row.customer_name || undefined,
+    reviewUrl: validUrl(customer.testimonials?.googleReviewLink),
+  });
 }
 
 
@@ -923,7 +558,7 @@ export async function ensureOneEmail({
    * Called after the window checks and before quota is reserved,
    * so invalid stored data never leaves a reserved unit behind.
    */
-  buildEmail: () => { subject: string; html: string };
+  buildEmail: () => { subject: string; html: string; text?: string };
 
   sendAt: Date;
 
@@ -1150,6 +785,9 @@ const emailPayload = {
 
     html:
       email.html,
+
+    // Plain-text part: multipart emails are less likely to be marked spam.
+    ...(email.text ? { text: email.text } : {}),
 
     /*
      * Useful inside the Resend dashboard.
