@@ -15,9 +15,11 @@ import {
  * Each can be turned on or off by the business.
  */
 
-const input =
-  "w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
-const priceInput = `${input} w-24 shrink-0`;
+const field =
+  "rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
+// Name grows; price stays narrow (also on phones).
+const input = `${field} min-w-0 flex-1`;
+const priceInput = `${field} w-20 shrink-0`;
 const removeButton =
   "shrink-0 rounded-lg px-2 py-1 text-sm text-gray-400 hover:bg-red-50 hover:text-red-600";
 const addButton = "text-sm font-medium text-teal-700 hover:text-teal-900";
