@@ -3,6 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  industryFromPath,
+  pricingHref,
+  setupHref,
+} from "@/app/lib/industries";
 
 /*
  * Real <a href> links (not router.push buttons), so search engines
@@ -21,6 +26,18 @@ export default function SalesNavbar() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
 
+  // On an industry landing page (/detailing, /detailing/pricing...),
+  // Pricing and Get started go to that industry's pricing and setup.
+  const industry = industryFromPath(pathname);
+  const menu = industry
+    ? MENU.map((item) =>
+        item.href === "/pricing"
+          ? { ...item, href: pricingHref(industry) }
+          : item
+      )
+    : MENU;
+  const getStartedHref = industry ? setupHref(industry) : "/setup";
+
   /* --------------------------------------------------
    * 🔒 HARD GUARD
    * Never render SalesNavbar on client / preview routes
@@ -33,13 +50,23 @@ export default function SalesNavbar() {
     <nav className="fixed top-0 inset-x-0 z-50 bg-white/90 backdrop-blur border-b">
       <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
         {/* Logo */}
-        <Link href="/" className="text-xl font-extrabold text-gray-900">
-          Simple<span className="text-indigo-600">BookMe</span>
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Link href="/" className="text-xl font-extrabold text-gray-900">
+            Simple<span className="text-indigo-600">BookMe</span>
+          </Link>
+          {industry && (
+            <Link
+              href={industry.path}
+              className={`hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline ${industry.accent.soft} ${industry.accent.softText}`}
+            >
+              for {industry.shortName}
+            </Link>
+          )}
+        </div>
 
         {/* Desktop menu */}
         <div className="hidden md:flex items-center gap-8">
-          {MENU.map((item) => (
+          {menu.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -50,7 +77,7 @@ export default function SalesNavbar() {
           ))}
 
           <Link
-            href="/setup"
+            href={getStartedHref}
             className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition"
           >
             Get started
@@ -71,7 +98,7 @@ export default function SalesNavbar() {
       {/* Mobile dropdown */}
       {open && (
         <div className="md:hidden border-t bg-white px-4 py-4 flex flex-col gap-4">
-          {MENU.map((item) => (
+          {menu.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -83,7 +110,7 @@ export default function SalesNavbar() {
           ))}
 
           <Link
-            href="/setup"
+            href={getStartedHref}
             onClick={() => setOpen(false)}
             className="py-3 text-base font-medium text-center bg-indigo-600 text-white rounded-lg"
           >

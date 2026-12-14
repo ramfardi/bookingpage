@@ -47,6 +47,10 @@ export type CustomerConfig = {
 
   templateId: "hairsalon" | "cleaning" |"beauty" | "fitness" | "home" |"accounting" | "pet" | "auto" | "photo";
 
+  // Industry landing page the site was created from (/setup?industry=...),
+  // e.g. "detailing". Absent for sites created from the generic flow.
+  industry?: "detailing" | "pet-grooming" | "photographers";
+
   businessName: string;
   
   siteId: string;

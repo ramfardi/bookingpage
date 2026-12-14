@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  INDUSTRIES,
+  industryFromPath,
+  pricingHref,
+  setupHref,
+} from "@/app/lib/industries";
 
 /*
  * Site-wide footer for simplebookme.com (rendered by app/layout.tsx,
@@ -36,6 +42,10 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: "/cleaning", label: "Cleaning businesses" },
       { href: "/beauty", label: "Beauty & salons" },
       { href: "/home_services", label: "Home services" },
+      ...Object.values(INDUSTRIES).map((industry) => ({
+        href: industry.path,
+        label: industry.navLabel,
+      })),
     ],
   },
   {
@@ -74,11 +84,26 @@ export default function MarketingFooter() {
     return null;
   }
 
+  // Industry landing pages have their own pricing and setup links.
+  const industry = industryFromPath(pathname);
+  const columns = industry
+    ? COLUMNS.map((column) => ({
+        ...column,
+        links: column.links.map((link) =>
+          link.href === "/pricing"
+            ? { ...link, href: pricingHref(industry) }
+            : link.href === "/setup"
+              ? { ...link, href: setupHref(industry) }
+              : link
+        ),
+      }))
+    : COLUMNS;
+
   return (
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto max-w-7xl px-6 py-12">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
-          {COLUMNS.map((column) => (
+          {columns.map((column) => (
             <nav key={column.title} aria-label={column.title}>
               <h2 className="text-sm font-semibold text-slate-900">
                 {column.title}

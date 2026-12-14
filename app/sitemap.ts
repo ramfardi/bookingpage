@@ -31,6 +31,12 @@ const MAIN_PAGES = [
   "/cleaning",
   "/beauty",
   "/home_services",
+  "/detailing",
+  "/detailing/pricing",
+  "/pet-grooming",
+  "/pet-grooming/pricing",
+  "/photographers",
+  "/photographers/pricing",
   "/cleaning/quote-gen",
 
   "/tools",
@@ -74,7 +80,10 @@ function mainSitemap(): MetadataRoute.Sitemap {
             path === "/tools" ||
             path === "/cleaning" ||
             path === "/beauty" ||
-            path === "/home_services"
+            path === "/home_services" ||
+            path === "/detailing" ||
+            path === "/pet-grooming" ||
+            path === "/photographers"
           ? 0.9
           : 0.7,
   }));

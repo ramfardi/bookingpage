@@ -1,0 +1,375 @@
+import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
+import {
+  planSummary,
+  pricingHref,
+  setupHref,
+  type Industry,
+  type IndustryAccent,
+} from "@/app/lib/industries";
+import type {
+  IndustryLandingContent,
+  MockupVisual,
+} from "@/app/lib/industryLandingContent";
+
+/*
+ * Shared layout for the industry landing pages (/detailing,
+ * /pet-grooming, /photographers). Server component: the whole page is
+ * in the HTML. The site navbar and footer come from app/layout.tsx.
+ */
+
+const CONTAINER = "mx-auto max-w-6xl px-6";
+
+export default function IndustryLanding({
+  industry,
+  content,
+}: {
+  industry: Industry;
+  content: IndustryLandingContent;
+}) {
+  const { accent, plan } = industry;
+  const setup = setupHref(industry);
+  const pricing = pricingHref(industry);
+  const trialChip = `${plan.trialDays} days free`;
+
+  const faqItems = [
+    ...content.faq.items,
+    {
+      q: "What does it cost?",
+      a: `${planSummary(plan)}. No contract, cancel anytime.`,
+    },
+  ];
+
+  return (
+    <div className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqItems.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
+        }}
+      />
+
+      {/* ================= HERO ================= */}
+      <section
+        className={`${CONTAINER} flex flex-wrap items-center gap-14 pb-20 pt-12 md:pt-16`}
+      >
+        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-5">
+          <span
+            className={`text-sm font-semibold uppercase tracking-widest ${accent.text}`}
+          >
+            {content.eyebrow}
+          </span>
+          <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-balance md:text-6xl md:leading-[1.04]">
+            {content.h1}
+          </h1>
+          <p className="max-w-[34ch] text-xl text-slate-700 text-pretty">
+            {content.intro}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link
+              href={setup}
+              className={`rounded-xl px-6 py-4 font-semibold text-white transition ${accent.bg} ${accent.bgHover}`}
+            >
+              Create your free booking page
+            </Link>
+            <a
+              href="#how"
+              className="rounded-xl border border-slate-300 bg-white px-5 py-4 font-semibold text-slate-900 transition hover:border-slate-400"
+            >
+              How it works
+            </a>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-slate-600">
+            <span>{trialChip}</span>
+            {content.chips.map((chip) => (
+              <span key={chip}>{chip}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-[1_1_400px] justify-center">
+          <BookingMockup accent={accent} mockup={content.mockup} />
+        </div>
+      </section>
+
+      {/* ================= WHY ================= */}
+      <section className="border-y border-slate-200 bg-white">
+        <div className={`${CONTAINER} flex flex-col gap-10 py-20`}>
+          <div className="flex max-w-2xl flex-col gap-3">
+            <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              {content.why.h2}
+            </h2>
+            <p className="text-lg text-slate-700">{content.why.intro}</p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {content.why.cards.map((card) => (
+              <div
+                key={card.title}
+                className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-6"
+              >
+                <h3 className="text-lg font-semibold">{card.title}</h3>
+                <p className="text-base text-slate-600">{card.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= HOW ================= */}
+      <section
+        id="how"
+        className={`${CONTAINER} flex scroll-mt-20 flex-col gap-10 py-20`}
+      >
+        <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+          {content.how.h2}
+        </h2>
+        <div className="grid gap-7 md:grid-cols-3">
+          {content.how.steps.map((step, i) => (
+            <div key={step.title} className="flex flex-col gap-2.5">
+              <span
+                className={`text-5xl font-extrabold leading-none ${accent.text}`}
+              >
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h3 className="text-xl font-semibold">{step.title}</h3>
+              <p className="text-base text-slate-600">{step.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= BEFORE / AFTER ================= */}
+      <section className={`${CONTAINER} pb-20`}>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="flex flex-col gap-3.5 rounded-2xl bg-stone-200/70 p-8">
+            <h3 className="text-xl font-bold">{content.compare.before.title}</h3>
+            <p className="text-base text-slate-700">
+              {content.compare.before.text}
+            </p>
+          </div>
+          <div
+            className={`flex flex-col gap-3.5 rounded-2xl p-8 text-white ${accent.dark}`}
+          >
+            <h3 className="text-xl font-bold">{content.compare.after.title}</h3>
+            <p className={`text-base ${accent.darkText}`}>
+              {content.compare.after.text}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= FAQ ================= */}
+      <section className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-20">
+          <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+            {content.faq.h2}
+          </h2>
+          {faqItems.map((item, i) => (
+            <div
+              key={item.q}
+              className={`flex flex-col gap-1.5 ${
+                i < faqItems.length - 1 ? "border-b border-slate-200 pb-5" : ""
+              }`}
+            >
+              <h3 className="text-lg font-semibold">{item.q}</h3>
+              <p className="text-base text-slate-600">
+                {item.a}
+                {i === faqItems.length - 1 && (
+                  <>
+                    {" "}
+                    See{" "}
+                    <Link
+                      href={pricing}
+                      className={`underline ${accent.text} ${accent.textHover}`}
+                    >
+                      pricing
+                    </Link>{" "}
+                    for what&apos;s included.
+                  </>
+                )}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= CTA ================= */}
+      <section className="bg-slate-900 text-white">
+        <div
+          className={`${CONTAINER} flex flex-col items-center gap-5 py-20 text-center`}
+        >
+          <h2 className="max-w-[18ch] text-3xl font-bold leading-tight tracking-tight text-balance md:text-5xl">
+            {content.cta}
+          </h2>
+          <Link
+            href={setup}
+            className="rounded-xl bg-white px-6 py-4 font-semibold text-slate-900 transition hover:bg-slate-100"
+          >
+            Create your free booking page
+          </Link>
+          <span className="text-[15px] text-slate-300">
+            {trialChip} · Set up in minutes
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------------- hero preview of a booking page ---------------- */
+
+function BookingMockup({
+  accent,
+  mockup,
+}: {
+  accent: IndustryAccent;
+  mockup: IndustryLandingContent["mockup"];
+}) {
+  const selectedTime = mockup.times[mockup.selected];
+
+  return (
+    <div
+      aria-hidden="true"
+      className="w-full max-w-[420px] overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_24px_48px_-24px_rgba(17,24,39,0.25)]"
+    >
+      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+        <div
+          className={`flex h-11 w-11 items-center justify-center font-bold text-white ${
+            mockup.roundLogo ? "rounded-full" : "rounded-xl"
+          } ${accent.bg}`}
+        >
+          {mockup.initials}
+        </div>
+        <div className="flex flex-col leading-snug">
+          <span className="font-semibold">{mockup.name}</span>
+          <span className="text-[13px] text-slate-600">{mockup.tagline}</span>
+        </div>
+      </div>
+
+      <MockupVisualBlock accent={accent} visual={mockup.visual} />
+
+      <div className="flex flex-col gap-2.5 px-5 py-4">
+        {mockup.services.map((service) => (
+          <div
+            key={service.name}
+            className={`flex justify-between gap-3 text-[15px] ${
+              service.highlight
+                ? `-mx-2.5 rounded-lg px-2.5 py-1.5 font-semibold ${accent.soft}`
+                : ""
+            }`}
+          >
+            <span>{service.name}</span>
+            {service.price ? (
+              <span className="font-semibold">{service.price}</span>
+            ) : (
+              <span className={`font-semibold ${accent.text}`}>Get a quote</span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3 px-5 pb-5 pt-1">
+        <span className="text-[13px] font-semibold text-slate-600">
+          {mockup.day} · open times
+        </span>
+        <div className="grid grid-cols-3 gap-2">
+          {mockup.times.map((time, i) => (
+            <SlotPill key={time} accent={accent} selected={i === mockup.selected}>
+              {time}
+            </SlotPill>
+          ))}
+        </div>
+        <div
+          className={`rounded-[10px] py-3 text-center font-semibold text-white ${accent.bg}`}
+        >
+          Book {selectedTime}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SlotPill({
+  accent,
+  selected,
+  children,
+}: {
+  accent: IndustryAccent;
+  selected: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`rounded-lg py-2 text-center text-sm ${
+        selected
+          ? `border-2 font-semibold ${accent.border} ${accent.text}`
+          : "border border-slate-300"
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function MockupVisualBlock({
+  accent,
+  visual,
+}: {
+  accent: IndustryAccent;
+  visual: MockupVisual;
+}) {
+  if (visual.kind === "beforeAfter") {
+    return (
+      <div className="relative flex h-[150px]">
+        <div className="flex flex-1 items-end bg-slate-400 p-2.5">
+          <span className="rounded-md bg-slate-900/60 px-2 py-0.5 text-xs font-semibold text-white">
+            Before
+          </span>
+        </div>
+        <div className={`flex flex-1 items-end justify-end p-2.5 ${accent.dark}`}>
+          <span
+            className={`rounded-md bg-white px-2 py-0.5 text-xs font-semibold ${accent.softText}`}
+          >
+            After
+          </span>
+        </div>
+        <div className="absolute inset-y-0 left-1/2 -ml-px w-[3px] bg-white" />
+        <div className="absolute left-1/2 top-1/2 -ml-4 -mt-4 h-8 w-8 rounded-full bg-white shadow-md" />
+      </div>
+    );
+  }
+
+  if (visual.kind === "sizePicker") {
+    return (
+      <div className="flex flex-col gap-2.5 px-5 pb-1.5 pt-4">
+        <span className="text-[13px] font-semibold text-slate-600">
+          {visual.label}
+        </span>
+        <div className="grid grid-cols-3 gap-2">
+          {visual.options.map((option, i) => (
+            <SlotPill key={option} accent={accent} selected={i === visual.selected}>
+              {option}
+            </SlotPill>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-[3px]">
+      {visual.colors.map((color) => (
+        <div
+          key={color}
+          className="aspect-square"
+          style={{ backgroundColor: color }}
+        />
+      ))}
+    </div>
+  );
+}
