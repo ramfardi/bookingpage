@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
+import { SAASHUB_BADGE } from "@/app/lib/siteProfiles";
 import {
   INDUSTRIES,
   pricingHref,
@@ -130,6 +131,23 @@ export default function MarketingFooter() {
           <Link href="/" className="font-extrabold text-slate-900">
             Simple<span className="text-indigo-600">BookMe</span>
           </Link>
+          <a
+            href={SAASHUB_BADGE.href}
+            target="_blank"
+            rel="noopener"
+            className="opacity-90 transition hover:opacity-100"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={SAASHUB_BADGE.image}
+              alt={SAASHUB_BADGE.alt}
+              width={150}
+              height={50}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-[150px]"
+            />
+          </a>
           <p>© {new Date().getFullYear()} SimpleBookMe. All rights reserved.</p>
         </div>
       </div>

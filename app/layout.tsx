@@ -7,6 +7,8 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import GoogleAdsTag from "@/components/GoogleAdsTag";
 import MarketingFooter from "@/components/MarketingFooter";
+import JsonLd from "@/components/JsonLd";
+import { ORGANIZATION_SCHEMA } from "./lib/siteProfiles";
 import { getHostCustomer } from "./lib/getHostCustomer";
 
 export const metadata: Metadata = {
@@ -211,6 +213,9 @@ export default async function RootLayout({
             Only shown on the main SimpleBookMe domain.
             Customer subdomains can have their own SEO/schema.
             ===================================================== */}
+        {/* Who runs SimpleBookMe + its official profiles (SaaSHub...) */}
+        {!isSubdomain && <JsonLd data={ORGANIZATION_SCHEMA} />}
+
         {!isSubdomain && (
           <script
             type="application/ld+json"
