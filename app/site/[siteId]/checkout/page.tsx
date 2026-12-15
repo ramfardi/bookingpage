@@ -14,6 +14,7 @@ export default function CheckoutPage() {
       const res = await fetch(`/api/site/${siteId}`);
       const data = await res.json();
 
+      // Public data has no owner email; the server uses the saved one.
       setEmail(data.email?.bookingNotifications || null);
       setSubdomain(data.subdomain || "yourbusiness");
     }
@@ -22,10 +23,6 @@ export default function CheckoutPage() {
   }, [siteId]);
 
   async function handleCheckout() {
-    if (!email || !email.includes("@")) {
-      alert("Please add a valid email in your site settings first.");
-      return;
-    }
 
     setLoading(true);
 

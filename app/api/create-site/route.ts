@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/app/lib/supabase.server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { generateEditToken } from "@/app/lib/siteAccess";
 
 function sanitizeSubdomain(value: string) {
   return value
@@ -43,10 +44,15 @@ const site = (await req.json()) as CustomerConfig;
 	  );
 	}
 
+    // Secret for the owner's edit link. Never stored inside `data`,
+    // which is what public pages receive.
+    const editToken = generateEditToken();
+
     const { error } = await supabaseServer.from("sites").insert({
       site_id: site.siteId,
       subdomain: site.subdomain,
       data: site,
+      edit_token: editToken,
     });
 
     if (error) {
@@ -74,7 +80,7 @@ const site = (await req.json()) as CustomerConfig;
       );
     }
 
-    return NextResponse.json({ siteId: site.siteId });
+    return NextResponse.json({ siteId: site.siteId, editToken });
   } catch (err) {
     console.error("Create site exception:", err);
 

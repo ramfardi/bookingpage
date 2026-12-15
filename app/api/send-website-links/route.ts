@@ -4,6 +4,7 @@ import { Resend } from "resend";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { onboardingEmail } from "@/app/lib/email/onboardingEmail";
+import { editUrlFor } from "@/app/lib/siteAccess";
 
 /*
  * "Your website is live" email, sent by /setup right after a site is
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
 
     const { data: site, error: siteError } = await supabase
       .from("sites")
-      .select("site_id, subdomain, data")
+      .select("site_id, subdomain, data, edit_token")
       .eq("site_id", siteId)
       .single();
 
@@ -53,7 +54,11 @@ export async function POST(req: Request) {
 
     const subdomain = String(site.subdomain ?? customer.subdomain ?? "").trim();
     const publicUrl = subdomain ? `https://${subdomain}.simplebookme.com` : BASE_URL;
-    const editUrl = `${BASE_URL}/site/${encodeURIComponent(siteId)}?mode=preview`;
+    if (!site.edit_token) {
+      return NextResponse.json({ error: "Site has no edit token." }, { status: 500 });
+    }
+
+    const editUrl = editUrlFor(siteId, String(site.edit_token));
 
     const email = onboardingEmail({ customer, publicUrl, editUrl });
 

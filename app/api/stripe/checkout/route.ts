@@ -8,6 +8,7 @@ import {
   isProductKey,
 } from "@/app/lib/billing/products";
 import { hashActivationToken } from "@/app/lib/billing/tokens";
+import { getSupabase } from "@/app/lib/supabase";
 
 export const runtime = "nodejs";
 
@@ -223,7 +224,7 @@ async function createWebsiteCheckout(
       ? body.siteId.trim()
       : "";
 
-  const email =
+  let email =
     typeof body.email === "string"
       ? body.email.trim()
       : "";
@@ -238,6 +239,20 @@ async function createWebsiteCheckout(
       "Missing siteId.",
       400
     );
+  }
+
+  // Public pages no longer receive the owner's email: use the saved one.
+  if (!isValidEmail(email)) {
+    const { data: site } = await getSupabase()
+      .from("sites")
+      .select("data")
+      .eq("site_id", siteId)
+      .maybeSingle();
+
+    email = String(
+      (site?.data as { email?: { bookingNotifications?: string } } | undefined)
+        ?.email?.bookingNotifications ?? ""
+    ).trim();
   }
 
   if (!isValidEmail(email)) {

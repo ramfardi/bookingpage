@@ -11,6 +11,7 @@ import { generateSeo } from "@/app/lib/generateSeo";
 import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
+import EditLinkExpired from "@/components/EditLinkExpired";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -30,6 +31,11 @@ export default function SitePage({
 
   const [siteId, setSiteId] = useState<string | null>(null);
   const [customer, setCustomer] = useState<CustomerConfig | null>(null);
+
+  // Secret part of the edit link (?token=...). The site ID is public;
+  // loading the full site and saving both need this token.
+  const [editToken, setEditToken] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [heroImageWarning, setHeroImageWarning] = useState("");
@@ -78,11 +84,46 @@ useEffect(() => {
     if (!siteId) return;
 
     async function load() {
-      const res = await fetch(`/api/site/${siteId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCustomer(data);
+      // Token from the edit link, or remembered from an earlier visit in
+      // this browser (so preview pages can link back here).
+      const storageKey = `sbm_edit_token:${siteId}`;
+      const fromUrl = new URLSearchParams(window.location.search).get("token");
+      let stored: string | null = null;
+      try {
+        stored = window.localStorage.getItem(storageKey);
+      } catch {
+        // storage blocked
       }
+      const token = fromUrl || stored;
+
+      if (!token) {
+        setLocked(true);
+        return;
+      }
+
+      const res = await fetch(`/api/site/${siteId}`, {
+        headers: { "x-edit-token": token },
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        try {
+          window.localStorage.removeItem(storageKey);
+        } catch {
+          // storage blocked
+        }
+        setLocked(true);
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(storageKey, token);
+      } catch {
+        // storage blocked
+      }
+
+      setEditToken(token);
+      setCustomer(await res.json());
     }
 
     load();
@@ -123,6 +164,10 @@ useEffect(() => {
       },
     }));
   }, [customer]);
+
+  if (locked && siteId) {
+    return <EditLinkExpired siteId={siteId} />;
+  }
 
   if (!customer) {
     return <div className="p-10">Loading editor…</div>;
@@ -426,13 +471,22 @@ if (cleanedTimeZone) {
 
   const res = await fetch(`/api/site/${siteId}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-edit-token": editToken ?? "",
+    },
     body: JSON.stringify({
       data: updatedCustomer,
     }),
   });
 
   setSaving(false);
+
+  if (res.status === 401) {
+    alert("Your edit link is out of date. Request a new one to keep editing.");
+    setLocked(true);
+    return;
+  }
 
   if (!res.ok) {
     const text = await res.text();

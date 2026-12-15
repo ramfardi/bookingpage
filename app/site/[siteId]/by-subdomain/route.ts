@@ -1,4 +1,6 @@
 import { getSupabase } from "@/app/lib/supabase";
+import { toPublicConfig } from "@/app/lib/siteAccess";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 export async function GET(req: Request) {
   const subdomain = new URL(req.url).searchParams.get("subdomain");
@@ -19,5 +21,5 @@ export async function GET(req: Request) {
     return new Response("Site not found", { status: 404 });
   }
 
-  return Response.json(data.data);
+  return Response.json(toPublicConfig(data.data as CustomerConfig));
 }

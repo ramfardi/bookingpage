@@ -304,6 +304,8 @@ const [branding, setBranding] = useState({
 	
 	const [createdSiteId, setCreatedSiteId] = useState<string | null>(null);
 	const [createdSubdomain, setCreatedSubdomain] = useState<string | null>(null);
+	// Secret part of the owner's edit link (the site ID alone is public).
+	const [createdEditToken, setCreatedEditToken] = useState<string | null>(null);
 	const [activating, setActivating] = useState(false);
 
 	const [landing, setLanding] = useState(template.defaultData.landing);
@@ -839,13 +841,7 @@ heroImage,
     return;
   }
 
-const { siteId } = await res.json();
-
-const origin = window.location.origin;
-
-const publicUrl = `https://${cleanedSubdomain}.simplebookme.com`;
-
-const privateUrl = `${origin}/site/${siteId}?mode=preview`;
+const { siteId, editToken } = await res.json();
 
 
 /*
@@ -876,6 +872,7 @@ try {
 
 setCreatedSiteId(siteId);
 setCreatedSubdomain(cleanedSubdomain);
+setCreatedEditToken(editToken ?? null);
 }
 
 async function handleActivate() {
@@ -1076,7 +1073,8 @@ async function handleActivate() {
   /* ---------------- RENDER ---------------- */
 if (createdSiteId && createdSubdomain) {
   const privateUrl =
-    `${window.location.origin}/site/${createdSiteId}?mode=preview`;
+    `${window.location.origin}/site/${createdSiteId}?mode=preview` +
+    (createdEditToken ? `&token=${encodeURIComponent(createdEditToken)}` : "");
 
   const publicUrl =
     `https://${createdSubdomain}.simplebookme.com`;

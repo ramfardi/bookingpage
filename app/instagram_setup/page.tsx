@@ -202,8 +202,10 @@ subdomain: form.instagram.toLowerCase(),
 	  return;
 	}
 
-    const { siteId } = await res.json();
-    window.location.href = `/site/${siteId}?mode=preview`;
+    const { siteId, editToken } = await res.json();
+    window.location.href =
+      `/site/${siteId}?mode=preview` +
+      (editToken ? `&token=${encodeURIComponent(editToken)}` : "");
   }
 
   /* ---------------- UI HELPERS ---------------- */

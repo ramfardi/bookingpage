@@ -1,15 +1,43 @@
 import { NextResponse } from "next/server";
+
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
+import {
+  EDIT_TOKEN_HEADER,
+  getSiteForEditing,
+  toPublicConfig,
+} from "@/app/lib/siteAccess";
 
 /* ======================================================
    GET — Load site config (by siteId OR subdomain)
+
+   Public (booking pages, previews): private fields removed.
+   With a valid x-edit-token header (the editor): the full config.
 ====================================================== */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ siteId: string }> }
 ) {
-  const supabase = getSupabase();
   const { siteId } = await context.params;
+
+  const editToken = request.headers.get(EDIT_TOKEN_HEADER);
+
+  if (editToken) {
+    const site = await getSiteForEditing(siteId, editToken);
+
+    if (!site) {
+      return NextResponse.json(
+        { error: "This edit link is invalid or out of date." },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    return NextResponse.json(site.data, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  const supabase = getSupabase();
 
   // 1️⃣ Try lookup by site_id
   let { data, error } = await supabase
@@ -38,21 +66,35 @@ export async function GET(
     );
   }
 
-  // 4️⃣ Return stored config
-  return NextResponse.json(data.data);
+  // 4️⃣ Public config only (no owner email, no secrets)
+  return NextResponse.json(toPublicConfig(data.data as CustomerConfig));
 }
 
 /* ======================================================
    PUT — Save site config (editor)
+
+   Requires the site's edit token (x-edit-token header). The site ID
+   alone is public and is not enough.
 ====================================================== */
 export async function PUT(
   request: Request,
   context: { params: Promise<{ siteId: string }> }
 ) {
-  const supabase = getSupabase();
   const { siteId } = await context.params;
 
-  let body: any;
+  const site = await getSiteForEditing(
+    siteId,
+    request.headers.get(EDIT_TOKEN_HEADER)
+  );
+
+  if (!site) {
+    return NextResponse.json(
+      { error: "This edit link is invalid or out of date." },
+      { status: 401 }
+    );
+  }
+
+  let body: { data?: CustomerConfig } | null;
   try {
     body = await request.json();
   } catch {
@@ -63,30 +105,25 @@ export async function PUT(
   }
 
   // ✅ Expect { data: CustomerConfig }
-  if (!body || typeof body !== "object" || !body.data) {
+  if (!body || typeof body !== "object" || !body.data || typeof body.data !== "object") {
     return NextResponse.json(
       { error: "Missing data payload. Expected { data }" },
       { status: 400 }
     );
   }
 
-  // 1️⃣ Try update by site_id
-  let { error } = await supabase
+  // The site's identity can't be changed from the editor.
+  const data: CustomerConfig = {
+    ...body.data,
+    siteId: site.data.siteId ?? siteId,
+    subdomain: site.data.subdomain,
+  };
+
+  const { error } = await getSupabase()
     .from("sites")
-    .update({ data: body.data })
+    .update({ data })
     .eq("site_id", siteId);
 
-  // 2️⃣ Fallback: update by subdomain
-  if (error) {
-    const res = await supabase
-      .from("sites")
-      .update({ data: body.data })
-      .eq("subdomain", siteId);
-
-    error = res.error;
-  }
-
-  // 3️⃣ Failed update
   if (error) {
     console.error("Save failed:", error);
     return NextResponse.json(
