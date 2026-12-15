@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { templates } from "@/app/templates";
+import { petGrooming } from "@/app/templates/pet/grooming";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import imageCompression from "browser-image-compression";
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
@@ -180,7 +181,17 @@ export default function SetupPage({
     templateOptions[0].id
   );
 
-  const template = templates[templateId];
+  // Signed up from /pet-grooming: grooming services and wording
+  // instead of general pet care (still templateId "pet").
+  const template =
+    templateId === "pet" && industry?.slug === "pet-grooming"
+      ? petGrooming
+      : templates[templateId];
+
+  // Starting length of each template service (grooming has its own).
+  const templateDurations: Record<string, number> =
+    (template.defaultData as { serviceDurations?: Record<string, number> })
+      .serviceDurations ?? {};
   const accent = accentClass[templateId];
 
   const [step, setStep] = useState<Step>("basic");
@@ -369,6 +380,7 @@ useEffect(() => {
         id: crypto.randomUUID(),
         name: s,
         enabled: false,
+        durationMinutes: templateDurations[s],
       }))
     );
 
