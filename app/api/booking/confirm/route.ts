@@ -17,6 +17,7 @@ import {
 } from "@/app/lib/appointmentEmailScheduler";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
 import { recordAppointmentPet } from "@/app/lib/clients";
+import { activeDeposit } from "@/app/lib/deposit";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -968,6 +969,7 @@ const rescheduleUrl =
       clientEmail,
       petName: String(data.pet_name ?? "").trim().slice(0, 50),
       message: cleanCustomerMessage,
+      deposit: activeDeposit(customer),
     };
 
     const clientConfirmation = confirmationToClientEmail(appointmentInfo);

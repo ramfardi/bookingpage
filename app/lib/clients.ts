@@ -24,6 +24,7 @@ export type Visit = {
   petName: string | null;
   status: VisitStatus;
   note: string | null;
+  depositPaid: boolean;
 };
 
 export type ClientPet = {
@@ -69,6 +70,7 @@ function toVisit(row: Record<string, unknown>): Visit {
     petName: (row.pet_name as string | null) ?? null,
     status: (VISIT_STATUSES as readonly string[]).includes(status) ? (status as VisitStatus) : "confirmed",
     note: (row.visit_note as string | null) ?? null,
+    depositPaid: Boolean(row.deposit_paid),
   };
 }
 
@@ -146,7 +148,7 @@ export async function getClient(siteId: string, email: string) {
   const [appointments, profile, pets] = await Promise.all([
     supabase
       .from("booking_appointments")
-      .select("event_uid, customer_email, customer_name, service, appointment_at, pet_name, status, visit_note")
+      .select("event_uid, customer_email, customer_name, service, appointment_at, pet_name, status, visit_note, deposit_paid")
       .eq("site_id", siteId)
       .ilike("customer_email", exact(key))
       .order("appointment_at", { ascending: false })
@@ -235,7 +237,7 @@ export async function deletePet(siteId: string, id: string) {
 export async function updateVisit(
   siteId: string,
   eventUID: string,
-  input: { status?: unknown; note?: unknown }
+  input: { status?: unknown; note?: unknown; depositPaid?: unknown }
 ) {
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.status !== undefined) {
@@ -244,6 +246,7 @@ export async function updateVisit(
     update.status = status;
   }
   if (input.note !== undefined) update.visit_note = text(input.note, 2000);
+  if (input.depositPaid !== undefined) update.deposit_paid = input.depositPaid === true;
 
   check(
     await supabase.from("booking_appointments").update(update).eq("event_uid", eventUID).eq("site_id", siteId),

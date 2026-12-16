@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
+import { activeDeposit } from "@/app/lib/deposit";
 import {
   checkAgainstSchedule,
   findConflict,
@@ -795,6 +796,7 @@ if (quota.duplicate) {
       message: cleanCustomerMessage,
       confirmUrl,
       rescheduleUrl,
+      deposit: activeDeposit(customer),
     });
 
     const {

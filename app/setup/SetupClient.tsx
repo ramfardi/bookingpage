@@ -15,6 +15,7 @@ import {
   type TemplateId,
 } from "@/app/lib/industries";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
+import DepositSettings from "@/components/pet/DepositSettings";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -1861,6 +1862,10 @@ if (createdSiteId && createdSubdomain) {
 			  onRebookReminderChange={setRebookReminder}
 			  petQuote={petQuote}
 			  onPetQuoteChange={setPetQuote}
+			/>
+			<DepositSettings
+			  deposit={deposit as CustomerConfig["deposit"]}
+			  onChange={(next) => setDeposit(next as typeof deposit)}
 			/>
 		  </div>
 		)}

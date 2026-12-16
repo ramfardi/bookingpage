@@ -5,6 +5,8 @@ import { getCustomerConfigFromHost } from "@/app/lib/getCustomer";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
 import TimePicker from "@/components/booking/TimePicker";
+import DepositNotice from "@/components/booking/DepositNotice";
+import { activeDeposit } from "@/app/lib/deposit";
 
 type BookingService = {
   label: string;
@@ -107,13 +109,7 @@ export default function BookingPage() {
         throw new Error(result?.error || "Something went wrong. Please try again.");
       }
 
-      const deposit = customerConfig.deposit;
-
-      if (deposit?.enabled && deposit.stripePaymentLink) {
-        window.location.href = deposit.stripePaymentLink;
-        return;
-      }
-
+      // A deposit (if any) is paid after confirmation, via the email link.
       setSubmitted(true);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Something went wrong. Please try again.");
@@ -147,10 +143,11 @@ export default function BookingPage() {
           Request an appointment with {customerConfig.businessName}
         </p>
 
-        {customerConfig.deposit?.enabled && (
-          <p className="mt-4 text-center text-sm text-indigo-600 font-medium">
-            {customerConfig.deposit.amountLabel}
-          </p>
+        {activeDeposit(customerConfig) && (
+          <DepositNotice
+            deposit={activeDeposit(customerConfig)!}
+            businessName={customerConfig.businessName}
+          />
         )}
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">

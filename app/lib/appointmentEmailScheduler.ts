@@ -5,6 +5,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
+import { activeDeposit } from "@/app/lib/deposit";
 import {
   reminderEmail,
   reviewRequestEmail,
@@ -119,6 +120,9 @@ export type AppointmentAutomationRow = {
 
   review_quota_counted:
     boolean;
+
+  // Set in the Clients tab (supabase/deposit_tracking.sql).
+  deposit_paid?: boolean;
 
   created_at?: string;
 
@@ -410,6 +414,8 @@ function buildReminderEmail({
     timeZoneLabel,
     durationMinutes: getServiceDuration(customer, row.service),
     clientName: row.customer_name || undefined,
+    deposit: activeDeposit(customer),
+    depositPaid: Boolean(row.deposit_paid),
   });
 }
 

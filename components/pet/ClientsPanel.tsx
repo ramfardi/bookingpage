@@ -41,6 +41,7 @@ type Visit = {
   petName: string | null;
   status: "confirmed" | "done" | "no_show";
   note: string | null;
+  depositPaid: boolean;
 };
 
 type ClientDetail = {
@@ -118,11 +119,13 @@ export default function ClientsPanel({
   siteId,
   editToken,
   timeZone,
+  depositEnabled = false,
   onClose,
 }: {
   siteId: string;
   editToken: string;
   timeZone?: string;
+  depositEnabled?: boolean;
   onClose: () => void;
 }) {
   const [clients, setClients] = useState<ClientSummary[] | null>(null);
@@ -224,7 +227,7 @@ export default function ClientsPanel({
           {needsVerify ? (
             <OwnerVerify siteId={siteId} onVerified={loadList} />
           ) : selected ? (
-            <ClientProfile email={selected} api={api} timeZone={timeZone} />
+            <ClientProfile email={selected} api={api} timeZone={timeZone} depositEnabled={depositEnabled} />
           ) : (
             <>
               <p className="mb-4 text-sm text-gray-600">
@@ -289,7 +292,17 @@ export default function ClientsPanel({
 
 type Api = (method: "GET" | "POST", params?: string, body?: unknown) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function ClientProfile({ email, api, timeZone }: { email: string; api: Api; timeZone?: string }) {
+function ClientProfile({
+  email,
+  api,
+  timeZone,
+  depositEnabled,
+}: {
+  email: string;
+  api: Api;
+  timeZone?: string;
+  depositEnabled: boolean;
+}) {
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState({ name: "", phone: "", notes: "" });
@@ -404,7 +417,7 @@ function ClientProfile({ email, api, timeZone }: { email: string; api: Api; time
           <h3 className="mb-3 text-base font-semibold">Upcoming</h3>
           <div className="space-y-2">
             {upcoming.map((v) => (
-              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} upcoming />
+              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} depositEnabled={depositEnabled} upcoming />
             ))}
           </div>
         </section>
@@ -417,7 +430,7 @@ function ClientProfile({ email, api, timeZone }: { email: string; api: Api; time
         ) : (
           <div className="space-y-2">
             {past.map((v) => (
-              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} />
+              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} depositEnabled={depositEnabled} />
             ))}
           </div>
         )}
@@ -587,19 +600,22 @@ function VisitRow({
   visit,
   api,
   timeZone,
+  depositEnabled = false,
   upcoming = false,
 }: {
   visit: Visit;
   api: Api;
   timeZone?: string;
+  depositEnabled?: boolean;
   upcoming?: boolean;
 }) {
   const [status, setStatus] = useState(visit.status);
+  const [depositPaid, setDepositPaid] = useState(visit.depositPaid);
   const [note, setNote] = useState(visit.note ?? "");
   const [savedNote, setSavedNote] = useState(visit.note ?? "");
   const [error, setError] = useState("");
 
-  async function update(patch: { status?: Visit["status"]; note?: string }) {
+  async function update(patch: { status?: Visit["status"]; note?: string; depositPaid?: boolean }) {
     try {
       setError("");
       await api("POST", "", { action: "updateVisit", eventUID: visit.eventUID, ...patch });
@@ -642,6 +658,23 @@ function VisitRow({
           </select>
         )}
       </div>
+      {(depositEnabled || depositPaid) && (
+        <label
+          className={`mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
+            depositPaid ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-amber-300 bg-amber-50 text-amber-900"
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={depositPaid}
+            onChange={(e) => {
+              setDepositPaid(e.target.checked);
+              update({ depositPaid: e.target.checked });
+            }}
+          />
+          {depositPaid ? "Deposit paid" : "Deposit not paid yet"}
+        </label>
+      )}
       <textarea
         className={`${input} mt-3`}
         rows={2}

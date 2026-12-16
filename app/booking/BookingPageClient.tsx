@@ -7,6 +7,8 @@ import {
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
+import DepositNotice from "@/components/booking/DepositNotice";
+import { activeDeposit } from "@/app/lib/deposit";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -275,23 +277,8 @@ appointment_at: appointmentAt,
       }
 
 
-      /* =====================
-         Deposit redirect
-      ===================== */
-
-      const deposit =
-        customerConfig.deposit;
-
-      if (
-        deposit?.enabled &&
-        deposit.stripePaymentLink
-      ) {
-        window.location.href =
-          deposit.stripePaymentLink;
-
-        return;
-      }
-
+      // A deposit (if any) is paid after the business confirms: the
+      // payment link is in the client's confirmation email.
       setSubmitted(true);
     } catch (error) {
       console.error(
@@ -335,6 +322,13 @@ appointment_at: appointmentAt,
   You will receive one after the business accepts your
   appointment.
 </div>
+
+{activeDeposit(customerConfig) && (
+  <p className="mt-4 text-sm text-gray-600">
+    Your confirmation email will include a link to pay the deposit
+    ({activeDeposit(customerConfig)!.label}).
+  </p>
+)}
         </div>
       </main>
     );
@@ -425,13 +419,11 @@ appointment_at: appointmentAt,
           {customerConfig.businessName}
         </p>
 
-        {customerConfig.deposit?.enabled && (
-          <p className="mt-4 text-center text-sm text-indigo-600 font-medium">
-            {
-              customerConfig.deposit
-                .amountLabel
-            }
-          </p>
+        {activeDeposit(customerConfig) && (
+          <DepositNotice
+            deposit={activeDeposit(customerConfig)!}
+            businessName={customerConfig.businessName}
+          />
         )}
 
         <form

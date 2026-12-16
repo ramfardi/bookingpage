@@ -13,6 +13,8 @@ import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
+import DepositSettings from "@/components/pet/DepositSettings";
+import { activeDeposit } from "@/app/lib/deposit";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -657,6 +659,7 @@ const galleryImages = (
           siteId={siteId}
           editToken={editToken}
           timeZone={customer.timeZone?.trim() || undefined}
+          depositEnabled={Boolean(activeDeposit(customer))}
           onClose={() => setClientsOpen(false)}
         />
       )}
@@ -1143,6 +1146,12 @@ const galleryImages = (
       petQuote={customer.petQuote}
       onPetQuoteChange={(petQuote) => setCustomer({ ...customer, petQuote })}
     />
+    <div className="mt-6">
+      <DepositSettings
+        deposit={customer.deposit}
+        onChange={(deposit) => setCustomer({ ...customer, deposit })}
+      />
+    </div>
   </section>
 )}
           {/* -------- ABOUT -------- */}

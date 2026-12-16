@@ -77,10 +77,12 @@ export type CustomerConfig = {
 
 	pricing: PricingSection;
 
+  // Appointment deposit via the business's own payment link (app/lib/deposit.ts).
   deposit: {
     enabled: boolean;
-    amountLabel?: string;
-    stripePaymentLink?: string;
+    amountLabel?: string; // e.g. "$20 deposit, taken off your groom price"
+    stripePaymentLink?: string; // any https payment link (Stripe, Square, PayPal…)
+    policy?: string; // e.g. "Non-refundable within 24 hours of the appointment"
   };
 
 	booking: {

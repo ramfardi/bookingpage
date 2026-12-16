@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import {
   EmailBuilder,
@@ -32,6 +33,9 @@ export type AppointmentInfo = {
   clientEmail?: string;
   petName?: string;
   message?: string;
+  /* Business asks for a deposit (their own payment link). */
+  deposit?: ActiveDeposit | null;
+  depositPaid?: boolean;
 };
 
 type Email = { subject: string; html: string; text: string };
@@ -113,6 +117,13 @@ export function bookingRequestEmail(
     { label: "Confirm appointment", href: info.confirmUrl },
     { label: "Suggest another time", href: info.rescheduleUrl },
   ]);
+  if (info.deposit) {
+    e.callout(
+      `${info.deposit.label}. When you confirm, the client's confirmation email includes your payment link.`,
+      "info",
+      "Deposit"
+    );
+  }
   e.small(
     "Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly."
   );
@@ -151,6 +162,15 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
   );
   e.details(appointmentRows(info, pet, false));
   if (message) e.callout(message, "info", "Your message");
+
+  if (info.deposit) {
+    e.callout(
+      [info.deposit.label, info.deposit.policy].filter(Boolean).join("\n"),
+      "warning",
+      "Please pay your deposit to secure this appointment"
+    );
+    e.button("Pay deposit", info.deposit.url);
+  }
 
   if (petSite) {
     e.callout(
@@ -195,6 +215,13 @@ export function confirmationToBusinessEmail(
   );
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
+  if (info.deposit) {
+    e.callout(
+      `The client was sent your deposit link (${info.deposit.label}). Once it shows up in your payment app, mark it as paid in Clients.`,
+      "info",
+      "Deposit"
+    );
+  }
   e.button("Add to Google Calendar", info.googleCalendarUrl);
   e.small("Using Apple Calendar, Outlook or another app? Open the attached calendar file.");
   e.divider();
@@ -231,6 +258,16 @@ export function reminderEmail(info: AppointmentInfo): Email {
   if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
   e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
   e.details(appointmentRows(info, "", false));
+
+  if (info.deposit && !info.depositPaid) {
+    e.callout(
+      [info.deposit.label, info.deposit.policy].filter(Boolean).join("\n"),
+      "warning",
+      // Scheduled in advance, so it can't know about later payments.
+      "Haven't paid your deposit yet?"
+    );
+    e.button("Pay deposit", info.deposit.url);
+  }
 
   const contact = contactRich(customer);
   e.subheading("Can't make it?");
