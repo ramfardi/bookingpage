@@ -175,6 +175,13 @@ export default function RoutePanel({
       const map = L.map(mapBox.current, { zoomControl: true }).setView([49.25, -123.1], 11);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
+        /*
+         * OpenStreetMap blocks tile requests without a Referer ("Access
+         * blocked" tiles). The editor page sends no Referer at all
+         * (next.config.mjs) so its token URL never leaks; "origin" sends
+         * only https://simplebookme.com/ for the tiles: no path, no token.
+         */
+        referrerPolicy: "origin",
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
