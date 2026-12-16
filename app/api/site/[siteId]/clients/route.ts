@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
+import { ownerCanAccess } from "@/app/lib/ownerSession";
 import {
   deletePet,
   getClient,
@@ -23,8 +24,27 @@ import {
 
 const noStore = { "Cache-Control": "no-store" };
 
-async function authorize(request: Request, siteId: string) {
-  return getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
+/*
+ * Two checks: the site's edit token (this is the owner's editor) AND an
+ * owner session in this browser (verified with an emailed code).
+ */
+async function authorize(request: Request, siteId: string): Promise<NextResponse | null> {
+  if (!(await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER)))) {
+    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+  }
+  let verified = false;
+  try {
+    verified = await ownerCanAccess(siteId);
+  } catch (error) {
+    return failure(error);
+  }
+  if (!verified) {
+    return NextResponse.json(
+      { error: "Please verify it's you.", code: "OWNER_VERIFICATION_REQUIRED" },
+      { status: 401, headers: noStore }
+    );
+  }
+  return null;
 }
 
 function failure(error: unknown) {
@@ -46,9 +66,8 @@ export async function GET(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  if (!(await authorize(request, siteId))) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
-  }
+  const denied = await authorize(request, siteId);
+  if (denied) return denied;
 
   try {
     const email = new URL(request.url).searchParams.get("email");
@@ -64,9 +83,8 @@ export async function POST(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  if (!(await authorize(request, siteId))) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
-  }
+  const denied = await authorize(request, siteId);
+  if (denied) return denied;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const email = String(body?.email ?? "").trim();

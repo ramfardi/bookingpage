@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import OwnerVerify from "./OwnerVerify";
 
 /*
  * Clients tab in the website editor (pet grooming sites).
@@ -128,6 +129,8 @@ export default function ClientsPanel({
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  // Client details need an emailed code once per device (30 days).
+  const [needsVerify, setNeedsVerify] = useState(false);
 
   const api = useCallback(
     async (method: "GET" | "POST", params = "", body?: unknown) => {
@@ -138,7 +141,9 @@ export default function ClientsPanel({
         cache: "no-store",
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Something went wrong.");
+      if (!res.ok) {
+        throw Object.assign(new Error(json?.error || "Something went wrong."), { code: json?.code });
+      }
       return json;
     },
     [siteId, editToken]
@@ -148,10 +153,26 @@ export default function ClientsPanel({
     try {
       setError("");
       setClients(await api("GET"));
+      setNeedsVerify(false);
     } catch (e) {
+      if ((e as { code?: string }).code === "OWNER_VERIFICATION_REQUIRED") {
+        setNeedsVerify(true);
+        return;
+      }
       setError(e instanceof Error ? e.message : "Could not load clients.");
     }
   }, [api]);
+
+  async function logOut() {
+    await fetch(`/api/site/${encodeURIComponent(siteId)}/owner`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    }).catch(() => {});
+    setSelected(null);
+    setClients(null);
+    setNeedsVerify(true);
+  }
 
   useEffect(() => {
     loadList();
@@ -184,16 +205,25 @@ export default function ClientsPanel({
           )}
           <h2 className="text-lg font-semibold">{selected ? "Client profile" : "Clients"}</h2>
         </div>
-        <button type="button" onClick={onClose} className={secondary}>
-          Close
-        </button>
+        <div className="flex items-center gap-2">
+          {clients && !needsVerify && (
+            <button type="button" onClick={logOut} className="text-sm text-gray-500 hover:text-gray-800">
+              Lock on this device
+            </button>
+          )}
+          <button type="button" onClick={onClose} className={secondary}>
+            Close
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl p-5">
           {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-          {selected ? (
+          {needsVerify ? (
+            <OwnerVerify siteId={siteId} onVerified={loadList} />
+          ) : selected ? (
             <ClientProfile email={selected} api={api} timeZone={timeZone} />
           ) : (
             <>

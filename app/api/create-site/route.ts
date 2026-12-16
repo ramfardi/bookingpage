@@ -53,6 +53,9 @@ const site = (await req.json()) as CustomerConfig;
       subdomain: site.subdomain,
       data: site,
       edit_token: editToken,
+      // Who may open private data (Clients). Never changed by the editor.
+      owner_email:
+        site.email?.bookingNotifications?.trim().toLowerCase() || null,
     });
 
     if (error) {
