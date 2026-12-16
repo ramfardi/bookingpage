@@ -12,6 +12,7 @@ import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import EditLinkExpired from "@/components/EditLinkExpired";
+import ClientsPanel from "@/components/pet/ClientsPanel";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -36,6 +37,7 @@ export default function SitePage({
   // loading the full site and saving both need this token.
   const [editToken, setEditToken] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [clientsOpen, setClientsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [heroImageWarning, setHeroImageWarning] = useState("");
@@ -650,6 +652,15 @@ const galleryImages = (
 
   return (
     <div className="flex h-screen">
+      {clientsOpen && siteId && editToken && (
+        <ClientsPanel
+          siteId={siteId}
+          editToken={editToken}
+          timeZone={customer.timeZone?.trim() || undefined}
+          onClose={() => setClientsOpen(false)}
+        />
+      )}
+
       {/* ================= LEFT: EDITOR ================= */}
       {isEditor && (
         <aside className="w-[42rem] border-r bg-gray-50 p-6 overflow-y-auto shrink-0">
@@ -658,13 +669,26 @@ const galleryImages = (
 			Edit your website
 		  </h2>
 
-		  <button
-			onClick={saveChanges}
-			disabled={saving}
-			className="bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
-		  >
-			{saving ? "Saving…" : "Save changes"}
-		  </button>
+		  <div className="flex items-center gap-2">
+			{/* Pet grooming: client profiles and visit history */}
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => setClientsOpen(true)}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				Clients
+			  </button>
+			)}
+
+			<button
+			  onClick={saveChanges}
+			  disabled={saving}
+			  className="bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
+			>
+			  {saving ? "Saving…" : "Save changes"}
+			</button>
+		  </div>
 		</div>
 
 {/* -------- BRANDING -------- */}

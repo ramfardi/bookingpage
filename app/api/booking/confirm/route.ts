@@ -16,6 +16,7 @@ import {
   syncConfirmedAppointment,
 } from "@/app/lib/appointmentEmailScheduler";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
+import { recordAppointmentPet } from "@/app/lib/clients";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -1249,6 +1250,18 @@ try {
 } catch (rebookError) {
   // Never undo a valid confirmation because of the rebook reminder.
   console.error("Rebook reminder setup failed:", rebookError);
+}
+
+/* Client profile: pet name on the visit, pet added to the client (best-effort). */
+try {
+  await recordAppointmentPet({
+    siteId: String(data.siteId),
+    eventUID: String(data.eventUID),
+    clientEmail: String(data.customer_email).trim(),
+    petName: String(data.pet_name || ""),
+  });
+} catch (clientError) {
+  console.error("Client profile update failed:", clientError);
 }
 
     return createMessageResponse({

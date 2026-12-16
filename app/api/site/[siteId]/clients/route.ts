@@ -1,0 +1,100 @@
+import { NextResponse } from "next/server";
+
+import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
+import {
+  deletePet,
+  getClient,
+  listClients,
+  savePet,
+  saveProfile,
+  updateVisit,
+} from "@/app/lib/clients";
+
+/*
+ * Client profiles for the editor's Clients tab.
+ *
+ * GET                    -> all clients (summary)
+ * GET ?email=...         -> one client: profile, pets, visit history
+ * POST { action, ... }   -> saveProfile | savePet | deletePet | updateVisit
+ *
+ * Every request needs the site's edit token (x-edit-token). Client data
+ * is personal information: it never goes to public pages.
+ */
+
+const noStore = { "Cache-Control": "no-store" };
+
+async function authorize(request: Request, siteId: string) {
+  return getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
+}
+
+function failure(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error("Clients API error:", message);
+  const missingTables = /does not exist|column .* not exist|schema cache/i.test(message);
+  return NextResponse.json(
+    {
+      error: missingTables
+        ? "Client profiles aren't set up yet (run supabase/client_profiles.sql)."
+        : "Something went wrong. Please try again.",
+    },
+    { status: 500, headers: noStore }
+  );
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ siteId: string }> }
+) {
+  const { siteId } = await context.params;
+  if (!(await authorize(request, siteId))) {
+    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+  }
+
+  try {
+    const email = new URL(request.url).searchParams.get("email");
+    const body = email ? await getClient(siteId, email) : await listClients(siteId);
+    return NextResponse.json(body, { headers: noStore });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ siteId: string }> }
+) {
+  const { siteId } = await context.params;
+  if (!(await authorize(request, siteId))) {
+    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+  }
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const email = String(body?.email ?? "").trim();
+
+  try {
+    switch (body?.action) {
+      case "saveProfile":
+        if (!email) throw new Error("Missing email.");
+        await saveProfile(siteId, email, body);
+        break;
+      case "savePet":
+        if (!email) throw new Error("Missing email.");
+        await savePet(siteId, email, (body.pet ?? {}) as Record<string, unknown>);
+        break;
+      case "deletePet":
+        await deletePet(siteId, String(body.id ?? ""));
+        break;
+      case "updateVisit":
+        await updateVisit(siteId, String(body.eventUID ?? ""), body);
+        break;
+      default:
+        return NextResponse.json({ error: "Unknown action." }, { status: 400, headers: noStore });
+    }
+    return NextResponse.json({ ok: true }, { headers: noStore });
+  } catch (error) {
+    if (error instanceof Error && /required|Invalid status|Missing email/.test(error.message)) {
+      return NextResponse.json({ error: error.message }, { status: 400, headers: noStore });
+    }
+    return failure(error);
+  }
+}
