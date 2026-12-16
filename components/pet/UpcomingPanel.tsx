@@ -1,0 +1,301 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import OwnerVerify from "./OwnerVerify";
+import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
+
+/*
+ * Upcoming tab in the website editor: confirmed appointments that
+ * haven't finished, soonest first, with service + travel = total (before
+ * tax). Finished appointments, and ones marked done / no-show in
+ * Clients, drop off. Data: /api/site/{siteId}/upcoming.
+ */
+
+type Appointment = {
+  eventUID: string;
+  start: string;
+  end: string;
+  date: string;
+  time: string;
+  endTime: string;
+  inProgress: boolean;
+  service: string;
+  durationMinutes: number;
+  clientName: string | null;
+  clientEmail: string;
+  phone: string | null;
+  petName: string | null;
+  petType: PetType;
+  location: string | null;
+  servicePrice: number | null;
+  servicePriceText: string | null;
+  priceApproximate: boolean;
+  travelFee: number | null;
+  total: number | null;
+  depositPaid: boolean;
+};
+
+type Upcoming = {
+  currency: string;
+  timeZone: string | null;
+  appointments: Appointment[];
+  total: number;
+  missingPrices: number;
+};
+
+const secondary =
+  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50";
+
+function displayTime(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  if (!Number.isFinite(h)) return time;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+function dayHeading(date: string, today: string, tomorrow: string) {
+  if (date === today) return "Today";
+  if (date === tomorrow) return "Tomorrow";
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function localToday(timeZone: string | null, offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  try {
+    return d.toLocaleDateString("en-CA", timeZone ? { timeZone } : undefined); // YYYY-MM-DD
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+export default function UpcomingPanel({
+  siteId,
+  editToken,
+  onClose,
+  onOpenClient,
+}: {
+  siteId: string;
+  editToken: string;
+  onClose: () => void;
+  onOpenClient?: (email: string) => void;
+}) {
+  const [data, setData] = useState<Upcoming | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [needsVerify, setNeedsVerify] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/upcoming`, {
+        headers: { "x-edit-token": editToken },
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+        setNeedsVerify(true);
+        return;
+      }
+      if (!res.ok) throw new Error(json?.error || "Couldn't load your appointments.");
+      setNeedsVerify(false);
+      setData(json as Upcoming);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load your appointments.");
+    } finally {
+      setLoading(false);
+    }
+  }, [siteId, editToken]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Drop appointments as they finish, without reloading.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const money = (n: number) => `${data?.currency ?? "$"}${n.toFixed(2)}`;
+  const now = Date.now();
+  const list = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now);
+  const total = Math.round(list.reduce((s, a) => s + (a.total ?? 0), 0) * 100) / 100;
+  const missing = list.filter((a) => a.total === null).length;
+
+  const today = localToday(data?.timeZone ?? null);
+  const tomorrow = localToday(data?.timeZone ?? null, 1);
+  const days: { date: string; items: Appointment[] }[] = [];
+  for (const a of list) {
+    const last = days[days.length - 1];
+    if (last && last.date === a.date) last.items.push(a);
+    else days.push({ date: a.date, items: [a] });
+  }
+
+  return (
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Upcoming appointments">
+      <header className="flex items-center justify-between border-b bg-white px-5 py-3">
+        <h2 className="text-lg font-semibold">Upcoming appointments</h2>
+        <div className="flex items-center gap-2">
+          {!needsVerify && (
+            <button type="button" onClick={load} className={secondary}>
+              Refresh
+            </button>
+          )}
+          <button type="button" onClick={onClose} className={secondary}>
+            Close
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl p-5">
+          {needsVerify ? (
+            <OwnerVerify siteId={siteId} onVerified={load} />
+          ) : (
+            <>
+              {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+              {data && (
+                <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border bg-white p-4">
+                    <p className="text-sm text-gray-500">Confirmed appointments</p>
+                    <p className="text-2xl font-bold text-gray-900">{list.length}</p>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <p className="text-sm text-gray-500">Expected total (before tax)</p>
+                    <p className="text-2xl font-bold text-teal-700">{money(total)}</p>
+                    {missing > 0 && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        {missing} appointment{missing === 1 ? " has" : "s have"} no price in your price list and{" "}
+                        {missing === 1 ? "isn't" : "aren't"} counted.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {loading && !data && <p className="text-sm text-gray-500">Loading…</p>}
+
+              {data && list.length === 0 && (
+                <p className="rounded-xl border bg-white p-6 text-center text-sm text-gray-500">
+                  No upcoming appointments. Confirmed bookings will show up here.
+                </p>
+              )}
+
+              <div className="space-y-6">
+                {days.map((day) => (
+                  <section key={day.date}>
+                    <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+                      {dayHeading(day.date, today, tomorrow)}
+                    </h3>
+                    <ul className="space-y-2">
+                      {day.items.map((a) => (
+                        <li key={a.eventUID} className="rounded-xl border bg-white p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-teal-700">
+                                {displayTime(a.time)} – {displayTime(a.endTime)}
+                                {a.inProgress && (
+                                  <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
+                                    In progress
+                                  </span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-base font-semibold text-gray-900">{a.service}</p>
+                              <p className="text-sm text-gray-800">
+                                {a.clientName || a.clientEmail}
+                                {a.petName && (
+                                  <span className="text-gray-500">
+                                    {" "}
+                                    · {PET_TYPE_ICON[a.petType]} {a.petName}
+                                  </span>
+                                )}
+                              </p>
+                              {a.location && <p className="mt-0.5 truncate text-xs text-gray-500">📍 {a.location}</p>}
+                            </div>
+
+                            <div className="text-right text-sm">
+                              {a.total !== null ? (
+                                <>
+                                  <p className="text-lg font-bold text-gray-900">
+                                    {a.priceApproximate ? "from " : ""}
+                                    {money(a.total)}
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    Service {money(a.servicePrice ?? 0)}
+                                    {a.travelFee ? ` + travel ${money(a.travelFee)}` : ""}
+                                  </p>
+                                </>
+                              ) : (
+                                <p className="text-xs text-amber-700">
+                                  No price set
+                                  {a.travelFee ? ` · travel ${money(a.travelFee)}` : ""}
+                                </p>
+                              )}
+                              {a.depositPaid && <p className="mt-1 text-xs font-medium text-emerald-700">Deposit paid</p>}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                            {a.location && (
+                              <a
+                                className="font-semibold text-teal-700 hover:underline"
+                                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a.location)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Directions
+                              </a>
+                            )}
+                            {a.phone && (
+                              <a className="font-semibold text-teal-700 hover:underline" href={`tel:${a.phone.replace(/[^\d+]/g, "")}`}>
+                                Call
+                              </a>
+                            )}
+                            <a className="font-semibold text-teal-700 hover:underline" href={`mailto:${a.clientEmail}`}>
+                              Email
+                            </a>
+                            {onOpenClient && (
+                              <button
+                                type="button"
+                                className="font-semibold text-teal-700 hover:underline"
+                                onClick={() => onOpenClient(a.clientEmail)}
+                              >
+                                Client profile
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+
+              {data && list.length > 0 && (
+                <p className="mt-6 text-xs text-gray-500">
+                  Totals are your listed service price plus the travel fee, before tax. &ldquo;From&rdquo; prices count
+                  as their lowest amount. Appointments leave this list when they end, or when you mark them done or
+                  no-show in Clients.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

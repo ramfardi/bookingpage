@@ -16,6 +16,7 @@ import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
+import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -43,6 +44,7 @@ export default function SitePage({
   const [locked, setLocked] = useState(false);
   const [clientsEmail, setClientsEmail] = useState<string | null>(null);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -672,6 +674,19 @@ const galleryImages = (
         />
       )}
 
+      {upcomingOpen && siteId && editToken && (
+        <UpcomingPanel
+          siteId={siteId}
+          editToken={editToken}
+          onClose={() => setUpcomingOpen(false)}
+          onOpenClient={(email) => {
+            setUpcomingOpen(false);
+            setClientsEmail(email);
+            setClientsOpen(true);
+          }}
+        />
+      )}
+
       {routeOpen && siteId && editToken && (
         <RoutePanel
           siteId={siteId}
@@ -702,6 +717,17 @@ const galleryImages = (
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
 				Route
+			  </button>
+			)}
+
+			{/* Pet grooming: confirmed appointments still to come, with totals */}
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => setUpcomingOpen(true)}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				Upcoming
 			  </button>
 			)}
 
