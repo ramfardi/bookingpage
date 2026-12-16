@@ -100,7 +100,7 @@ function buildCustomerMetadata(
       break;
 
     case "gallery": {
-      title = `Portfolio | ${name}`;
+      title = `${customer.templateId === "pet" ? "Gallery" : "Portfolio"} | ${name}`;
       const hasBeforeAfter = (customer.beforeAfter?.length ?? 0) > 0;
       description = clip(
         `See photos${hasBeforeAfter ? " and before-and-after results" : ""} ` +

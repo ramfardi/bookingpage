@@ -48,7 +48,7 @@ return (
 		<div className="text-center mb-16">
 		  <div className="inline-block mb-4">
 			<span className="rounded-full bg-white/80 px-5 py-2 text-xs tracking-[0.35em] uppercase text-gray-500 shadow-sm border border-gray-100 italic">
-			  Portfolio
+			  {customerConfig.templateId === "pet" ? "Gallery" : "Portfolio"}
 			</span>
 		  </div>
 

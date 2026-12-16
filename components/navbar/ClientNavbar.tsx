@@ -42,6 +42,9 @@ export default function ClientNavbar({
 
   // Booking logic
   const [customerKey, setCustomerKey] = useState<string | null>(null);
+  // Pet grooming sites call the portfolio "Gallery".
+  const [isPetSite, setIsPetSite] = useState(false);
+  const galleryLabel = isPetSite ? "Gallery" : "Portfolio";
   const [bookingLink, setBookingLink] = useState<string | null>(
     initialCustomer?.booking?.bookingLink || null
   );
@@ -72,6 +75,7 @@ export default function ClientNavbar({
 
 		  setClientLogoUrl(customer.branding?.logoUrl || null);
 		  setClientBusinessName(customer.businessName || "");
+		  setIsPetSite(customer.templateId === "pet");
 		}
     }
 
@@ -176,7 +180,7 @@ export default function ClientNavbar({
 		  href={`${base}/gallery`}
 		  className="py-3 text-base font-medium"
 		>
-		  Portfolio
+		  {galleryLabel}
 		</Link>
 		
 		<Link
@@ -213,7 +217,7 @@ export default function ClientNavbar({
 			  className="py-3 text-base font-medium"
 			  onClick={() => setOpen(false)}
 			>
-			  Portfolio
+			  {galleryLabel}
 			</Link>
 			
 			<Link
