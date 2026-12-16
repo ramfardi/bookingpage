@@ -236,6 +236,24 @@ const customerConfig =
 const instantQuoteEnabled =
   customerConfig?.instantQuote?.enabled === true;
 
+const isPetSite = customerConfig?.templateId === "pet";
+
+// Example request in the quote form, matching the kind of business.
+const QUOTE_EXAMPLES: Record<string, string> = {
+  pet: "Example: I have a 40 lb doodle with some matting. How much would a full groom cost?",
+  cleaning: "Example: I need a deep cleaning for a 2-bedroom apartment. How much would it cost?",
+  hairsalon: "Example: I'd like a balayage on shoulder-length hair. How much would it cost?",
+  beauty: "Example: How much is a full set of gel nails with art?",
+  fitness: "Example: How much would 10 personal training sessions cost?",
+  home: "Example: My kitchen faucet is leaking. How much would it cost to fix?",
+  accounting: "Example: I need my personal tax return done. How much would it cost?",
+  auto: "Example: How much for a full interior and exterior detail on an SUV?",
+  photo: "Example: How much for a 1-hour family photo session in a park?",
+};
+const quoteExample =
+  QUOTE_EXAMPLES[customerConfig?.templateId ?? ""] ??
+  "Example: Tell us what you need and we'll send you a price.";
+
 // Pet grooming sites: price estimate by size, coat and add-ons.
 const petQuote =
   customerConfig?.petQuote?.enabled &&
@@ -578,9 +596,11 @@ return (
             window.crypto.randomUUID()
           );
         }}
-        className="bg-amber-500 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-amber-600 transition shadow-lg"
+        className={`${
+          isPetSite ? "bg-teal-600 hover:bg-teal-700" : "bg-amber-500 hover:bg-amber-600"
+        } text-white px-7 py-3 rounded-xl text-sm font-semibold transition shadow-lg`}
       >
-        Instant Quote
+        {isPetSite ? "Ask the groomer" : "Instant Quote"}
       </button>
     )}
   </div>
@@ -888,12 +908,13 @@ return (
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">
-            Instant Quote
+            {isPetSite ? "Ask the groomer" : "Instant Quote"}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Send a quick message about pricing, availability, or service
-            details. The business will reply directly to you.
+            {isPetSite
+              ? "Ask about prices, your pet's coat or temperament, or availability. The groomer will reply directly to you."
+              : "Send a quick message about pricing, availability, or service details. The business will reply directly to you."}
           </p>
         </div>
 
@@ -1039,7 +1060,7 @@ return (
             <textarea
               className="w-full rounded-xl border p-3 text-sm"
               rows={5}
-              placeholder="Example: I need a deep cleaning for a 2-bedroom apartment. How much would it cost?"
+              placeholder={quoteExample}
               value={quoteForm.message}
               onChange={(e) =>
                 setQuoteForm({
@@ -1074,7 +1095,7 @@ return (
             <button
               type="submit"
               disabled={quoteSubmitting}
-              className="rounded-xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white hover:bg-amber-600 transition disabled:cursor-not-allowed disabled:opacity-60"
+              className={`rounded-xl ${isPetSite ? "bg-teal-600 hover:bg-teal-700" : "bg-amber-500 hover:bg-amber-600"} px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {quoteSubmitting ? "Sending..." : "Send quote request"}
             </button>

@@ -109,6 +109,45 @@ async function fetchOnce(params: Attempt): Promise<GeoPoint | null> {
   return { lat, lon, label: String(hit.display_name ?? "").slice(0, 200) };
 }
 
+/*
+ * Fallback: Photon (photon.komoot.io), also OpenStreetMap data, free,
+ * no key, fair use. Limited to the area around the owner's base.
+ */
+const PHOTON = "https://photon.komoot.io/api/";
+
+async function fetchPhoton(query: string, near?: { lat: number; lon: number } | null): Promise<GeoPoint | null> {
+  const url = new URL(PHOTON);
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("lang", "en");
+  if (near) {
+    const d = 2.5;
+    url.searchParams.set("lat", String(near.lat));
+    url.searchParams.set("lon", String(near.lon));
+    url.searchParams.set("bbox", [near.lon - d, near.lat - d, near.lon + d, near.lat + d].join(","));
+  }
+
+  const res = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Photon ${res.status}`);
+
+  const json = (await res.json()) as {
+    features?: { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string> }[];
+  };
+  const f = json.features?.[0];
+  const [lon, lat] = f?.geometry?.coordinates ?? [];
+  if (!f || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const p = f.properties ?? {};
+  const label = [p.name, p.street, p.district, p.city, p.state, p.country]
+    .filter((v, i, all) => v && all.indexOf(v) === i)
+    .join(", ")
+    .slice(0, 200);
+  return { lat: lat as number, lon: lon as number, label };
+}
+
 async function readCache(key: string): Promise<GeoPoint | null | undefined> {
   try {
     const { data, error } = await getSupabase()
@@ -152,7 +191,8 @@ export async function geocode(
   if (query.length < 3) return { ok: false, reason: "not_found" };
 
   // Results near different bases can differ, so the base is part of the key.
-  const key = `${query.toLowerCase()}|${near ? `${near.lat.toFixed(1)},${near.lon.toFixed(1)}` : "-"}`;
+  // "v2": Photon fallback added, so older cached "not found" results are ignored.
+  const key = `v2|${query.toLowerCase()}|${near ? `${near.lat.toFixed(1)},${near.lon.toFixed(1)}` : "-"}`;
 
   if (memory.has(key)) {
     const hit = memory.get(key)!;
@@ -165,12 +205,30 @@ export async function geocode(
     return cached ? { ok: true, point: cached } : { ok: false, reason: "not_found" };
   }
 
+  let point: GeoPoint | null = null;
+  let nominatimDown = false;
   try {
-    let point: GeoPoint | null = null;
     for (const attempt of attemptsFor(query)) {
       point = await fetchOnce({ ...attempt, ...viewbox(near) });
       if (point) break;
     }
+  } catch (error) {
+    console.error("Nominatim lookup failed, trying Photon:", error);
+    nominatimDown = true;
+  }
+
+  // Photon knows partial postal codes ("V6B") and many places Nominatim
+  // misses, and answers when Nominatim is busy or blocks the server.
+  if (!point) {
+    try {
+      point = await fetchPhoton(query, near);
+    } catch (error) {
+      console.error("Photon lookup failed:", error);
+      if (nominatimDown) return { ok: false, reason: "unavailable" };
+    }
+  }
+
+  try {
     memory.set(key, point);
     if (memory.size > 2000) memory.delete(memory.keys().next().value as string);
     await writeCache(key, point);

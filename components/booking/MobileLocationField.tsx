@@ -69,10 +69,13 @@ export default function MobileLocationField({
   // Reset drive time when the field goes away (non-mobile service picked).
   useEffect(() => () => onDriveMinutes(0), [onDriveMinutes]);
 
+  const latest = useRef(0);
+
   async function lookUp() {
     const location = value.replace(/\s+/g, " ").trim();
     if (!siteId || location.length < 3 || location === lastLookup.current) return;
     lastLookup.current = location;
+    const id = ++latest.current;
     setLoading(true);
     try {
       const res = await fetch("/api/booking/travel", {
@@ -81,17 +84,27 @@ export default function MobileLocationField({
         body: JSON.stringify({ siteId, location }),
       });
       const json = await res.json().catch(() => null);
+      if (id !== latest.current) return; // a newer lookup is running
       if (!res.ok) throw new Error(json?.error || "Couldn't check this location.");
       setEstimate(json as Estimate);
       onDriveMinutes(json?.status === "ok" && !json.outOfRange ? Number(json.driveMinutes) || 0 : 0);
     } catch (error) {
+      if (id !== latest.current) return;
       lastLookup.current = "";
       setEstimate({ status: "error", message: error instanceof Error ? error.message : "Couldn't check this location." });
       onDriveMinutes(0);
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   }
+
+  // Show the cost shortly after the client stops typing (not per keystroke).
+  useEffect(() => {
+    if (value.trim().length < 3) return;
+    const timer = setTimeout(lookUp, 1200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   return (
     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
@@ -151,7 +164,7 @@ export default function MobileLocationField({
           </p>
         )}
         {!loading && estimate?.status === "unknown" && (
-          <p className="text-gray-600">Got it. The business will confirm any travel fee with you.</p>
+          <p className="text-gray-600">We couldn't work out the distance for this address. The business will confirm any travel fee with you.</p>
         )}
         {!loading && estimate?.status === "error" && <p className="text-amber-800">{estimate.message}</p>}
       </div>

@@ -17,7 +17,7 @@ import { mobileEnabled } from "@/app/lib/mobileService";
 
 const hits = new Map<string, { count: number; ts: number }>();
 
-function limited(ip: string, limit = 30, windowMs = 10 * 60 * 1000) {
+function limited(ip: string, limit = 60, windowMs = 10 * 60 * 1000) {
   const now = Date.now();
   const rec = hits.get(ip);
   if (!rec || now - rec.ts > windowMs) {
