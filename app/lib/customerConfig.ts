@@ -93,6 +93,23 @@ export type CustomerConfig = {
   // Service name -> minutes. Used to block booked time (app/lib/bookingSlots.ts).
   serviceDurations?: Record<string, number>;
 
+  // Mobile services: travel fee, drive-time buffer, time-to-leave email
+  // (app/lib/mobileService.ts). base* fields are private (toPublicConfig).
+  mobile?: {
+    enabled: boolean;
+    services: string[]; // names of the services done at the client's place
+    baseAddress?: string; // where the owner drives from
+    baseLat?: number;
+    baseLon?: number;
+    baseLabel?: string; // what the address was matched to
+    unit?: "km" | "mi";
+    freeDistance?: number; // no fee up to this distance
+    feePerUnit?: number; // then this much per km/mi
+    maxDistance?: number; // 0 / empty = no limit
+    currency?: string; // "$"
+    leaveNoticeMinutes?: number; // "time to leave" email this long before leaving
+  };
+
 instantQuote?: {
   enabled: boolean;
 };

@@ -9,6 +9,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
 import { activeDeposit } from "@/app/lib/deposit";
+import MobileLocationField from "@/components/booking/MobileLocationField";
+import { isMobileService } from "@/app/lib/mobileService";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -42,6 +44,9 @@ export default function BookingPage(props: HostConfigProps) {
 
   // Bumped to reload open times after a failed request.
   const [slotRefresh, setSlotRefresh] = useState(0);
+
+  // Mobile service: the client's estimated drive time (from their location).
+  const [driveMinutes, setDriveMinutes] = useState(0);
 
   // Controlled service selection
   const [selectedService, setSelectedService] =
@@ -172,6 +177,10 @@ appointment_at: appointmentAt,
 
   pet_name:
     formData.get("pet_name"),
+
+  // Mobile services only (the field isn't shown otherwise).
+  client_location:
+    formData.get("client_location"),
 
   company:
     formData.get("company"),
@@ -473,11 +482,20 @@ appointment_at: appointmentAt,
 				{" "}— the business’s local time.
 			  </p>
 			)}
+          {/* Mobile service: where to go (travel fee + drive time) */}
+          {isMobileService(customerConfig, selectedService) && (
+            <MobileLocationField
+              siteId={customerKey}
+              customer={customerConfig}
+              onDriveMinutes={setDriveMinutes}
+            />
+          )}
           {/* Date + open times (booked times are blocked) */}
           <TimePicker
             siteId={customerKey}
             service={selectedService}
             refreshKey={slotRefresh}
+            travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
           />
 
           {/* Customer name */}

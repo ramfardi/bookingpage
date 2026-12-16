@@ -14,6 +14,7 @@ import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
+import MobileSettings from "@/components/pet/MobileSettings";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -1150,6 +1151,15 @@ const galleryImages = (
       <DepositSettings
         deposit={customer.deposit}
         onChange={(deposit) => setCustomer({ ...customer, deposit })}
+      />
+    </div>
+    <div className="mt-6">
+      <MobileSettings
+        mobile={customer.mobile}
+        services={customer.services ?? []}
+        onChange={(mobile) => setCustomer({ ...customer, mobile })}
+        siteId={siteId}
+        editToken={editToken}
       />
     </div>
   </section>

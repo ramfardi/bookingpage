@@ -7,9 +7,16 @@ import { getSupabase } from "@/app/lib/supabase";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
+  leaveReminderEmail,
   reminderEmail,
   reviewRequestEmail,
 } from "@/app/lib/email/appointmentEmails";
+import {
+  cleanTravel,
+  leaveNoticeMinutes,
+  travelBufferMinutes,
+  type BookingTravel,
+} from "@/app/lib/mobileService";
 
 
 const supabase =
@@ -55,7 +62,8 @@ const DEFAULT_APPOINTMENT_MINUTES =
 export type EmailKind =
   | "reminder"
   | "review"
-  | "rebook"; // pet grooming, see rebookReminders.ts
+  | "rebook" // pet grooming, see rebookReminders.ts
+  | "leave"; // mobile services: "time to leave" email to the business
 
 /*
  * The fields ensureOneEmail needs from an appointment-like row.
@@ -69,7 +77,11 @@ const EMAIL_TAGS: Record<EmailKind, string> = {
   reminder: "appointment_reminder",
   review: "appointment_review",
   rebook: "appointment_rebook",
+  leave: "appointment_leave",
 };
+
+/* Drive time when the client's location couldn't be placed on the map. */
+const UNKNOWN_DRIVE_MINUTES = 30;
 
 
 type EmailQuotaReservation = {
@@ -124,6 +136,21 @@ export type AppointmentAutomationRow = {
   // Set in the Clients tab (supabase/deposit_tracking.sql).
   deposit_paid?: boolean;
 
+  pet_name?: string | null;
+
+  // Mobile services (supabase/mobile_services.sql).
+  client_location?: string | null;
+  client_lat?: number | null;
+  client_lon?: number | null;
+  travel_distance?: number | null;
+  travel_unit?: string | null;
+  travel_minutes?: number | null;
+  travel_fee?: number | null;
+  travel_currency?: string | null;
+  leave_at?: string | null;
+  leave_resend_id?: string | null;
+  leave_quota_counted?: boolean;
+
   created_at?: string;
 
   updated_at?: string;
@@ -149,7 +176,37 @@ type ConfirmedAppointmentInput = {
 
   /* Service duration in minutes (default 60). */
   durationMinutes?: number;
+
+  /* Mobile service: client's location + estimated drive. */
+  travel?: BookingTravel | null;
 };
+
+/* Appointment row columns for a mobile visit (all null when not mobile). */
+function travelColumns(travel: BookingTravel | null | undefined) {
+  return {
+    client_location: travel?.location ?? null,
+    client_lat: travel?.lat ?? null,
+    client_lon: travel?.lon ?? null,
+    travel_distance: travel?.distance ?? null,
+    travel_unit: travel?.distance !== undefined ? travel?.unit ?? "km" : null,
+    travel_minutes: travel ? travelBufferMinutes(travel) || null : null,
+    travel_fee: travel?.fee ?? null,
+    travel_currency: travel?.fee !== undefined ? travel?.currency ?? "$" : null,
+  };
+}
+
+export function travelFromRow(row: Partial<AppointmentAutomationRow>): BookingTravel | null {
+  return cleanTravel({
+    location: row.client_location,
+    lat: row.client_lat,
+    lon: row.client_lon,
+    distance: row.travel_distance,
+    unit: row.travel_unit,
+    driveMinutes: row.travel_minutes,
+    fee: row.travel_fee,
+    currency: row.travel_currency,
+  });
+}
 
 
 /* =====================================================
@@ -553,6 +610,8 @@ export async function ensureOneEmail({
   currentResendId,
   quotaCounted,
   buildEmail,
+  to,
+  replyTo: replyToOverride,
 }: {
   row: EmailTarget;
 
@@ -573,6 +632,11 @@ export async function ensureOneEmail({
 
   quotaCounted:
     boolean;
+
+  /* Send to someone other than the client (the business, for "leave"). */
+  to?: string;
+
+  replyTo?: string;
 }) {
   /*
    * Already scheduled.
@@ -594,7 +658,7 @@ export async function ensureOneEmail({
    * appointment has already started.
    */
   if (
-    kind === "reminder" &&
+    (kind === "reminder" || kind === "leave") &&
     new Date(
       row.appointment_at
     ).getTime() <=
@@ -746,6 +810,7 @@ const senderName =
 
 
   const replyTo =
+    replyToOverride ||
     customer.email
       ?.replyTo
       ?.trim() ||
@@ -778,7 +843,7 @@ const emailPayload = {
     `${senderName} <booking@simplebookme.com>`,
 
   to:
-    row.customer_email,
+    to || row.customer_email,
 
     ...(replyTo
       ? {
@@ -1081,6 +1146,101 @@ export async function ensureAppointmentEmails(
       reviewUpdateError
     );
   }
+
+
+  /* ---------------- TIME TO LEAVE (mobile) ---------------- */
+
+  await ensureLeaveEmail(row, customer);
+}
+
+
+/*
+ * Mobile visit: email the business when it's time to head out
+ * (drive time + their notice before the appointment).
+ */
+export async function ensureLeaveEmail(
+  row: AppointmentAutomationRow,
+  customer: CustomerConfig
+) {
+  const travel = travelFromRow(row);
+  const businessEmail = customer.email?.bookingNotifications?.trim();
+  if (!row.leave_at || !travel || !businessEmail) return;
+
+  const result = await ensureOneEmail({
+    row,
+    customer,
+    kind: "leave",
+    to: businessEmail,
+    replyTo: row.customer_email,
+    sendAt: new Date(row.leave_at),
+    currentResendId: row.leave_resend_id ?? null,
+    quotaCounted: Boolean(row.leave_quota_counted),
+    buildEmail: () => {
+      const local = localParts(row, customer);
+      const drive = travel.driveMinutes ?? UNKNOWN_DRIVE_MINUTES;
+      const leaveBy = new Date(new Date(row.appointment_at).getTime() - drive * 60_000);
+      return leaveReminderEmail({
+        customer,
+        service: row.service,
+        date: local.date,
+        time: local.time,
+        timeZoneLabel: local.timeZoneLabel,
+        durationMinutes: getServiceDuration(customer, row.service),
+        clientName: row.customer_name || undefined,
+        clientEmail: row.customer_email,
+        petName: row.pet_name || undefined,
+        travel,
+        leaveByTime: local.at(leaveBy),
+      });
+    },
+  });
+
+  const { error } = await supabase
+    .from("booking_appointments")
+    .update({
+      leave_resend_id: result.resendId,
+      leave_quota_counted: result.quotaCounted,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("event_uid", row.event_uid);
+
+  if (error) {
+    console.error("Could not save leave reminder state:", error);
+  }
+
+  row.leave_resend_id = result.resendId;
+  row.leave_quota_counted = result.quotaCounted;
+}
+
+
+/* Business-local date/time of an appointment row (and of any instant). */
+function localParts(row: AppointmentAutomationRow, customer: CustomerConfig) {
+  const tz = customer.timeZone?.trim() ?? "";
+  if (!tz) {
+    return {
+      date: row.appointment_date,
+      time: row.appointment_time.slice(0, 5),
+      timeZoneLabel: "",
+      at: (d: Date) => {
+        // Floating times: shift by the same offset as the appointment.
+        const [h, m] = row.appointment_time.slice(0, 5).split(":").map(Number);
+        const diff = Math.round((new Date(row.appointment_at).getTime() - d.getTime()) / 60_000);
+        const mins = (((h * 60 + m - diff) % 1440) + 1440) % 1440;
+        return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+      },
+    };
+  }
+  const local = Temporal.Instant.from(row.appointment_at).toZonedDateTimeISO(tz);
+  return {
+    date: local.toPlainDate().toString(),
+    time: local.toPlainTime().toString({ smallestUnit: "minute" }),
+    timeZoneLabel: tz,
+    at: (d: Date) =>
+      Temporal.Instant.fromEpochMilliseconds(d.getTime())
+        .toZonedDateTimeISO(tz)
+        .toPlainTime()
+        .toString({ smallestUnit: "minute" }),
+  };
 }
 
 
@@ -1194,6 +1354,31 @@ export async function syncConfirmedAppointment(
     false;
 
 
+  let leaveResendId: string | null =
+    existing?.leave_resend_id ?? null;
+
+  let leaveQuotaCounted: boolean =
+    existing?.leave_quota_counted ?? false;
+
+
+  /*
+   * Mobile visit: "time to leave" email = drive time + notice before.
+   */
+  const travel = input.travel ?? null;
+  const leaveAt = travel
+    ? new Date(
+        appointmentAt.getTime() -
+          ((travel.driveMinutes ?? UNKNOWN_DRIVE_MINUTES) + leaveNoticeMinutes(await loadBusiness(input.siteId))) *
+            60_000
+      )
+    : null;
+
+  const leaveChanged =
+    Boolean(existing) &&
+    (existing?.leave_at ? new Date(existing.leave_at).getTime() : null) !==
+      (leaveAt ? leaveAt.getTime() : null);
+
+
   const appointmentChanged =
     existing &&
     new Date(
@@ -1249,6 +1434,21 @@ export async function syncConfirmedAppointment(
   }
 
 
+  if (
+    (appointmentChanged || leaveChanged) &&
+    leaveResendId
+  ) {
+    const oldLeave =
+      await prepareOldEmailForReplacement({
+        resendId: leaveResendId,
+        quotaCounted: leaveQuotaCounted,
+      });
+
+    leaveResendId = oldLeave.resendId;
+    leaveQuotaCounted = oldLeave.quotaCounted;
+  }
+
+
   const row:
     AppointmentAutomationRow =
       {
@@ -1300,29 +1500,43 @@ export async function syncConfirmedAppointment(
       };
 
 
-  const {
-    error:
-      upsertError,
-  } =
-    await supabase
-      .from(
-        "booking_appointments"
-      )
+  const mobileColumns = {
+    ...travelColumns(travel),
+    leave_at: leaveAt ? leaveAt.toISOString() : null,
+    leave_resend_id: leaveResendId,
+    leave_quota_counted: leaveQuotaCounted,
+  };
+
+
+  const upsert = (extra: object) =>
+    supabase
+      .from("booking_appointments")
       .upsert(
-        {
-          ...row,
-
-          updated_at:
-            new Date()
-              .toISOString(),
-        },
-
-        {
-          onConflict:
-            "event_uid",
-        }
+        { ...row, ...extra, updated_at: new Date().toISOString() },
+        { onConflict: "event_uid" }
       );
 
+  /*
+   * Write the mobile columns for mobile visits, and for existing rows
+   * that have them (so a reschedule clears old values). A plain new
+   * appointment never touches them, so it works before the SQL is run.
+   */
+  const writeMobile =
+    Boolean(travel) || Boolean(existing && "leave_at" in existing);
+
+  let { error: upsertError } = await upsert(writeMobile ? mobileColumns : {});
+
+  if (upsertError && writeMobile) {
+    /*
+     * Mobile columns not added yet (supabase/mobile_services.sql). Save
+     * the appointment anyway so its time is blocked and the client's
+     * reminder still goes out.
+     */
+    console.error("Saving mobile visit details failed, saving without them:", upsertError);
+    ({ error: upsertError } = await upsert({}));
+  } else if (!upsertError && writeMobile) {
+    Object.assign(row, mobileColumns);
+  }
 
   if (
     upsertError

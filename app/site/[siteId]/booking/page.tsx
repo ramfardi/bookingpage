@@ -6,6 +6,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
+import MobileLocationField from "@/components/booking/MobileLocationField";
+import { isMobileService } from "@/app/lib/mobileService";
 import { activeDeposit } from "@/app/lib/deposit";
 
 type BookingService = {
@@ -22,6 +24,7 @@ export default function BookingPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedService, setSelectedService] = useState("");
+  const [driveMinutes, setDriveMinutes] = useState(0);
   const [slotRefresh, setSlotRefresh] = useState(0);
 
   useEffect(() => {
@@ -94,6 +97,7 @@ export default function BookingPage() {
       preferred_date: formData.get("preferred_date"),
       preferred_time: formData.get("preferred_time"),
       customer_email: formData.get("email"),
+      client_location: formData.get("client_location"),
       company: formData.get("company"),
     };
 
@@ -175,10 +179,18 @@ export default function BookingPage() {
             ))}
           </select>
 
+          {isMobileService(customerConfig, selectedService) && (
+            <MobileLocationField
+              siteId={customerKey}
+              customer={customerConfig}
+              onDriveMinutes={setDriveMinutes}
+            />
+          )}
           <TimePicker
             siteId={customerKey}
             service={selectedService}
             refreshKey={slotRefresh}
+            travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
           />
 
           <input

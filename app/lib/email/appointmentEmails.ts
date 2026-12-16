@@ -2,6 +2,13 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import {
+  directionsUrl,
+  formatMoney,
+  mapsUrl,
+  travelLine,
+  type BookingTravel,
+} from "@/app/lib/mobileService";
+import {
   EmailBuilder,
   POWERED_BY,
   bold,
@@ -36,6 +43,8 @@ export type AppointmentInfo = {
   /* Business asks for a deposit (their own payment link). */
   deposit?: ActiveDeposit | null;
   depositPaid?: boolean;
+  /* Mobile service: client's location + estimated drive / fee. */
+  travel?: BookingTravel | null;
 };
 
 type Email = { subject: string; html: string; text: string };
@@ -77,7 +86,24 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
     ["Time", `${formatTime(info.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
     ["Length", info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
     ...(!forBusiness ? ([["With", info.customer.businessName]] as [string, string][]) : []),
+    ...travelRows(info.travel, forBusiness),
   ] as [string, string | null | undefined][];
+}
+
+/* "$6.50" / "No travel fee" / undefined when unknown. */
+function feeText(t: BookingTravel): string | undefined {
+  if (t.fee === undefined) return undefined;
+  return t.fee > 0 ? formatMoney(t.fee, t.currency) : "No travel fee";
+}
+
+function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean): [string, string | undefined][] {
+  if (!t) return [];
+  const fee = feeText(t);
+  return [
+    [forBusiness ? "Go to" : "Where", t.location],
+    ...(forBusiness ? ([["Distance", travelLine(t) ?? "Couldn't be estimated, check the address"]] as [string, string][]) : []),
+    ["Travel fee", fee ? `${fee}${t.fee ? " (estimate)" : ""}` : undefined],
+  ];
 }
 
 /* How a client can reach the business: email and phone as links. */
@@ -113,6 +139,18 @@ export function bookingRequestEmail(
   e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
+  if (info.travel) {
+    e.callout(
+      join(
+        info.travel.driveMinutes
+          ? `Your calendar will block about ${info.travel.driveMinutes} minutes of drive time before it. `
+          : "We couldn't place this location on the map, so please check the address with the client. ",
+        link("Open in Maps", mapsUrl(info.travel.location))
+      ),
+      "info",
+      "Mobile visit"
+    );
+  }
   e.buttons([
     { label: "Confirm appointment", href: info.confirmUrl },
     { label: "Suggest another time", href: info.rescheduleUrl },
@@ -162,6 +200,16 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
   );
   e.details(appointmentRows(info, pet, false));
   if (message) e.callout(message, "info", "Your message");
+
+  if (info.travel) {
+    e.callout(
+      info.travel.fee
+        ? `${business} will come to you. The travel fee is an estimate based on distance and is added to your service price.`
+        : `${business} will come to you. Please make sure the address above is complete.`,
+      "info",
+      "Mobile visit"
+    );
+  }
 
   if (info.deposit) {
     e.callout(
@@ -220,6 +268,16 @@ export function confirmationToBusinessEmail(
       `The client was sent your deposit link (${info.deposit.label}). Once it shows up in your payment app, mark it as paid in Clients.`,
       "info",
       "Deposit"
+    );
+  }
+  if (info.travel) {
+    e.callout(
+      join(
+        "We'll email you when it's time to leave for this visit. ",
+        link("Get directions", directionsUrl(info.travel.location))
+      ),
+      "info",
+      "Mobile visit"
     );
   }
   e.button("Add to Google Calendar", info.googleCalendarUrl);
@@ -373,6 +431,43 @@ export function rebookReminderEmail(info: {
         customer,
         `You're receiving this because you booked with ${business}. Don't want these reminders? Reply and let us know.`
       ),
+    }),
+  };
+}
+
+
+/* =====================================================
+   7. Time to leave -> business (mobile visit)
+===================================================== */
+
+export function leaveReminderEmail(info: AppointmentInfo & { travel: BookingTravel; leaveByTime: string }): Email {
+  const { pet } = splitPet(info);
+  const who = info.clientName?.trim() || info.clientEmail || "your client";
+  const t = info.travel;
+  const drive = t.driveMinutes ? `about ${t.driveMinutes} min drive` : "drive time unknown";
+  const e = new EmailBuilder(
+    themeFor(info.customer),
+    `Leave by ${formatTime(info.leaveByTime)} for ${who} at ${formatTime(info.time)} (${drive}).`
+  );
+
+  e.heading(`Leave by ${formatTime(info.leaveByTime)}`);
+  e.paragraph(
+    bold(
+      `Your mobile appointment with **${who}**${pet ? ` (${pet})` : ""} starts at **${formatTime(info.time)}**. ${
+        t.driveMinutes
+          ? `It's ${travelLine(t)?.toLowerCase()}.`
+          : "We couldn't estimate the drive, so allow extra time."
+      }`
+    )
+  );
+  e.details(appointmentRows(info, pet, true));
+  e.button("Get directions", directionsUrl(t.location));
+  e.small("Drive times are estimates without live traffic. Reply to this email to message the client.");
+
+  return {
+    subject: clean(`Time to leave: ${info.service} – ${who} at ${formatTime(info.time)}`),
+    ...e.build({
+      footer: ["You're receiving this because you have a mobile appointment booked through SimpleBookMe.", POWERED_BY],
     }),
   };
 }

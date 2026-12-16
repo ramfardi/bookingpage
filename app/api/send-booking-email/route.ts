@@ -6,6 +6,8 @@ import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { activeDeposit } from "@/app/lib/deposit";
+import { isMobileService, type BookingTravel } from "@/app/lib/mobileService";
+import { lookupTravel } from "@/app/lib/mobileTravel";
 import {
   checkAgainstSchedule,
   findConflict,
@@ -194,6 +196,7 @@ const {
   customer_name,
   customer_message,
   pet_name,
+  client_location,
   company,
 } = body;
 
@@ -429,6 +432,40 @@ const {
       );
     }
 
+    /*
+     * Mobile service: the client's location is required. We estimate
+     * distance, drive time and travel fee from the owner's base, and the
+     * drive time is blocked before the appointment.
+     */
+    let travel: BookingTravel | null = null;
+
+    if (isMobileService(customer, cleanService)) {
+      const lookup = await lookupTravel(cleanCustomerKey, customer, String(client_location ?? ""));
+
+      if (lookup.status === "not_found") {
+        return Response.json(
+          {
+            error:
+              "We couldn't find that location. Please add your street, city or postal code so the business knows where to come.",
+            code: "LOCATION_NOT_FOUND",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (lookup.status === "ok" && lookup.estimate.outOfRange) {
+        return Response.json(
+          {
+            error: `Sorry, that's outside ${customer.businessName || "the business"}'s service area (up to ${customer.mobile?.maxDistance} ${lookup.estimate.unit}). Please contact the business directly.`,
+            code: "OUT_OF_RANGE",
+          },
+          { status: 400 }
+        );
+      }
+
+      travel = lookup.travel;
+    }
+
     const scheduleError = checkAgainstSchedule(
       customer,
       cleanDate,
@@ -447,7 +484,9 @@ const {
       cleanCustomerKey,
       customer,
       requestedStart,
-      durationMinutes
+      durationMinutes,
+      undefined,
+      travel?.driveMinutes ?? 0
     );
 
     if (conflict) {
@@ -566,6 +605,9 @@ const token = signToken({
 
   pet_name:
     cleanPetName,
+
+  // Mobile service: where to go + estimated distance / drive / fee.
+  ...(travel ? { travel } : {}),
 
   eventUID,
 });
@@ -797,6 +839,7 @@ if (quota.duplicate) {
       confirmUrl,
       rescheduleUrl,
       deposit: activeDeposit(customer),
+      travel,
     });
 
     const {

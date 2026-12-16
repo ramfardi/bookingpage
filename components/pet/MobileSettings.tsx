@@ -1,0 +1,239 @@
+"use client";
+
+import { useState } from "react";
+
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import {
+  DEFAULT_LEAVE_NOTICE_MINUTES,
+  LEAVE_NOTICE_OPTIONS,
+  feeSummary,
+} from "@/app/lib/mobileService";
+
+/*
+ * Mobile services (setup + editor): which services are done at the
+ * client's place, where the owner drives from, the travel fee, and when
+ * to send the "time to leave" email.
+ */
+
+type Mobile = NonNullable<CustomerConfig["mobile"]>;
+
+const input =
+  "w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
+const label = "mb-1 block text-xs font-medium text-gray-600";
+
+const numOrUndefined = (v: string) => {
+  if (v.trim() === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+export default function MobileSettings({
+  mobile,
+  services,
+  onChange,
+  siteId,
+  editToken,
+}: {
+  mobile?: Mobile | null;
+  services: string[]; // the site's current service names
+  onChange: (next: Mobile) => void;
+  /* Editor only: lets the owner check the base address on the map. */
+  siteId?: string | null;
+  editToken?: string | null;
+}) {
+  const m: Mobile = mobile ?? { enabled: false, services: [] };
+  const set = (patch: Partial<Mobile>) => onChange({ ...m, ...patch });
+  const unit = m.unit === "mi" ? "mi" : "km";
+
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
+
+  const selected = new Set(m.services ?? []);
+  const toggleService = (name: string, on: boolean) => {
+    const next = new Set(selected);
+    if (on) next.add(name);
+    else next.delete(name);
+    set({ services: services.filter((s) => next.has(s)) });
+  };
+
+  async function checkAddress() {
+    if (!siteId || !editToken || !m.baseAddress?.trim()) return;
+    setChecking(true);
+    setCheckError("");
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/geocode`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ query: m.baseAddress }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't check the address.");
+      set({ baseLat: json.lat, baseLon: json.lon, baseLabel: json.label });
+    } catch (error) {
+      setCheckError(error instanceof Error ? error.message : "Couldn't check the address.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const missingServices = m.enabled && selected.size === 0;
+  const missingBase = m.enabled && !m.baseAddress?.trim();
+
+  return (
+    <div className="rounded-2xl border bg-white p-4 space-y-3">
+      <div>
+        <h3 className="font-semibold">Mobile services</h3>
+        <p className="mt-1 text-sm text-gray-500">
+          For services you do at the client&apos;s home. Clients enter their address (a postal
+          code is enough) when booking and see the travel fee. Your calendar blocks the drive
+          time, and we email you when it&apos;s time to leave.
+        </p>
+      </div>
+
+      <label className="flex items-center gap-3 text-sm">
+        <input type="checkbox" checked={m.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+        <span>I travel to clients</span>
+      </label>
+
+      {m.enabled && (
+        <div className="space-y-4">
+          <div>
+            <span className={label}>Which services are mobile?</span>
+            {services.length === 0 ? (
+              <p className="text-sm text-gray-500">Add your services first.</p>
+            ) : (
+              <div className="grid gap-1 sm:grid-cols-2">
+                {services.map((name) => (
+                  <label key={name} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(name)}
+                      onChange={(e) => toggleService(name, e.target.checked)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="mt-1 text-xs text-gray-500">
+              Unticked services are at your fixed location (no address asked).
+            </p>
+          </div>
+
+          <div>
+            <span className={label}>Where you drive from</span>
+            <div className="flex gap-2">
+              <input
+                className={input}
+                placeholder="Street address or postal code, city"
+                maxLength={200}
+                value={m.baseAddress ?? ""}
+                onChange={(e) =>
+                  set({ baseAddress: e.target.value, baseLat: undefined, baseLon: undefined, baseLabel: undefined })
+                }
+              />
+              {siteId && editToken && (
+                <button
+                  type="button"
+                  onClick={checkAddress}
+                  disabled={checking || !m.baseAddress?.trim()}
+                  className="shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {checking ? "Checking…" : "Check"}
+                </button>
+              )}
+            </div>
+            {m.baseLabel && <p className="mt-1 text-xs text-teal-700">Found: {m.baseLabel}</p>}
+            {checkError && <p className="mt-1 text-xs text-red-600">{checkError}</p>}
+            <p className="mt-1 text-xs text-gray-500">
+              Private: clients never see it, only their distance and fee.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div>
+              <span className={label}>Distance in</span>
+              <select className={input} value={unit} onChange={(e) => set({ unit: e.target.value as "km" | "mi" })}>
+                <option value="km">km</option>
+                <option value="mi">miles</option>
+              </select>
+            </div>
+            <div>
+              <span className={label}>Free within ({unit})</span>
+              <input
+                className={input}
+                type="number"
+                min={0}
+                step="any"
+                placeholder="10"
+                value={m.freeDistance ?? ""}
+                onChange={(e) => set({ freeDistance: numOrUndefined(e.target.value) })}
+              />
+            </div>
+            <div>
+              <span className={label}>Then per {unit}</span>
+              <div className="flex items-center gap-1">
+                <input
+                  className="w-10 shrink-0 rounded-lg border border-gray-300 p-2 text-center text-sm focus:border-teal-600 focus:outline-none"
+                  maxLength={4}
+                  aria-label="Currency symbol"
+                  value={m.currency ?? "$"}
+                  onChange={(e) => set({ currency: e.target.value })}
+                />
+                <input
+                  className={`${input} min-w-0`}
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="1.50"
+                  value={m.feePerUnit ?? ""}
+                  onChange={(e) => set({ feePerUnit: numOrUndefined(e.target.value) })}
+                />
+              </div>
+            </div>
+            <div>
+              <span className={label}>Max distance ({unit})</span>
+              <input
+                className={input}
+                type="number"
+                min={0}
+                step="any"
+                placeholder="No limit"
+                value={m.maxDistance ?? ""}
+                onChange={(e) => set({ maxDistance: numOrUndefined(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className={label}>&ldquo;Time to leave&rdquo; email</span>
+            <select
+              className={input}
+              value={m.leaveNoticeMinutes ?? DEFAULT_LEAVE_NOTICE_MINUTES}
+              onChange={(e) => set({ leaveNoticeMinutes: Number(e.target.value) })}
+            >
+              <option value={0}>When it&apos;s time to leave</option>
+              {LEAVE_NOTICE_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n} min before I need to leave
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {missingServices || missingBase ? (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              {missingServices ? "Tick at least one mobile service" : "Add where you drive from"} to turn
+              this on.
+            </p>
+          ) : (
+            <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
+              Clients will see: <strong>{feeSummary({ mobile: m })}</strong> Distances and drive
+              times are estimates (no live traffic).
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

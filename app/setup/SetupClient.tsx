@@ -16,6 +16,7 @@ import {
 } from "@/app/lib/industries";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
+import MobileSettings from "@/components/pet/MobileSettings";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -359,6 +360,12 @@ const [petQuote, setPetQuote] =
 
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
+
+  // Mobile services (pet grooming): off until the owner turns it on.
+  const [mobile, setMobile] = useState<NonNullable<CustomerConfig["mobile"]>>({
+    enabled: false,
+    services: [],
+  });
 
   /* ---------------- RESET ON TEMPLATE CHANGE ---------------- */
 
@@ -814,6 +821,17 @@ heroImage,
     booking,
 	instantQuote,
     ...(templateId === "pet" ? { rebookReminder, petQuote } : {}),
+    ...(templateId === "pet" && mobile.enabled
+      ? {
+          mobile: {
+            ...mobile,
+            // Only services that are still on the site.
+            services: mobile.services.filter((name) =>
+              services.some((s) => s.enabled && s.name === name)
+            ),
+          },
+        }
+      : {}),
     deposit,
     schedule,
     testimonials,
@@ -1866,6 +1884,11 @@ if (createdSiteId && createdSubdomain) {
 			<DepositSettings
 			  deposit={deposit as CustomerConfig["deposit"]}
 			  onChange={(next) => setDeposit(next as typeof deposit)}
+			/>
+			<MobileSettings
+			  mobile={mobile}
+			  services={services.filter((s) => s.enabled && s.name.trim()).map((s) => s.name)}
+			  onChange={setMobile}
 			/>
 		  </div>
 		)}

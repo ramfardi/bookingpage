@@ -4,6 +4,7 @@ import crypto from "crypto";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
+import { publicMobile } from "@/app/lib/mobileService";
 
 /*
  * Who may edit a booking website.
@@ -15,7 +16,7 @@ import { getSupabase } from "@/app/lib/supabase";
  *     /site/{siteId}?mode=preview&token={edit_token}
  *   and is sent by the editor in the x-edit-token header.
  * - Anything sent to the public is passed through toPublicConfig(), which
- *   removes the owner's private notification email.
+ *   removes the owner's private notification email and home base.
  */
 
 export const EDIT_TOKEN_HEADER = "x-edit-token";
@@ -35,6 +36,8 @@ export function toPublicConfig(config: CustomerConfig): CustomerConfig {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { email, ...rest } = config as CustomerConfig & { editToken?: unknown };
   delete (rest as { editToken?: unknown }).editToken;
+  // The owner's home base (mobile services) stays private too.
+  if (rest.mobile) rest.mobile = publicMobile(rest.mobile);
   return rest as CustomerConfig;
 }
 

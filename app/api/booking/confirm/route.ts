@@ -18,6 +18,7 @@ import {
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
 import { recordAppointmentPet } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
+import { cleanTravel } from "@/app/lib/mobileService";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -505,6 +506,8 @@ if (businessTimeZone) {
 ===================== */
 
 const durationMinutes = getServiceDuration(customer, cleanService);
+// Mobile service: where to go, estimated distance / drive / fee (from the booking).
+const travel = cleanTravel(data.travel);
 const requestedStartMs = new Date(normalizedAppointmentAt).getTime();
 const confirmAnyway = new URL(req.url).searchParams.get("force") === "1";
 
@@ -514,7 +517,8 @@ if (!Number.isNaN(requestedStartMs) && !confirmAnyway) {
     customer,
     requestedStartMs,
     durationMinutes,
-    cleanEventUID
+    cleanEventUID,
+    travel?.driveMinutes ?? 0
   );
 
   if (conflict) {
@@ -694,6 +698,8 @@ const safeBusinessContactPhone =
         ? `Client message: ${cleanCustomerMessage}`
         : null,
 
+      travel ? `Mobile visit at: ${travel.location}` : null,
+
       customer.businessName
         ? `Business: ${customer.businessName}`
         : null,
@@ -727,6 +733,8 @@ const safeBusinessContactPhone =
 
       durationMinutes:
         APPOINTMENT_DURATION_MINUTES,
+
+      location: travel?.location,
     });
 
     const ics = calendarInstant
@@ -760,7 +768,8 @@ const safeBusinessContactPhone =
       `&details=${encodeURIComponent(
         calendarDescription
       )}` +
-      (calendarInstant ? `&ctz=${encodeURIComponent(businessTimeZone)}` : "");
+      (calendarInstant ? `&ctz=${encodeURIComponent(businessTimeZone)}` : "") +
+      (travel ? `&location=${encodeURIComponent(travel.location)}` : "");
 
     const safeGoogleCalendarUrl =
       escapeHtml(
@@ -970,6 +979,7 @@ const rescheduleUrl =
       petName: String(data.pet_name ?? "").trim().slice(0, 50),
       message: cleanCustomerMessage,
       deposit: activeDeposit(customer),
+      travel,
     };
 
     const clientConfirmation = confirmationToClientEmail(appointmentInfo);
@@ -1221,6 +1231,9 @@ try {
 
     // Review request goes out 1 hour after this service ends.
     durationMinutes,
+
+    // Mobile service: drive-time buffer + "time to leave" email.
+    travel,
   });
 } catch (
   automationError

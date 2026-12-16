@@ -5,6 +5,7 @@ export function createICS({
   date,
   time,
   durationMinutes = 60,
+  location,
 }: {
   uid: string;
   title: string;
@@ -12,6 +13,7 @@ export function createICS({
   date: string;
   time: string;
   durationMinutes?: number;
+  location?: string | null; // mobile visit address
 }) {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
@@ -72,6 +74,7 @@ export function createICS({
     `DTEND:${formatFloating(end)}`,
     `SUMMARY:${escapeICS(title)}`,
     `DESCRIPTION:${escapeICS(description)}`,
+    ...(location ? [`LOCATION:${escapeICS(location)}`] : []),
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");

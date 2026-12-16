@@ -25,6 +25,8 @@ export type Visit = {
   status: VisitStatus;
   note: string | null;
   depositPaid: boolean;
+  location: string | null; // mobile visit address
+  travelFee: string | null; // "$6.50"
 };
 
 export type ClientPet = {
@@ -71,6 +73,11 @@ function toVisit(row: Record<string, unknown>): Visit {
     status: (VISIT_STATUSES as readonly string[]).includes(status) ? (status as VisitStatus) : "confirmed",
     note: (row.visit_note as string | null) ?? null,
     depositPaid: Boolean(row.deposit_paid),
+    location: (row.client_location as string | null) ?? null,
+    travelFee:
+      row.travel_fee !== null && row.travel_fee !== undefined && Number(row.travel_fee) > 0
+        ? `${String(row.travel_currency ?? "$")}${Number(row.travel_fee).toFixed(2).replace(/\.00$/, "")}`
+        : null,
   };
 }
 
@@ -148,7 +155,8 @@ export async function getClient(siteId: string, email: string) {
   const [appointments, profile, pets] = await Promise.all([
     supabase
       .from("booking_appointments")
-      .select("event_uid, customer_email, customer_name, service, appointment_at, pet_name, status, visit_note, deposit_paid")
+      // "*": the mobile columns only exist after supabase/mobile_services.sql.
+      .select("*")
       .eq("site_id", siteId)
       .ilike("customer_email", exact(key))
       .order("appointment_at", { ascending: false })

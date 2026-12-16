@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { feeSummary, formatMoney } from "@/app/lib/mobileService";
+
+/*
+ * Booking form, mobile services: "Where should we come?" (submitted as
+ * client_location). When the client leaves the field we show the
+ * estimated distance, drive time and travel fee. The booking API
+ * recalculates everything on submit.
+ */
+
+type Estimate =
+  | {
+      status: "ok";
+      placeLabel: string;
+      distance: number;
+      unit: string;
+      driveMinutes: number;
+      fee: number;
+      currency: string;
+      outOfRange: boolean;
+      maxDistance: number | null;
+    }
+  | { status: "not_found" }
+  | { status: "unknown" }
+  | { status: "error"; message: string };
+
+export default function MobileLocationField({
+  siteId,
+  customer,
+  onDriveMinutes,
+}: {
+  siteId: string | null;
+  customer: CustomerConfig;
+  /* The client's estimated drive time, so open times leave room for it. */
+  onDriveMinutes: (minutes: number) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [loading, setLoading] = useState(false);
+  const lastLookup = useRef("");
+
+  // Reset drive time when the field goes away (non-mobile service picked).
+  useEffect(() => () => onDriveMinutes(0), [onDriveMinutes]);
+
+  async function lookUp() {
+    const location = value.replace(/\s+/g, " ").trim();
+    if (!siteId || location.length < 3 || location === lastLookup.current) return;
+    lastLookup.current = location;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/booking/travel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId, location }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't check this location.");
+      setEstimate(json as Estimate);
+      onDriveMinutes(json?.status === "ok" && !json.outOfRange ? Number(json.driveMinutes) || 0 : 0);
+    } catch (error) {
+      lastLookup.current = "";
+      setEstimate({ status: "error", message: error instanceof Error ? error.message : "Couldn't check this location." });
+      onDriveMinutes(0);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+      <label htmlFor="client_location" className="block text-sm font-semibold text-teal-900">
+        Where should we come?
+      </label>
+      <p className="mt-0.5 text-xs text-teal-800">
+        This is a mobile service. Your full address is best; a postal code or neighbourhood is
+        enough for now. {feeSummary(customer)}
+      </p>
+      <input
+        id="client_location"
+        type="text"
+        name="client_location"
+        required
+        maxLength={200}
+        autoComplete="street-address"
+        placeholder="e.g. 123 Main St, Vancouver or V6B 1A1"
+        className="mt-2 w-full rounded-xl border bg-white p-3"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          if (estimate) setEstimate(null);
+        }}
+        onBlur={lookUp}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            lookUp();
+          }
+        }}
+      />
+
+      <div className="mt-2 text-sm" aria-live="polite">
+        {loading && <p className="text-gray-600">Checking distance…</p>}
+        {!loading && estimate?.status === "ok" && !estimate.outOfRange && (
+          <p className="text-teal-900">
+            About <strong>{estimate.distance} {estimate.unit}</strong> away ·{" "}
+            {estimate.fee > 0 ? (
+              <>
+                Travel fee <strong>{formatMoney(estimate.fee, estimate.currency)}</strong> (estimate)
+              </>
+            ) : (
+              <strong>No travel fee</strong>
+            )}
+          </p>
+        )}
+        {!loading && estimate?.status === "ok" && estimate.outOfRange && (
+          <p className="text-red-700">
+            Sorry, that&apos;s about {estimate.distance} {estimate.unit} away, outside the service area
+            {estimate.maxDistance ? ` (up to ${estimate.maxDistance} ${estimate.unit})` : ""}.
+          </p>
+        )}
+        {!loading && estimate?.status === "not_found" && (
+          <p className="text-amber-800">
+            We couldn&apos;t find that. Try adding your city, or use your postal code.
+          </p>
+        )}
+        {!loading && estimate?.status === "unknown" && (
+          <p className="text-gray-600">Got it. The business will confirm any travel fee with you.</p>
+        )}
+        {!loading && estimate?.status === "error" && <p className="text-amber-800">{estimate.message}</p>}
+      </div>
+      <p className="mt-1 text-[11px] text-gray-500">
+        Location search © OpenStreetMap contributors
+      </p>
+    </div>
+  );
+}

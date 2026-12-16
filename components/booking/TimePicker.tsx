@@ -44,10 +44,12 @@ export default function TimePicker({
   siteId,
   service,
   refreshKey = 0,
+  travelMinutes = 0,
 }: {
   siteId: string | null;
   service: string;
   refreshKey?: number; // bump to reload (e.g. after "time already booked")
+  travelMinutes?: number; // mobile service: drive time blocked before the start
 }) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -63,7 +65,8 @@ export default function TimePicker({
     setLoading(true);
 
     fetch(
-      `/api/booking/slots?siteId=${encodeURIComponent(siteId)}&date=${date}&service=${encodeURIComponent(service)}`,
+      `/api/booking/slots?siteId=${encodeURIComponent(siteId)}&date=${date}&service=${encodeURIComponent(service)}` +
+        (travelMinutes > 0 ? `&travel=${travelMinutes}` : ""),
       { signal: controller.signal, cache: "no-store" }
     )
       .then((res) => (res.ok ? res.json() : null))
@@ -76,7 +79,7 @@ export default function TimePicker({
       });
 
     return () => controller.abort();
-  }, [siteId, date, service, refreshKey]);
+  }, [siteId, date, service, refreshKey, travelMinutes]);
 
   const slotsMode = data?.mode === "slots";
 

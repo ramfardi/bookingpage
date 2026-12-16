@@ -42,6 +42,8 @@ type Visit = {
   status: "confirmed" | "done" | "no_show";
   note: string | null;
   depositPaid: boolean;
+  location: string | null;
+  travelFee: string | null;
 };
 
 type ClientDetail = {
@@ -634,6 +636,20 @@ function VisitRow({
             {visit.petName && <span className="text-gray-500"> · 🐾 {visit.petName}</span>}
           </p>
           <p className="text-sm text-gray-500">{formatWhen(visit.appointmentAt, timeZone)}</p>
+          {visit.location && (
+            <p className="text-sm text-gray-500">
+              📍{" "}
+              <a
+                className="underline hover:text-gray-800"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(visit.location)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {visit.location}
+              </a>
+              {visit.travelFee && <span> · travel fee {visit.travelFee}</span>}
+            </p>
+          )}
         </div>
         {!upcoming && (
           <select

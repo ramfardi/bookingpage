@@ -10,6 +10,7 @@ import {
   toTime,
   weekdayOf,
 } from "@/app/lib/bookingSlots";
+import { MAX_DRIVE_MINUTES, travelBufferMinutes } from "@/app/lib/mobileService";
 
 /*
  * Server-side booking conflicts.
@@ -17,19 +18,45 @@ import {
  * Confirmed appointments live in booking_appointments (written when the
  * business confirms, updated when an appointment is rescheduled and
  * re-confirmed, deleted when it's cancelled). Each one blocks its start
- * time plus its service's duration (default 1 hour).
+ * time plus its service's duration (default 1 hour). Mobile appointments
+ * also block their drive time before the start (travel_minutes, see
+ * app/lib/mobileService.ts).
  */
 
 const supabase = getSupabase();
 const MINUTE = 60 * 1000;
 const MAX_DURATION_MS = 24 * 60 * MINUTE;
+const MAX_TRAVEL_MS = MAX_DRIVE_MINUTES * MINUTE;
 
 export type BusyInterval = {
   eventUID: string;
   service: string;
-  start: number; // epoch ms
+  start: number; // epoch ms, including drive time before a mobile visit
   end: number;
 };
+
+type BusyRow = {
+  event_uid: string;
+  service: string | null;
+  appointment_at: string;
+  travel_minutes?: number | null;
+};
+
+async function loadBusyRows(siteId: string, fromIso: string, toIso: string) {
+  const query = (columns: string) =>
+    supabase
+      .from("booking_appointments")
+      .select(columns)
+      .eq("site_id", siteId)
+      .gte("appointment_at", fromIso)
+      .lt("appointment_at", toIso)
+      .limit(500);
+
+  const first = await query("event_uid, service, appointment_at, travel_minutes");
+  if (!first.error) return first;
+  // travel_minutes not added yet (supabase/mobile_services.sql): keep blocking without it.
+  return query("event_uid, service, appointment_at");
+}
 
 /* Local business date + time -> epoch ms, or null if invalid / in a clock change. */
 export function localToEpoch(date: string, time: string, timeZone: string): number | null {
@@ -55,13 +82,12 @@ export async function getBusyIntervals(
   toMs: number,
   excludeEventUID?: string
 ): Promise<BusyInterval[]> {
-  const { data, error } = await supabase
-    .from("booking_appointments")
-    .select("event_uid, service, appointment_at")
-    .eq("site_id", siteId)
-    .gte("appointment_at", new Date(fromMs - MAX_DURATION_MS).toISOString())
-    .lt("appointment_at", new Date(toMs).toISOString())
-    .limit(500);
+  const { data, error } = await loadBusyRows(
+    siteId,
+    new Date(fromMs - MAX_DURATION_MS).toISOString(),
+    // A later appointment's drive time can reach back into this window.
+    new Date(toMs + MAX_TRAVEL_MS).toISOString()
+  );
 
   if (error) {
     // Don't block bookings because of a lookup problem.
@@ -69,14 +95,14 @@ export async function getBusyIntervals(
     return [];
   }
 
-  return (data ?? [])
+  return ((data ?? []) as unknown as BusyRow[])
     .filter((row) => row.event_uid !== excludeEventUID)
     .map((row) => {
       const start = new Date(row.appointment_at).getTime();
       return {
-        eventUID: row.event_uid as string,
+        eventUID: row.event_uid,
         service: String(row.service ?? ""),
-        start,
+        start: start - travelBufferMinutes({ driveMinutes: row.travel_minutes ?? 0 }) * MINUTE,
         end: start + getServiceDuration(customer, row.service) * MINUTE,
       };
     })
@@ -88,12 +114,13 @@ export async function findConflict(
   customer: CustomerConfig,
   startMs: number,
   durationMinutes: number,
-  excludeEventUID?: string
+  excludeEventUID?: string,
+  travelMinutes = 0 // mobile visit: drive time before the start is blocked too
 ): Promise<BusyInterval | null> {
   const busy = await getBusyIntervals(
     siteId,
     customer,
-    startMs,
+    startMs - travelBufferMinutes({ driveMinutes: travelMinutes }) * MINUTE,
     startMs + durationMinutes * MINUTE,
     excludeEventUID
   );
@@ -139,8 +166,10 @@ export async function getDaySlots(
   siteId: string,
   customer: CustomerConfig,
   date: string,
-  service: string
+  service: string,
+  travelMinutes = 0 // mobile visit: the client's drive time (display only)
 ): Promise<DaySlots> {
+  const buffer = travelBufferMinutes({ driveMinutes: travelMinutes }) * MINUTE;
   const durationMinutes = getServiceDuration(customer, service);
   const timeZone = customer.timeZone?.trim() ?? "";
 
@@ -151,7 +180,7 @@ export async function getDaySlots(
   if (dayStart === null) return { mode: "free", durationMinutes, busy: [] };
   const dayEnd = dayStart + 24 * 60 * MINUTE;
 
-  const busy = await getBusyIntervals(siteId, customer, dayStart, dayEnd + MAX_DURATION_MS);
+  const busy = await getBusyIntervals(siteId, customer, dayStart - MAX_TRAVEL_MS, dayEnd + MAX_DURATION_MS);
 
   if (!hasWeeklySchedule(customer.schedule)) {
     return {
@@ -173,7 +202,7 @@ export async function getDaySlots(
       const start = localToEpoch(date, time, timeZone);
       if (start === null) return { time, available: false };
       const end = start + durationMinutes * MINUTE;
-      const taken = busy.some((b) => overlaps(b.start, b.end, start, end));
+      const taken = busy.some((b) => overlaps(b.start, b.end, start - buffer, end));
       return { time, available: start > now && !taken };
     }
   );

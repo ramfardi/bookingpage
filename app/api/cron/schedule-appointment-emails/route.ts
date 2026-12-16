@@ -71,7 +71,24 @@ export async function GET(request: Request) {
   }
 
   /*
-   * Combine the two lists so an appointment only needs
+   * Mobile visits: "time to leave" emails entering the window.
+   * (Errors only if supabase/mobile_services.sql hasn't been run.)
+   */
+  const { data: leaveRows, error: leaveError } = await supabase
+    .from("booking_appointments")
+    .select("*")
+    .is("leave_resend_id", null)
+    .not("leave_at", "is", null)
+    .gt("appointment_at", now.toISOString())
+    .lte("leave_at", cutoff.toISOString())
+    .limit(100);
+
+  if (leaveError) {
+    console.error("Daily leave reminder lookup failed:", leaveError);
+  }
+
+  /*
+   * Combine the lists so an appointment only needs
    * to be processed once.
    */
   const appointments = new Map<string, AppointmentAutomationRow>();
@@ -81,6 +98,10 @@ export async function GET(request: Request) {
   }
 
   for (const row of reviewRows || []) {
+    appointments.set(row.event_uid, row as AppointmentAutomationRow);
+  }
+
+  for (const row of leaveRows || []) {
     appointments.set(row.event_uid, row as AppointmentAutomationRow);
   }
 

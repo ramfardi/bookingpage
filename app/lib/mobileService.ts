@@ -1,0 +1,212 @@
+import type { CustomerConfig } from "./customerConfig";
+
+/*
+ * Mobile services (mainly mobile groomers).
+ *
+ * The owner marks which services are mobile and sets a home base. For a
+ * mobile service the client gives their address (or at least a postal
+ * code / neighbourhood) when booking. We then estimate:
+ *   - the distance and drive time from the base,
+ *   - a travel fee (free zone, then a price per km/mi),
+ *   - whether it's inside the owner's maximum distance.
+ * The drive time blocks the calendar before the appointment, and the
+ * owner gets a "time to leave" email.
+ *
+ * Distances are estimates: straight-line distance x ROAD_FACTOR, at an
+ * average AVERAGE_KMH. No live traffic. Pure functions, safe in the
+ * browser; geocoding lives in geocode.ts (server only).
+ */
+
+export type MobileConfig = NonNullable<CustomerConfig["mobile"]>;
+
+export type DistanceUnit = "km" | "mi";
+
+export const KM_PER_MILE = 1.609344;
+export const ROAD_FACTOR = 1.3;
+export const AVERAGE_KMH = 40;
+/* Parking, unloading, finding the door. */
+export const DRIVE_EXTRA_MINUTES = 5;
+export const MAX_DRIVE_MINUTES = 240;
+
+export const DEFAULT_LEAVE_NOTICE_MINUTES = 30;
+export const LEAVE_NOTICE_OPTIONS = [15, 30, 45, 60, 90, 120];
+
+export type TravelEstimate = {
+  distance: number; // road estimate, in `unit`, 1 decimal
+  unit: DistanceUnit;
+  driveMinutes: number; // rounded up to 5 minutes
+  fee: number; // in the owner's currency, 2 decimals
+  outOfRange: boolean;
+};
+
+const num = (value: unknown, fallback: number) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+
+const sameName = (a?: string | null, b?: string | null) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/* Mobile switched on and at least one mobile service. */
+export function mobileEnabled(config?: Pick<CustomerConfig, "mobile"> | null): boolean {
+  return Boolean(config?.mobile?.enabled && config.mobile.services?.length);
+}
+
+/* Is this service done at the client's place? */
+export function isMobileService(
+  config: Pick<CustomerConfig, "mobile"> | null | undefined,
+  service: string | null | undefined
+): boolean {
+  if (!mobileEnabled(config) || !service) return false;
+  return config!.mobile!.services.some((s) => sameName(s, service));
+}
+
+export function unitOf(config?: Pick<CustomerConfig, "mobile"> | null): DistanceUnit {
+  return config?.mobile?.unit === "mi" ? "mi" : "km";
+}
+
+/* Great-circle distance in km. */
+export function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(bLat - aLat);
+  const dLon = rad(bLon - aLon);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function driveMinutesForRoadKm(roadKm: number): number {
+  const minutes = (roadKm / AVERAGE_KMH) * 60 + DRIVE_EXTRA_MINUTES;
+  return Math.min(MAX_DRIVE_MINUTES, Math.ceil(minutes / 5) * 5);
+}
+
+/* Travel fee for a road distance already in the owner's unit. */
+export function travelFee(mobile: Partial<MobileConfig> | null | undefined, distance: number): number {
+  const free = num(mobile?.freeDistance, 0);
+  const perUnit = num(mobile?.feePerUnit, 0);
+  const extra = Math.max(0, distance - free);
+  return Math.round(extra * perUnit * 100) / 100;
+}
+
+export function estimateTravel(
+  config: Pick<CustomerConfig, "mobile">,
+  base: { lat: number; lon: number },
+  client: { lat: number; lon: number }
+): TravelEstimate {
+  const unit = unitOf(config);
+  const roadKm = haversineKm(base.lat, base.lon, client.lat, client.lon) * ROAD_FACTOR;
+  const distance = Math.round((unit === "mi" ? roadKm / KM_PER_MILE : roadKm) * 10) / 10;
+  const max = num(config.mobile?.maxDistance, 0);
+
+  return {
+    distance,
+    unit,
+    driveMinutes: driveMinutesForRoadKm(roadKm),
+    fee: travelFee(config.mobile, distance),
+    outOfRange: max > 0 && distance > max,
+  };
+}
+
+export function currencyOf(config?: Pick<CustomerConfig, "mobile"> | null): string {
+  return config?.mobile?.currency?.trim().slice(0, 4) || "$";
+}
+
+export function formatMoney(amount: number, currency = "$"): string {
+  const fixed = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  return `${currency}${fixed}`;
+}
+
+/* "Free within 10 km, then $1.50 per km. Up to 40 km." */
+export function feeSummary(config: Pick<CustomerConfig, "mobile">): string {
+  const m = config.mobile;
+  const unit = unitOf(config);
+  const currency = currencyOf(config);
+  const free = num(m?.freeDistance, 0);
+  const perUnit = num(m?.feePerUnit, 0);
+  const max = num(m?.maxDistance, 0);
+
+  const parts: string[] = [];
+  if (!perUnit) parts.push("No travel fee.");
+  else if (free > 0) parts.push(`Free within ${free} ${unit}, then ${formatMoney(perUnit, currency)} per ${unit}.`);
+  else parts.push(`Travel fee ${formatMoney(perUnit, currency)} per ${unit}.`);
+  if (max > 0) parts.push(`We travel up to ${max} ${unit}.`);
+  return parts.join(" ");
+}
+
+/* How long before leaving the owner gets the "time to leave" email. */
+export function leaveNoticeMinutes(config?: Pick<CustomerConfig, "mobile"> | null): number {
+  const n = Math.round(num(config?.mobile?.leaveNoticeMinutes, DEFAULT_LEAVE_NOTICE_MINUTES));
+  return Math.min(240, Math.max(0, n));
+}
+
+/* Google Maps link for an address or "lat,lon" (works on phones too). */
+export function mapsUrl(query: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export function directionsUrl(destination: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+}
+
+/*
+ * Travel info carried in the booking token and stored on the
+ * appointment (supabase/mobile_services.sql).
+ */
+export type BookingTravel = {
+  location: string; // what the client typed
+  lat?: number;
+  lon?: number;
+  distance?: number;
+  unit?: DistanceUnit;
+  driveMinutes?: number;
+  fee?: number;
+  currency?: string;
+};
+
+export const normalizeLocation = (value: unknown) =>
+  String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+
+/* Clamp untrusted travel data (from a signed token or the DB). */
+export function cleanTravel(value: unknown): BookingTravel | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const location = normalizeLocation(v.location);
+  if (!location) return null;
+
+  const finite = (x: unknown, min: number, max: number) => {
+    const n = Number(x);
+    return x !== null && x !== undefined && x !== "" && Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+  };
+
+  return {
+    location,
+    lat: finite(v.lat, -90, 90),
+    lon: finite(v.lon, -180, 180),
+    distance: finite(v.distance, 0, 100000),
+    unit: v.unit === "mi" ? "mi" : "km",
+    driveMinutes: finite(v.driveMinutes, 0, MAX_DRIVE_MINUTES),
+    fee: finite(v.fee, 0, 1000000),
+    currency: String(v.currency ?? "$").trim().slice(0, 4) || "$",
+  };
+}
+
+/* "About 14 km away · ~25 min drive" */
+export function travelLine(t: BookingTravel): string | null {
+  if (t.distance === undefined) return null;
+  const drive = t.driveMinutes ? ` · about ${t.driveMinutes} min drive` : "";
+  return `About ${t.distance} ${t.unit ?? "km"} away${drive}`;
+}
+
+/* Minutes the calendar is blocked before a mobile appointment. */
+export function travelBufferMinutes(t?: Pick<BookingTravel, "driveMinutes"> | null): number {
+  const n = Math.round(Number(t?.driveMinutes ?? 0));
+  return Number.isFinite(n) && n > 0 ? Math.min(MAX_DRIVE_MINUTES, n) : 0;
+}
+
+/* Private fields removed from the public config (the owner's home base). */
+export function publicMobile(mobile: CustomerConfig["mobile"]): CustomerConfig["mobile"] {
+  if (!mobile) return mobile;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { baseAddress, baseLat, baseLon, baseLabel, ...rest } = mobile;
+  return rest;
+}

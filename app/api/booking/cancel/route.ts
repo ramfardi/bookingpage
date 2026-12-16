@@ -112,7 +112,8 @@ export async function POST(req: Request) {
 
   const { data: appointment, error } = await supabase
     .from("booking_appointments")
-    .select("event_uid, reminder_resend_id, review_resend_id")
+    // "*": leave_resend_id only exists after supabase/mobile_services.sql.
+    .select("*")
     .eq("event_uid", t.eventUID)
     .eq("site_id", t.siteId)
     .maybeSingle();
@@ -131,6 +132,7 @@ export async function POST(req: Request) {
 
   await cancelScheduledEmail(appointment.reminder_resend_id);
   await cancelScheduledEmail(appointment.review_resend_id);
+  await cancelScheduledEmail(appointment.leave_resend_id ?? null); // mobile "time to leave"
 
   // Pet grooming rebook reminder, if any (table may not exist on every setup).
   const { data: rebook } = await supabase
