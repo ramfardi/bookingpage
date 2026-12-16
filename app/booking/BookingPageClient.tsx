@@ -461,7 +461,7 @@ appointment_at: appointmentAt,
                 e.target.value
               )
             }
-            className="w-full border rounded-xl p-3"
+            className="select-chevron w-full border rounded-xl p-3 pr-10"
           >
             <option value="">
               Select service
@@ -525,7 +525,7 @@ appointment_at: appointmentAt,
                 name="pet_type"
                 aria-label="Type of pet"
                 defaultValue="dog"
-                className="w-28 shrink-0 border rounded-xl p-3"
+                className="select-chevron w-28 shrink-0 border rounded-xl p-3 pr-10"
               >
                 <option value="dog">Dog</option>
                 <option value="cat">Cat</option>

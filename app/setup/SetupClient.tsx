@@ -1722,7 +1722,7 @@ if (createdSiteId && createdSubdomain) {
 			{s.enabled && (
 			  <select
 				aria-label={`${s.name} duration`}
-				className="w-28 border p-2 rounded-md text-sm"
+				className="w-36 border p-2 rounded-md text-sm"
 				value={s.durationMinutes ?? DEFAULT_DURATION_MINUTES}
 				onChange={(e) =>
 				  setServices((prev) =>

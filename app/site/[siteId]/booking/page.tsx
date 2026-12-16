@@ -168,7 +168,7 @@ export default function BookingPage() {
             required
             value={selectedService}
             onChange={(e) => setSelectedService(e.target.value)}
-            className="w-full border rounded-xl p-3"
+            className="select-chevron w-full border rounded-xl p-3 pr-10"
           >
             <option value="">Select service</option>
 

@@ -1057,7 +1057,7 @@ const galleryImages = (
                   <select
                     aria-label="Duration"
                     title="How long this service takes (blocks that time when booked)"
-                    className="w-28 border rounded-md p-2 text-sm"
+                    className="w-36 border rounded-md p-2 text-sm"
                     value={
                       item.durationMinutes ??
                       getServiceDuration(customer, item.label)
