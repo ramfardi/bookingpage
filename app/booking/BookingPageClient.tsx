@@ -9,7 +9,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
 import { activeDeposit } from "@/app/lib/deposit";
-import MobileLocationField from "@/components/booking/MobileLocationField";
+import MobileLocationField, { MobileBanner, serviceOptionLabel } from "@/components/booking/MobileLocationField";
 import { isMobileService } from "@/app/lib/mobileService";
 
 type DirectBusinessContact = {
@@ -438,6 +438,8 @@ appointment_at: appointmentAt,
           />
         )}
 
+        <MobileBanner customer={customerConfig} />
+
         <form
           onSubmit={handleSubmit}
           className="mt-8 space-y-4"
@@ -474,7 +476,7 @@ appointment_at: appointmentAt,
                 key={service}
                 value={service}
               >
-                {service}
+                {serviceOptionLabel(customerConfig, service)}
               </option>
             ))}
           </select>

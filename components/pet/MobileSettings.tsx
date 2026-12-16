@@ -76,7 +76,7 @@ export default function MobileSettings({
     }
   }
 
-  const missingServices = m.enabled && selected.size === 0;
+  const allMobile = m.enabled && selected.size === 0;
   const missingBase = m.enabled && !m.baseAddress?.trim();
 
   return (
@@ -116,7 +116,9 @@ export default function MobileSettings({
               </div>
             )}
             <p className="mt-1 text-xs text-gray-500">
-              Unticked services are at your fixed location (no address asked).
+              {allMobile
+                ? "Nothing ticked: every service is mobile. Tick some to make only those mobile."
+                : "Unticked services are at your fixed location (no address asked)."}
             </p>
           </div>
 
@@ -221,10 +223,10 @@ export default function MobileSettings({
             </select>
           </div>
 
-          {missingServices || missingBase ? (
+          {missingBase ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              {missingServices ? "Tick at least one mobile service" : "Add where you drive from"} to turn
-              this on.
+              Add where you drive from to work out distances and travel fees. Until then, clients
+              still enter their address, and you agree any travel fee with them.
             </p>
           ) : (
             <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">

@@ -6,7 +6,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
-import MobileLocationField from "@/components/booking/MobileLocationField";
+import MobileLocationField, { MobileBanner, serviceOptionLabel } from "@/components/booking/MobileLocationField";
 import { isMobileService } from "@/app/lib/mobileService";
 import { activeDeposit } from "@/app/lib/deposit";
 
@@ -154,6 +154,8 @@ export default function BookingPage() {
           />
         )}
 
+        <MobileBanner customer={customerConfig} />
+
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">
           <input
             type="text"
@@ -174,7 +176,7 @@ export default function BookingPage() {
 
             {bookingServices.map((service) => (
               <option key={service.label} value={service.label}>
-                {service.label}
+                {serviceOptionLabel(customerConfig, service.label)}
               </option>
             ))}
           </select>

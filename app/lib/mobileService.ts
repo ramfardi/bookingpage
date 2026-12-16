@@ -47,9 +47,14 @@ const num = (value: unknown, fallback: number) => {
 const sameName = (a?: string | null, b?: string | null) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
-/* Mobile switched on and at least one mobile service. */
+/* The owner travels to clients ("I travel to clients" is on). */
 export function mobileEnabled(config?: Pick<CustomerConfig, "mobile"> | null): boolean {
-  return Boolean(config?.mobile?.enabled && config.mobile.services?.length);
+  return Boolean(config?.mobile?.enabled);
+}
+
+/* Every service is mobile: switched on with no services ticked. */
+export function allServicesMobile(config?: Pick<CustomerConfig, "mobile"> | null): boolean {
+  return mobileEnabled(config) && !(config!.mobile!.services ?? []).some((s) => s?.trim());
 }
 
 /* Is this service done at the client's place? */
@@ -57,7 +62,8 @@ export function isMobileService(
   config: Pick<CustomerConfig, "mobile"> | null | undefined,
   service: string | null | undefined
 ): boolean {
-  if (!mobileEnabled(config) || !service) return false;
+  if (!mobileEnabled(config) || !service?.trim()) return false;
+  if (allServicesMobile(config)) return true;
   return config!.mobile!.services.some((s) => sameName(s, service));
 }
 

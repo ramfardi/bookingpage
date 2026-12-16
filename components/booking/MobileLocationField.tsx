@@ -3,7 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { feeSummary, formatMoney } from "@/app/lib/mobileService";
+import { allServicesMobile, feeSummary, formatMoney, isMobileService, mobileEnabled } from "@/app/lib/mobileService";
+
+/* Top of the booking form: tells clients the business comes to them. */
+export function MobileBanner({ customer }: { customer: CustomerConfig }) {
+  if (!mobileEnabled(customer)) return null;
+  const all = allServicesMobile(customer);
+  return (
+    <div className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+      <p className="font-semibold">🚐 We come to you</p>
+      <p className="mt-1">
+        {all
+          ? "Pick a service, then enter your address to see your travel fee."
+          : "Services marked “we come to you” are done at your place. Pick one, then enter your address to see your travel fee."}{" "}
+        {feeSummary(customer)}
+      </p>
+    </div>
+  );
+}
+
+/* Service name in the dropdown, flagged when only some services are mobile. */
+export function serviceOptionLabel(customer: CustomerConfig, service: string): string {
+  if (!mobileEnabled(customer) || allServicesMobile(customer)) return service;
+  return isMobileService(customer, service) ? `${service} · we come to you` : service;
+}
 
 /*
  * Booking form, mobile services: "Where should we come?" (submitted as
@@ -77,7 +100,7 @@ export default function MobileLocationField({
       </label>
       <p className="mt-0.5 text-xs text-teal-800">
         This is a mobile service. Your full address is best; a postal code or neighbourhood is
-        enough for now. {feeSummary(customer)}
+        enough for now.
       </p>
       <input
         id="client_location"

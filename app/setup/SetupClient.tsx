@@ -825,10 +825,14 @@ heroImage,
       ? {
           mobile: {
             ...mobile,
-            // Only services that are still on the site.
-            services: mobile.services.filter((name) =>
-              services.some((s) => s.enabled && s.name === name)
-            ),
+            // Only services still on the site. None ticked = all mobile, so
+            // never let filtering turn "some" into an empty list.
+            services: (() => {
+              const kept = mobile.services.filter((name) =>
+                services.some((s) => s.enabled && s.name === name)
+              );
+              return kept.length || !mobile.services.length ? kept : mobile.services;
+            })(),
           },
         }
       : {}),
