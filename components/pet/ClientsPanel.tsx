@@ -32,6 +32,7 @@ type Pet = {
   preferred_cut: string | null;
   vaccination_expiry: string | null;
   notes: string | null;
+  species?: string | null;
 };
 
 type Visit = {
@@ -122,18 +123,20 @@ export default function ClientsPanel({
   editToken,
   timeZone,
   depositEnabled = false,
+  initialEmail = null,
   onClose,
 }: {
   siteId: string;
   editToken: string;
   timeZone?: string;
   depositEnabled?: boolean;
+  initialEmail?: string | null; // open this client's profile straight away
   onClose: () => void;
 }) {
   const [clients, setClients] = useState<ClientSummary[] | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialEmail);
   // Client details need an emailed code once per device (30 days).
   const [needsVerify, setNeedsVerify] = useState(false);
 
@@ -512,7 +515,9 @@ function PetCard({
       <div className="rounded-xl border bg-white p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-semibold">🐾 {pet.name}</p>
+            <p className="font-semibold">
+              {pet.species === "cat" ? "🐱" : pet.species === "dog" ? "🐶" : "🐾"} {pet.name}
+            </p>
             {vax && (
               <p
                 className={`mt-1 text-xs font-medium ${
@@ -553,6 +558,19 @@ function PetCard({
     <div className="rounded-xl border-2 border-teal-600 bg-white p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {field("name", "Name *", "Bella")}
+        <div>
+          <label className={label}>Type</label>
+          <select
+            className={input}
+            value={form.species ?? ""}
+            onChange={(e) => setForm({ ...form, species: e.target.value || null })}
+          >
+            <option value="">Not set</option>
+            <option value="dog">Dog</option>
+            <option value="cat">Cat</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
         {field("breed", "Breed", "Goldendoodle")}
         {field("size", "Size", "Medium (21–50 lb)")}
         {field("coat", "Coat", "Curly, mats behind ears")}

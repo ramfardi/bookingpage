@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSupabase } from "@/app/lib/supabase";
+import { cleanPetType, type PetType } from "@/app/lib/petType";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -40,6 +41,7 @@ export type ClientPet = {
   preferred_cut: string | null;
   vaccination_expiry: string | null; // YYYY-MM-DD
   notes: string | null;
+  species?: string | null; // dog / cat / other (supabase/route_map.sql)
 };
 
 export type ClientSummary = {
@@ -224,18 +226,17 @@ export async function savePet(siteId: string, email: string, pet: Record<string,
     updated_at: new Date().toISOString(),
   };
 
+  const species = cleanPetType(pet.species);
   const id = text(pet.id, 64);
-  if (id) {
-    check(
-      await supabase.from("client_pets").update(fields).eq("id", id).eq("site_id", siteId),
-      "update pet"
-    );
-  } else {
-    check(
-      await supabase.from("client_pets").insert({ ...fields, site_id: siteId, client_email: normalizeEmail(email) }),
-      "add pet"
-    );
-  }
+  const write = (extra: object) =>
+    id
+      ? supabase.from("client_pets").update({ ...fields, ...extra }).eq("id", id).eq("site_id", siteId)
+      : supabase.from("client_pets").insert({ ...fields, ...extra, site_id: siteId, client_email: normalizeEmail(email) });
+
+  let result = await write(species ? { species } : {});
+  // species column not added yet (supabase/route_map.sql): save the rest.
+  if (result.error && species && /species/i.test(result.error.message)) result = await write({});
+  check(result, id ? "update pet" : "add pet");
 }
 
 export async function deletePet(siteId: string, id: string) {
@@ -272,7 +273,18 @@ export async function recordAppointmentPet(input: {
   eventUID: string;
   clientEmail: string;
   petName?: string | null;
+  petType?: PetType | null;
 }) {
+  // Dog / cat on the visit (for the Route map). Separate update: the
+  // column may not exist yet, and that must not lose the pet name.
+  if (input.petType) {
+    await supabase
+      .from("booking_appointments")
+      .update({ pet_type: input.petType })
+      .eq("event_uid", input.eventUID)
+      .eq("site_id", input.siteId);
+  }
+
   const petName = input.petName?.trim().slice(0, 60);
   if (!petName) return;
 
@@ -285,13 +297,19 @@ export async function recordAppointmentPet(input: {
   const email = normalizeEmail(input.clientEmail);
   const { data: existing } = await supabase
     .from("client_pets")
-    .select("id")
+    .select("*")
     .eq("site_id", input.siteId)
     .eq("client_email", email)
     .ilike("name", exact(petName))
     .limit(1);
 
   if (!existing?.length) {
-    await supabase.from("client_pets").insert({ site_id: input.siteId, client_email: email, name: petName });
+    const pet: Record<string, unknown> = { site_id: input.siteId, client_email: email, name: petName };
+    const { error } = await supabase
+      .from("client_pets")
+      .insert(input.petType ? { ...pet, species: input.petType } : pet);
+    if (error && input.petType) await supabase.from("client_pets").insert(pet);
+  } else if (input.petType && "species" in existing[0] && !existing[0].species) {
+    await supabase.from("client_pets").update({ species: input.petType }).eq("id", existing[0].id);
   }
 }

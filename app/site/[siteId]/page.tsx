@@ -15,6 +15,7 @@ import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
+import RoutePanel from "@/components/pet/RoutePanel";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -40,6 +41,8 @@ export default function SitePage({
   // loading the full site and saving both need this token.
   const [editToken, setEditToken] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [clientsEmail, setClientsEmail] = useState<string | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -661,7 +664,24 @@ const galleryImages = (
           editToken={editToken}
           timeZone={customer.timeZone?.trim() || undefined}
           depositEnabled={Boolean(activeDeposit(customer))}
-          onClose={() => setClientsOpen(false)}
+          initialEmail={clientsEmail}
+          onClose={() => {
+            setClientsOpen(false);
+            setClientsEmail(null);
+          }}
+        />
+      )}
+
+      {routeOpen && siteId && editToken && (
+        <RoutePanel
+          siteId={siteId}
+          editToken={editToken}
+          onClose={() => setRouteOpen(false)}
+          onOpenClient={(email) => {
+            setRouteOpen(false);
+            setClientsEmail(email);
+            setClientsOpen(true);
+          }}
         />
       )}
 
@@ -674,6 +694,17 @@ const galleryImages = (
 		  </h2>
 
 		  <div className="flex items-center gap-2">
+			{/* Mobile groomers: the day's appointments on a map */}
+			{customer.templateId === "pet" && editToken && customer.mobile?.enabled && (
+			  <button
+				type="button"
+				onClick={() => setRouteOpen(true)}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				Route
+			  </button>
+			)}
+
 			{/* Pet grooming: client profiles and visit history */}
 			{customer.templateId === "pet" && editToken && (
 			  <button

@@ -19,6 +19,7 @@ import { syncRebookReminder } from "@/app/lib/rebookReminders";
 import { recordAppointmentPet } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
+import { cleanPetType } from "@/app/lib/petType";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -977,6 +978,7 @@ const rescheduleUrl =
       clientName: cleanCustomerName,
       clientEmail,
       petName: String(data.pet_name ?? "").trim().slice(0, 50),
+      petType: cleanPetType(data.pet_type),
       message: cleanCustomerMessage,
       deposit: activeDeposit(customer),
       travel,
@@ -1274,6 +1276,7 @@ try {
     eventUID: String(data.eventUID),
     clientEmail: String(data.customer_email).trim(),
     petName: String(data.pet_name || ""),
+    petType: cleanPetType(data.pet_type),
   });
 } catch (clientError) {
   console.error("Client profile update failed:", clientError);

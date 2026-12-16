@@ -8,6 +8,7 @@ import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { activeDeposit } from "@/app/lib/deposit";
 import { isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { lookupTravel } from "@/app/lib/mobileTravel";
+import { cleanPetType } from "@/app/lib/petType";
 import {
   checkAgainstSchedule,
   findConflict,
@@ -196,6 +197,7 @@ const {
   customer_name,
   customer_message,
   pet_name,
+  pet_type,
   client_location,
   company,
 } = body;
@@ -277,6 +279,9 @@ const {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 50);
+
+    // Dog / cat / other (pet sites): map icon + pet profile.
+    const cleanPetTypeValue = cleanPetType(pet_type);
 
     const cleanCustomerMessage = cleanPetName
       ? [`Pet: ${cleanPetName}`, rawCustomerMessage]
@@ -606,6 +611,8 @@ const token = signToken({
   pet_name:
     cleanPetName,
 
+  ...(cleanPetTypeValue ? { pet_type: cleanPetTypeValue } : {}),
+
   // Mobile service: where to go + estimated distance / drive / fee.
   ...(travel ? { travel } : {}),
 
@@ -835,6 +842,7 @@ if (quota.duplicate) {
       clientName: cleanCustomerName,
       clientEmail,
       petName: cleanPetName,
+      petType: cleanPetTypeValue,
       message: cleanCustomerMessage,
       confirmUrl,
       rescheduleUrl,

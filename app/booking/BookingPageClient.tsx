@@ -178,6 +178,9 @@ appointment_at: appointmentAt,
   pet_name:
     formData.get("pet_name"),
 
+  pet_type:
+    formData.get("pet_type"),
+
   // Mobile services only (the field isn't shown otherwise).
   client_location:
     formData.get("client_location"),
@@ -508,15 +511,27 @@ appointment_at: appointmentAt,
             className="w-full border rounded-xl p-3"
           />
 
-          {/* Pet name (pet grooming sites) */}
+          {/* Pet name + dog / cat (pet grooming sites) */}
           {customerConfig.templateId === "pet" && (
-            <input
-              type="text"
-              name="pet_name"
-              maxLength={50}
-              placeholder="Your pet's name (optional)"
-              className="w-full border rounded-xl p-3"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                name="pet_name"
+                maxLength={50}
+                placeholder="Your pet's name (optional)"
+                className="min-w-0 flex-1 border rounded-xl p-3"
+              />
+              <select
+                name="pet_type"
+                aria-label="Type of pet"
+                defaultValue="dog"
+                className="w-28 shrink-0 border rounded-xl p-3"
+              >
+                <option value="dog">Dog</option>
+                <option value="cat">Cat</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
           )}
 
           {/* Customer email */}

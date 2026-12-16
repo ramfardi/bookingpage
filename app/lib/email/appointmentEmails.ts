@@ -1,6 +1,7 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
+import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 import {
   directionsUrl,
   formatMoney,
@@ -39,6 +40,7 @@ export type AppointmentInfo = {
   clientName?: string;
   clientEmail?: string;
   petName?: string;
+  petType?: PetType | null;
   message?: string;
   /* Business asks for a deposit (their own payment link). */
   deposit?: ActiveDeposit | null;
@@ -80,7 +82,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
           ["Email", info.clientEmail],
         ] as [string, string | undefined][])
       : []),
-    ["Pet", pet],
+    ["Pet", pet && info.petType ? `${pet} (${PET_TYPE_LABEL[info.petType]})` : pet],
     ["Service", info.service],
     ["Date", formatDate(info.date)],
     ["Time", `${formatTime(info.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
