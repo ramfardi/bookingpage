@@ -163,6 +163,10 @@ beforeAfter?: {
 	  description: string;
 	  highlights: string[];
 	  gallery?: string[];
+	  // Optional photo of the owner, top left of the About page
+	  // (components/OwnerPhotoUpload.tsx), and its caption.
+	  ownerPhoto?: string;
+	  ownerName?: string;
 	};
 	
 	branding?: {

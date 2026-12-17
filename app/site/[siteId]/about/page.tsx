@@ -5,6 +5,7 @@ import { useSearchParams, usePathname } from "next/navigation";
 import { getCustomerConfigFromHost } from "@/app/lib/getCustomer";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
+import AboutIntro from "@/components/AboutIntro";
 
 export default function AboutPage() {
   const [customer, setCustomer] = useState<
@@ -82,10 +83,8 @@ export default function AboutPage() {
       {/* CONTENT */}
       <section className="py-20 px-6 bg-white">
         <div className="max-w-3xl mx-auto space-y-16">
-          {/* DESCRIPTION */}
-          <p className="text-lg text-gray-700 leading-relaxed">
-            {about?.description || ""}
-          </p>
+          {/* DESCRIPTION, with the optional owner photo top left */}
+          <AboutIntro about={about} businessName={businessName} />
 
           {/* HIGHLIGHTS */}
           {about?.highlights?.length > 0 && (

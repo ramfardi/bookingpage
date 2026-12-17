@@ -17,6 +17,7 @@ import {
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
+import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -328,6 +329,8 @@ const [branding, setBranding] = useState({
 	  description: string;
 	  highlights: string[];
 	  gallery: string[];
+	  ownerPhoto?: string;
+	  ownerName?: string;
 	}>({
 	  ...template.defaultData.about,
 	  gallery: [],
@@ -375,12 +378,14 @@ useEffect(() => {
   setHeroImage(template.defaultData.heroImage);
   setHeroImageWarning("");
 
-  setAbout({
+  setAbout((prev) => ({
     title: template.defaultData.about.title,
     description: template.defaultData.about.description,
     highlights: template.defaultData.about.highlights ?? [],
     gallery: [],
-  });
+    ownerPhoto: prev.ownerPhoto,
+    ownerName: prev.ownerName,
+  }));
 
 
     setServices(
@@ -1475,10 +1480,12 @@ if (createdSiteId && createdSubdomain) {
         onChange={(e) => {
           setUseDefaultAbout(e.target.checked);
           if (e.target.checked) {
-            setAbout({
+            setAbout((prev) => ({
               ...template.defaultData.about,
               gallery: [],
-            });
+              ownerPhoto: prev.ownerPhoto,
+              ownerName: prev.ownerName,
+            }));
           }
         }}
       />
@@ -1504,6 +1511,12 @@ if (createdSiteId && createdSubdomain) {
       onChange={(e) =>
         setAbout({ ...about, description: e.target.value })
       }
+    />
+
+    <OwnerPhotoUpload
+      photoUrl={about.ownerPhoto}
+      ownerName={about.ownerName}
+      onChange={(next) => setAbout((prev) => ({ ...prev, ...next }))}
     />
 
 <div className="space-y-3">

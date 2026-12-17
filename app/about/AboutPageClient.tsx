@@ -7,6 +7,7 @@ import {
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
+import AboutIntro from "@/components/AboutIntro";
 
 type PageMode = "sales" | "client";
 type PageConfig = CustomerConfig | LandingConfig;
@@ -247,9 +248,7 @@ function ClientAboutPage({ customer }: { customer: CustomerConfig }) {
       {/* CONTENT */}
       <section className="bg-white px-6 py-16 md:py-20">
         <div className="mx-auto max-w-3xl space-y-14">
-          <p className="text-lg leading-relaxed text-gray-700">
-            {about.description}
-          </p>
+          <AboutIntro about={about} businessName={businessName} />
 
           {about.highlights?.length > 0 && (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

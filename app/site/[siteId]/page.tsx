@@ -16,6 +16,7 @@ import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
+import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
@@ -1255,6 +1256,19 @@ const galleryImages = (
                 })
               }
             />
+
+            <div className="mt-3">
+              <OwnerPhotoUpload
+                photoUrl={customer.about.ownerPhoto}
+                ownerName={customer.about.ownerName}
+                onChange={(next) =>
+                  setCustomer((prev) => ({
+                    ...prev!,
+                    about: { ...prev!.about, ...next },
+                  }))
+                }
+              />
+            </div>
 			
 			<div className="mt-4 space-y-3">
   <h4 className="text-sm font-medium text-gray-700">
