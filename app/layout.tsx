@@ -11,7 +11,7 @@ import JsonLd from "@/components/JsonLd";
 import { ORGANIZATION_SCHEMA } from "./lib/siteProfiles";
 import { getHostCustomer } from "./lib/getHostCustomer";
 
-export const metadata: Metadata = {
+const BASE_METADATA: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
 
   title:
@@ -183,6 +183,28 @@ export const metadata: Metadata = {
       "_9XPHh7SY5Gvnydgm5jhkLwhbaswIr3RsACqQhq580A",
   },
 };
+
+/* Pet grooming websites get a paw as their browser-tab / home-screen icon. */
+const PAW_ICONS: Metadata["icons"] = {
+  icon: [
+    { url: "/images/pet/paw.svg", type: "image/svg+xml" },
+    { url: "/images/pet/paw-16.png", sizes: "16x16", type: "image/png" },
+    { url: "/images/pet/paw-32.png", sizes: "32x32", type: "image/png" },
+    { url: "/images/pet/paw-48.png", sizes: "48x48", type: "image/png" },
+    { url: "/images/pet/paw-192.png", sizes: "192x192", type: "image/png" },
+    { url: "/images/pet/paw-512.png", sizes: "512x512", type: "image/png" },
+  ],
+  apple: [{ url: "/images/pet/paw-180.png", sizes: "180x180", type: "image/png" }],
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  // Customer sites (subdomains) only; cached, shared with the layout.
+  const customer = await getHostCustomer().catch(() => null);
+  if (customer?.templateId === "pet") {
+    return { ...BASE_METADATA, icons: PAW_ICONS };
+  }
+  return BASE_METADATA;
+}
 
 export default async function RootLayout({
   children,

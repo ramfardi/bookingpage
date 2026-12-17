@@ -18,6 +18,7 @@ import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
+import SiteReady from "@/components/setup/SiteReady";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -1112,123 +1113,19 @@ async function handleActivate() {
 
   /* ---------------- RENDER ---------------- */
 if (createdSiteId && createdSubdomain) {
-  const privateUrl =
+  // Private editor link: behind the "Edit website" button only, never printed.
+  const editUrl =
     `${window.location.origin}/site/${createdSiteId}?mode=preview` +
     (createdEditToken ? `&token=${encodeURIComponent(createdEditToken)}` : "");
 
-  const publicUrl =
-    `https://${createdSubdomain}.simplebookme.com`;
-
   return (
-    <div className="max-w-2xl mx-auto py-20 px-4 text-center">
-      <div className="bg-white rounded-3xl shadow-xl border p-8">
-        <h1 className="text-3xl font-bold text-gray-900">
-          Your website is ready 🎉
-        </h1>
-
-		<p className="mt-4 text-gray-600">
-		  Review your website now. We also emailed you the public link,
-		  private edit link, and activation link.
-		</p>
-
-        <div className="mt-8 text-left">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Private edit link
-          </label>
-
-          <div className="flex gap-2">
-            <input
-              readOnly
-              value={privateUrl}
-              className="min-w-0 flex-1 border rounded-xl p-3 text-sm bg-gray-50"
-            />
-
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(privateUrl);
-                } catch (error) {
-                  console.error("Copy failed:", error);
-                  alert("Unable to copy the link.");
-                }
-              }}
-              className="bg-indigo-600 text-white px-4 rounded-xl font-semibold hover:bg-indigo-700 transition"
-            >
-              Copy
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-6 text-left">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Public website
-          </label>
-
-          <input
-            readOnly
-            value={publicUrl}
-            className="w-full border rounded-xl p-3 text-sm bg-gray-50"
-          />
-        </div>
-
-<button
-  type="button"
-  onClick={() => {
-    window.location.href = publicUrl;
-  }}
-  className="mt-6 w-full rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700"
->
-  View My Website
-</button>
-
-        <p className="mt-6 text-sm text-red-600">
-          Do not share the private edit link with customers. Share
-          only the public website link.
-        </p>
-
-        <div className="mt-8 space-y-3">
-{/* TEMPORARILY HIDDEN - ACTIVATION
-
-<button
-  type="button"
-  onClick={handleActivate}
-  disabled={activating}
-  className="w-full bg-indigo-600 text-white px-8 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition disabled:cursor-not-allowed disabled:opacity-60"
->
-  {activating ? (
-    "Opening Secure Checkout..."
-  ) : (
-    <span className="flex flex-col items-center leading-tight">
-      <span>Activate Your Website</span>
-
-      <span className="mt-1 flex items-center gap-2 text-sm">
-        <span className="text-white/70 line-through">
-          $59.90 USD
-        </span>
-
-        <span className="font-bold text-white">
-          $19.90 USD
-        </span>
-      </span>
-
-      <span className="mt-1 text-xs font-medium text-white/80">
-        Limited-time launch discount
-      </span>
-    </span>
-  )}
-</button>
-
-<p className="text-xs leading-relaxed text-gray-500">
-  You can use your website for one week. After that, please activate it
-  to keep it online. Unactivated websites may be removed and you may
-  lose access to your links.
-</p>
-
-*/}
-        </div>
-      </div>
-    </div>
+    <SiteReady
+      businessName={form.businessName.trim()}
+      publicUrl={`https://${createdSubdomain}.simplebookme.com`}
+      editUrl={editUrl}
+      ownerEmail={form.email.trim()}
+      pet={templateId === "pet"}
+    />
   );
 }
   return (

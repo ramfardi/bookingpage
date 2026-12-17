@@ -56,12 +56,18 @@ export function isPetSite(customer?: Pick<CustomerConfig, "templateId" | "indust
   return customer?.templateId === "pet" || customer?.industry === "pet-grooming";
 }
 
+/* Paw shown at the top of pet grooming emails (public/images/email/paw-96.png). */
+export const PAW_EMAIL_ICON = `${(process.env.NEXT_PUBLIC_BASE_URL ?? "https://simplebookme.com").replace(/\/$/, "")}/images/email/paw-96.png`;
+
 /* The business's own look: their name, logo and an accent colour. */
 export function themeFor(customer?: CustomerConfig | null): EmailTheme {
+  const pet = isPetSite(customer);
   return {
     brandName: customer?.businessName?.trim() || "SimpleBookMe",
-    accent: isPetSite(customer) ? ACCENTS.pet : ACCENTS.default,
-    logoUrl: safeHttpsUrl(customer?.branding?.logoUrl),
+    accent: pet ? ACCENTS.pet : ACCENTS.default,
+    // Their own logo if they uploaded one; pet groomers otherwise get the paw,
+    // so their emails are recognisable at a glance.
+    logoUrl: safeHttpsUrl(customer?.branding?.logoUrl) ?? (pet ? PAW_EMAIL_ICON : null),
   };
 }
 
