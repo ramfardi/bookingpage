@@ -4,11 +4,11 @@
  * Phone photos are often 3-8 MB. Before upload we centre-crop to a
  * square and shrink to OWNER_PHOTO_SIZE px, then encode as WebP (JPEG
  * where the browser can't make WebP, e.g. older Safari). The page shows
- * it at up to 160 CSS px, so 480 px stays sharp on 3x phone screens.
- * Typical result: 20-60 KB.
+ * it at up to 288 CSS px (192 on phones), so 640 px stays sharp on
+ * high-resolution screens. Typical result: 30-80 KB.
  */
 
-export const OWNER_PHOTO_SIZE = 480;
+export const OWNER_PHOTO_SIZE = 640;
 const QUALITY = 0.82;
 const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
