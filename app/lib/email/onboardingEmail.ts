@@ -1,5 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { INDUSTRIES, formatMonthly } from "@/app/lib/industries";
+import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 import {
   EmailBuilder,
   SIMPLEBOOKME_THEME,
@@ -23,20 +23,9 @@ import {
 
 const SITE = "https://simplebookme.com";
 
-/* What a pet grooming site includes. Keep in step with the editor's Pet grooming tools. */
-const PET_FEATURES: Rich[] = [
-  bold("**Online booking.** Clients pick a service and an open time, and you confirm with one tap from your email."),
-  bold("**Smart calendar.** Set how long each service takes and your weekly hours. Booked times are blocked automatically, so no double-bookings."),
-  bold("**Automatic emails.** Booking confirmations with a calendar invite, a reminder the day before, and a review request after the visit."),
-  bold("**Rebook reminders.** Owners get an email a week before their pet is due for the next groom, with a button to book again."),
-  bold("**Instant price estimate.** Owners choose size, coat and add-ons to see a price before they book."),
-  bold("**Client profiles.** Each client's pets, notes (breed, temperament, allergies, preferred cut) and full visit history, private to you."),
-  bold("**Deposits (optional).** Ask for a deposit with your own Stripe, Square or PayPal link to cut no-shows."),
-  bold("**Mobile grooming (optional).** Clients enter their address, see your travel fee, and your calendar leaves room for the drive."),
-  bold("**Route map (with mobile grooming).** See the day's appointments on a map with 🐶 and 🐱 pins, and get a \"time to leave\" email before each mobile visit."),
-  bold("**Gallery.** Show off your work with photos and before-and-after sliders."),
-  bold("**Easy cancellations.** Cancel an appointment from your confirmation email and the time opens up again."),
-];
+/* Plan links in emails: start Stripe Checkout for this site (app/api/billing/checkout). */
+export const planCheckoutUrl = (siteId: string, plan: "basic" | "pro") =>
+  `${SITE}/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
 
 export function onboardingEmail(info: {
   customer: CustomerConfig;
@@ -46,12 +35,13 @@ export function onboardingEmail(info: {
   const { customer, publicUrl, editUrl } = info;
   const business = customer.businessName?.trim() || "your business";
   const pet = isPetSite(customer);
-  const plan = INDUSTRIES["pet-grooming"].plan;
+  const basic = PET_PLANS.basic;
+  const pro = PET_PLANS.pro;
 
   const e = new EmailBuilder(
     { ...SIMPLEBOOKME_THEME, accent: pet ? ACCENTS.pet : ACCENTS.default },
     pet
-      ? `${business} can take bookings now. Your ${plan.trialDays}-day free trial has started.`
+      ? `${business} can take bookings now. Your ${TRIAL_DAYS}-day free trial of Pro has started.`
       : `${business} can take bookings now. Here's how to get your first booking.`
   );
 
@@ -72,15 +62,21 @@ export function onboardingEmail(info: {
   if (pet) {
     e.callout(
       bold(
-        `You have **${plan.trialDays} days free** to try every feature, no card needed. After your trial it's just **${formatMonthly(plan)}/month** to keep your page taking bookings.`
+        `You have **${TRIAL_DAYS} days free** with every Pro feature, no card needed. Choose a plan anytime to keep taking bookings after your trial: **Basic ${formatPlanPrice(basic)}/month** or **Pro ${formatPlanPrice(pro)}/month** (USD or CAD, plus tax). Cancel anytime.`
       ),
       "success",
-      `Your ${plan.trialDays}-day free trial has started`
+      `Your ${TRIAL_DAYS}-day free trial of Pro has started`
     );
+    e.buttons([
+      { label: `Choose Pro · ${formatPlanPrice(pro)}/mo`, href: planCheckoutUrl(customer.siteId, "pro") },
+      { label: `Choose Basic · ${formatPlanPrice(basic)}/mo`, href: planCheckoutUrl(customer.siteId, "basic") },
+    ]);
 
-    e.subheading("Everything included");
-    e.steps(PET_FEATURES);
-    e.small("Optional features are off until you turn them on in the editor under Pet grooming tools.");
+    e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
+    e.steps(BASIC_FEATURES);
+    e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
+    e.steps(PRO_EXTRA_FEATURES);
+    e.small("No plan by the end of your trial? Your website stays online, and online booking pauses until you choose one. Optional tools such as deposits and mobile grooming are off until you turn them on in the editor.");
   }
 
   e.subheading(pet ? "Get your first groom booked" : "Get your first booking");
@@ -131,7 +127,7 @@ export function onboardingEmail(info: {
 
   return {
     subject: pet
-      ? `${business} is ready for bookings – your ${plan.trialDays}-day free trial has started`
+      ? `${business} is ready for bookings – your ${TRIAL_DAYS}-day free trial has started`
       : `Your booking website is live – ${business}`,
     ...e.build({
       footer: [

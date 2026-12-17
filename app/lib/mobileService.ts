@@ -48,18 +48,20 @@ const sameName = (a?: string | null, b?: string | null) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
 /* The owner travels to clients ("I travel to clients" is on). */
-export function mobileEnabled(config?: Pick<CustomerConfig, "mobile"> | null): boolean {
+export function mobileEnabled(config?: Pick<CustomerConfig, "mobile" | "entitlements"> | null): boolean {
+  // Pro feature: off when the site's plan doesn't include it.
+  if (config?.entitlements && !config.entitlements.mobile) return false;
   return Boolean(config?.mobile?.enabled);
 }
 
 /* Every service is mobile: switched on with no services ticked. */
-export function allServicesMobile(config?: Pick<CustomerConfig, "mobile"> | null): boolean {
+export function allServicesMobile(config?: Pick<CustomerConfig, "mobile" | "entitlements"> | null): boolean {
   return mobileEnabled(config) && !(config!.mobile!.services ?? []).some((s) => s?.trim());
 }
 
 /* Is this service done at the client's place? */
 export function isMobileService(
-  config: Pick<CustomerConfig, "mobile"> | null | undefined,
+  config: Pick<CustomerConfig, "mobile" | "entitlements"> | null | undefined,
   service: string | null | undefined
 ): boolean {
   if (!mobileEnabled(config) || !service?.trim()) return false;

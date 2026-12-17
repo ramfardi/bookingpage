@@ -1,5 +1,7 @@
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
+import PlanCards from "@/components/billing/PlanCards";
+import { PET_PLANS } from "@/app/lib/petPlans";
 import {
   formatMonthly,
   planSummary,
@@ -15,12 +17,30 @@ import {
 export default function IndustryPricing({ industry }: { industry: Industry }) {
   const { accent, plan } = industry;
   const price = formatMonthly(plan);
+  const tiered = industry.slug === "pet-grooming";
 
   const faq = [
-    {
-      q: "How does the free trial work?",
-      a: `Create your booking page and use everything for ${plan.trialDays} days, free. After the trial, the plan is ${price}/month.`,
-    },
+    tiered
+      ? {
+          q: "How does the free trial work?",
+          a: `Create your booking page and use every Pro feature for ${plan.trialDays} days, free, with no card needed. Then choose Basic (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.basic.monthlyPrice })}/month) or Pro (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.pro.monthlyPrice })}/month). If you don't choose a plan, your website stays online but online booking pauses until you do.`,
+        }
+      : {
+          q: "How does the free trial work?",
+          a: `Create your booking page and use everything for ${plan.trialDays} days, free. After the trial, the plan is ${price}/month.`,
+        },
+    ...(tiered
+      ? [
+          {
+            q: "Can I switch plans or cancel?",
+            a: "Yes, anytime from Billing in your editor. Switching is prorated, and if you cancel your plan stays on until the end of the month you paid for.",
+          },
+          {
+            q: "Which currency and taxes?",
+            a: "Pay in US or Canadian dollars. Sales tax such as GST/HST is added at checkout based on your billing address.",
+          },
+        ]
+      : []),
     {
       q: "Is there a contract or setup fee?",
       a: "No. You pay month to month and can cancel anytime. There's no setup fee and no commission on your bookings.",
@@ -45,18 +65,26 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web",
           url: `https://simplebookme.com${industry.path}`,
-          offers: {
-            "@type": "Offer",
-            price: plan.monthlyPrice.toFixed(2),
-            priceCurrency: "USD",
-            priceSpecification: {
-              "@type": "UnitPriceSpecification",
-              price: plan.monthlyPrice.toFixed(2),
-              priceCurrency: "USD",
-              billingDuration: "P1M",
-              unitCode: "MON",
-            },
-          },
+          offers: tiered
+            ? {
+                "@type": "AggregateOffer",
+                lowPrice: PET_PLANS.basic.monthlyPrice.toFixed(2),
+                highPrice: PET_PLANS.pro.monthlyPrice.toFixed(2),
+                priceCurrency: "USD",
+                offerCount: 2,
+              }
+            : {
+                "@type": "Offer",
+                price: plan.monthlyPrice.toFixed(2),
+                priceCurrency: "USD",
+                priceSpecification: {
+                  "@type": "UnitPriceSpecification",
+                  price: plan.monthlyPrice.toFixed(2),
+                  priceCurrency: "USD",
+                  billingDuration: "P1M",
+                  unitCode: "MON",
+                },
+              },
         }}
       />
       <JsonLd
@@ -78,14 +106,41 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
           Pricing for {industry.shortName}
         </span>
         <h1 className="text-4xl font-extrabold tracking-tight text-balance md:text-5xl">
-          One plan. Everything included.
+          {tiered ? "Simple plans. No commission." : "One plan. Everything included."}
         </h1>
         <p className="max-w-xl text-lg text-slate-700">
-          Start free for {plan.trialDays} days. After that, one low monthly
-          price with no contract and no commission on your bookings.
+          {tiered
+            ? `Try every Pro feature free for ${plan.trialDays} days, no card needed. Then pick the plan that fits: no contract, cancel anytime.`
+            : `Start free for ${plan.trialDays} days. After that, one low monthly price with no contract and no commission on your bookings.`}
         </p>
       </section>
 
+      {tiered && (
+        <section className="mx-auto max-w-4xl px-6 pb-20">
+          <PlanCards
+            action={(key) => (
+              <Link
+                href={setupHref(industry)}
+                className={`block rounded-xl px-6 py-4 text-center font-semibold transition ${
+                  key === "pro"
+                    ? `text-white ${accent.bg} ${accent.bgHover}`
+                    : `border ${accent.border} ${accent.text} hover:bg-teal-50`
+                }`}
+              >
+                Start {plan.trialDays}-day free trial
+              </Link>
+            )}
+          />
+          <p className="mt-6 text-center text-sm text-slate-500">
+            Prices in USD or CAD, plus applicable tax · Switch or cancel anytime ·{" "}
+            <Link href={industry.path} className={`underline ${accent.text} ${accent.textHover}`}>
+              See how it works for {industry.shortName}
+            </Link>
+          </p>
+        </section>
+      )}
+
+      {!tiered && (
       <section className="mx-auto max-w-md px-6 pb-20">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_48px_-24px_rgba(17,24,39,0.25)]">
           <div className="flex flex-col gap-2 border-b border-slate-100 p-8">
@@ -136,6 +191,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
           </Link>
         </p>
       </section>
+      )}
 
       <section className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-20">

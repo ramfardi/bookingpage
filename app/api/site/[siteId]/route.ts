@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
+import { withEntitlements } from "@/app/lib/plan";
 import {
   EDIT_TOKEN_HEADER,
   getSiteForEditing,
@@ -32,7 +33,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(site.data, {
+    return NextResponse.json(await withEntitlements(siteId, site.data), {
       headers: { "Cache-Control": "no-store" },
     });
   }
@@ -42,7 +43,7 @@ export async function GET(
   // 1️⃣ Try lookup by site_id
   let { data, error } = await supabase
     .from("sites")
-    .select("data")
+    .select("site_id, data")
     .eq("site_id", siteId)
     .maybeSingle();
 
@@ -50,7 +51,7 @@ export async function GET(
   if (!data) {
     const res = await supabase
       .from("sites")
-      .select("data")
+      .select("site_id, data")
       .eq("subdomain", siteId)
       .maybeSingle();
 
@@ -67,7 +68,9 @@ export async function GET(
   }
 
   // 4️⃣ Public config only (no owner email, no secrets)
-  return NextResponse.json(toPublicConfig(data.data as CustomerConfig));
+  return NextResponse.json(
+    toPublicConfig(await withEntitlements(data.site_id, data.data as CustomerConfig))
+  );
 }
 
 /* ======================================================
@@ -118,6 +121,8 @@ export async function PUT(
     siteId: site.data.siteId ?? siteId,
     subdomain: site.data.subdomain,
   };
+  // Plan details are computed from Stripe, never stored with the site.
+  delete data.entitlements;
 
   const { error } = await getSupabase()
     .from("sites")

@@ -1,0 +1,74 @@
+import type { ReactNode } from "react";
+
+import { PET_PLANS, TRIAL_DAYS, formatPlanPrice, type PetPlanKey } from "@/app/lib/petPlans";
+
+/*
+ * Basic / Pro cards with what each includes. Used on /pet-grooming/pricing
+ * and in the editor's Billing panel; the caller supplies each card's button.
+ */
+export default function PlanCards({
+  action,
+  current,
+  compact = false,
+}: {
+  action: (plan: PetPlanKey) => ReactNode;
+  current?: PetPlanKey | null;
+  compact?: boolean;
+}) {
+  return (
+    <div className="grid gap-5 md:grid-cols-2">
+      {(["basic", "pro"] as const).map((key) => {
+        const plan = PET_PLANS[key];
+        const pro = key === "pro";
+        return (
+          <div
+            key={key}
+            className={`relative flex flex-col rounded-3xl border bg-white ${compact ? "p-5" : "p-7"} ${
+              pro ? "border-teal-600 shadow-[0_24px_48px_-24px_rgba(15,118,110,0.45)] ring-1 ring-teal-600" : "border-slate-200"
+            }`}
+          >
+            {pro && (
+              <span className="absolute -top-3 left-6 rounded-full bg-teal-700 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+                Most popular
+              </span>
+            )}
+            {current === key && (
+              <span className="absolute -top-3 right-6 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+                Your plan
+              </span>
+            )}
+
+            <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>
+            <p className="mt-1 text-sm text-slate-600">{plan.tagline}</p>
+            <div className="mt-4 flex items-baseline gap-1.5">
+              <span className={`${compact ? "text-4xl" : "text-5xl"} font-extrabold tracking-tight text-slate-900`}>
+                {formatPlanPrice(plan)}
+              </span>
+              <span className="text-slate-600">/ month</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">USD or CAD, plus applicable tax</p>
+
+            <div className="mt-5">{action(key)}</div>
+
+            {pro && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Basic, plus:</p>}
+            <ul className={`${pro ? "mt-2" : "mt-5"} flex flex-col gap-2.5`}>
+              {plan.features.map((f) => (
+                <li key={f} className="flex gap-2.5 text-[15px] text-slate-700">
+                  <span aria-hidden="true" className="font-bold text-teal-700">
+                    ✓
+                  </span>
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+            {pro && (
+              <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
+                Your {TRIAL_DAYS}-day free trial includes everything in Pro.
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

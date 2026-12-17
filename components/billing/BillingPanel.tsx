@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import PlanCards from "./PlanCards";
+import type { Entitlements, PetPlanKey } from "@/app/lib/petPlans";
+
+/*
+ * Billing in the website editor (pet grooming): current plan / trial,
+ * choose Basic or Pro (Stripe Checkout in a new tab), and Manage
+ * subscription (Stripe Customer Portal: cancel, switch, card, invoices).
+ */
+
+const secondary =
+  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50";
+
+function longDate(iso: string | null) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+export default function BillingPanel({
+  siteId,
+  editToken,
+  onClose,
+}: {
+  siteId: string;
+  editToken: string;
+  onClose: () => void;
+}) {
+  const [ent, setEnt] = useState<Entitlements | null>(null);
+  const [error, setError] = useState("");
+  const [opening, setOpening] = useState(false);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const res = await fetch(`/api/billing/status?site=${encodeURIComponent(siteId)}`, {
+        headers: { "x-edit-token": editToken },
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't load billing.");
+      setEnt(json as Entitlements);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load billing.");
+    }
+  }, [siteId, editToken]);
+
+  useEffect(() => {
+    load();
+    // Pick up changes made in the Stripe tab when the owner comes back.
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [load]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function openPortal() {
+    setOpening(true);
+    setError("");
+    // Open the tab now (pop-up blockers), point it at Stripe once we have the link.
+    const tab = window.open("", "_blank");
+    try {
+      const res = await fetch("/api/billing/portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ siteId }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open billing.");
+      if (tab) tab.location.href = json.url;
+      else window.location.href = json.url;
+    } catch (e) {
+      tab?.close();
+      setError(e instanceof Error ? e.message : "Couldn't open billing.");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  const subscribed = ent?.source === "subscription";
+  const checkoutHref = (plan: PetPlanKey) =>
+    `/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
+
+  let status: { title: string; body: string; tone: string } | null = null;
+  if (ent) {
+    if (subscribed && ent.status === "past_due") {
+      status = {
+        title: `${ent.plan === "pro" ? "Pro" : "Basic"} plan · payment failed`,
+        body: "Stripe is retrying your card. Please update it in Manage subscription to keep your plan.",
+        tone: "border-amber-300 bg-amber-50 text-amber-900",
+      };
+    } else if (subscribed) {
+      status = {
+        title: `${ent.plan === "pro" ? "Pro" : "Basic"} plan`,
+        body: ent.cancelAtPeriodEnd
+          ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
+          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime in Manage subscription.`,
+        tone: ent.cancelAtPeriodEnd ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
+      };
+    } else if (ent.source === "trial") {
+      status = {
+        title: `Free trial of Pro · ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left`,
+        body: `Your trial ends on ${longDate(ent.trialEndsAt)}. Choose a plan to keep taking bookings after that.`,
+        tone: "border-teal-300 bg-teal-50 text-teal-900",
+      };
+    } else {
+      status = {
+        title: "Your free trial has ended",
+        body: "Online booking is paused on your website (it's still online). Choose a plan to turn booking back on straight away. Your settings and clients are all kept.",
+        tone: "border-red-300 bg-red-50 text-red-900",
+      };
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Billing">
+      <header className="flex items-center justify-between border-b bg-white px-5 py-3">
+        <h2 className="text-lg font-semibold">Billing</h2>
+        <button type="button" onClick={onClose} className={secondary}>
+          Close
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-4xl space-y-6 p-5">
+          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {!ent && !error && <p className="text-sm text-gray-500">Loading…</p>}
+
+          {status && (
+            <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${status.tone}`}>
+              <div>
+                <p className="text-lg font-semibold">{status.title}</p>
+                <p className="mt-1 text-sm">{status.body}</p>
+              </div>
+              {ent?.hasStripeCustomer && (
+                <button
+                  type="button"
+                  onClick={openPortal}
+                  disabled={opening}
+                  className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {opening ? "Opening…" : "Manage subscription"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {ent && (
+            <PlanCards
+              compact
+              current={subscribed ? ent.plan : null}
+              action={(plan) =>
+                subscribed ? (
+                  ent.plan === plan ? (
+                    <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-600">
+                      Current plan
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={openPortal}
+                      className="block w-full rounded-xl border border-teal-700 px-5 py-3 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                    >
+                      Switch to {plan === "pro" ? "Pro" : "Basic"}
+                    </button>
+                  )
+                ) : (
+                  <a
+                    href={checkoutHref(plan)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`block rounded-xl px-5 py-3 text-center text-sm font-semibold transition ${
+                      plan === "pro"
+                        ? "bg-teal-700 text-white hover:bg-teal-800"
+                        : "border border-teal-700 text-teal-800 hover:bg-teal-50"
+                    }`}
+                  >
+                    Choose {plan === "pro" ? "Pro" : "Basic"}
+                  </a>
+                )
+              }
+            />
+          )}
+
+          <p className="text-center text-xs text-gray-500">
+            Secure payment by Stripe. Prices in USD or CAD, plus applicable tax (GST/HST in Canada). Cancel anytime:
+            your plan stays on until the end of the month you paid for.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

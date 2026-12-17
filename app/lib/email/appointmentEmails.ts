@@ -120,7 +120,8 @@ function contactRich(customer: CustomerConfig): Rich | null {
 }
 
 function clientFooter(customer: CustomerConfig, reason: string): Rich[] {
-  return [businessContactLine(customer), reason, POWERED_BY].filter(Boolean) as Rich[];
+  const branded = !customer.entitlements?.removeBranding; // Pro removes it
+  return [businessContactLine(customer), reason, branded ? POWERED_BY : null].filter(Boolean) as Rich[];
 }
 
 /* =====================================================

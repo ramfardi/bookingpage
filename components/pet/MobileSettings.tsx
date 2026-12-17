@@ -33,6 +33,8 @@ export default function MobileSettings({
   onChange,
   siteId,
   editToken,
+  locked = false,
+  onUpgrade,
 }: {
   mobile?: Mobile | null;
   services: string[]; // the site's current service names
@@ -40,6 +42,9 @@ export default function MobileSettings({
   /* Editor only: lets the owner check the base address on the map. */
   siteId?: string | null;
   editToken?: string | null;
+  /* Plan without mobile (Basic / trial ended): settings kept, clients don't see them. */
+  locked?: boolean;
+  onUpgrade?: () => void;
 }) {
   const m: Mobile = mobile ?? { enabled: false, services: [] };
   const set = (patch: Partial<Mobile>) => onChange({ ...m, ...patch });
@@ -89,6 +94,17 @@ export default function MobileSettings({
           time, and we email you when it&apos;s time to leave.
         </p>
       </div>
+
+      {locked && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <span>🔒 Mobile grooming is a Pro feature. Your settings are kept, but clients won&apos;t see them on your plan.</span>
+          {onUpgrade && (
+            <button type="button" onClick={onUpgrade} className="font-semibold underline">
+              Upgrade to Pro
+            </button>
+          )}
+        </div>
+      )}
 
       <label className="flex items-center gap-3 text-sm">
         <input type="checkbox" checked={m.enabled} onChange={(e) => set({ enabled: e.target.checked })} />

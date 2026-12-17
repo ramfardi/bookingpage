@@ -4,6 +4,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 import { getSupabase } from "@/app/lib/supabase";
+import { withEntitlements } from "@/app/lib/plan";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
@@ -307,7 +308,8 @@ export async function loadBusiness(
   }
 
 
-  return data.data as CustomerConfig;
+  // Plan decides email branding (Pro: no "Booking by SimpleBookMe").
+  return withEntitlements(siteId, data.data as CustomerConfig);
 }
 
 

@@ -154,6 +154,13 @@ export default function BookingPage() {
           />
         )}
 
+        {customerConfig.entitlements?.bookingOpen === false && (
+          <p className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            Online booking is paused because your free trial has ended. Clients see your phone and email
+            instead of this form. Choose a plan in your editor (Billing) to turn booking back on.
+          </p>
+        )}
+
         <MobileBanner customer={customerConfig} />
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">

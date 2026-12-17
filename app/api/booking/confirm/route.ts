@@ -20,6 +20,7 @@ import { recordAppointmentPet } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
+import { withEntitlements } from "@/app/lib/plan";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -450,8 +451,11 @@ export async function GET(req: Request) {
       });
     }
 
-const customer =
-  site.data as CustomerConfig;
+// Plan decides email branding (Pro: no "Booking by SimpleBookMe").
+const customer: CustomerConfig = await withEntitlements(
+  cleanSiteId,
+  site.data as CustomerConfig
+);
 
 // Preserve the signed instant even if the business timezone has since changed.
 const businessTimeZone = customer.timeZone?.trim() ?? "";

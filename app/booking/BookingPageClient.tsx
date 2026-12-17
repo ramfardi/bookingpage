@@ -250,7 +250,9 @@ appointment_at: appointmentAt,
 
       if (
         result?.code ===
-        "EMAIL_QUOTA_UNAVAILABLE"
+          "EMAIL_QUOTA_UNAVAILABLE" ||
+        // Pet grooming plan: trial ended without a plan.
+        result?.code === "BOOKING_PAUSED"
       ) {
         setBookingUnavailableMessage(
           result.error ||
@@ -347,12 +349,26 @@ appointment_at: appointmentAt,
   }
 
   /* =====================
-     Quota reached fallback
+     Quota reached fallback, or booking paused
+     (pet grooming: trial ended without a plan)
   ===================== */
 
-  if (directBusinessContact) {
+  const pausedContact: DirectBusinessContact | null =
+    customerConfig.entitlements?.bookingOpen === false
+      ? {
+          businessName: customerConfig.businessName ?? null,
+          phone: customerConfig.contact?.phone?.trim() || null,
+          email: customerConfig.contact?.email?.trim() || null,
+        }
+      : null;
+  const unavailableMessage =
+    bookingUnavailableMessage ||
+    "Online booking isn't available right now. Please contact the business directly to book.";
+
+  if (directBusinessContact || pausedContact) {
+    const contactToShow = (directBusinessContact ?? pausedContact)!;
     const phoneHref =
-      directBusinessContact.phone
+      contactToShow.phone
         ?.replace(/[^\d+]/g, "") ?? "";
 
     return (
@@ -364,45 +380,45 @@ appointment_at: appointmentAt,
             </h1>
 
             <p className="mt-3 leading-7 text-gray-700">
-              {bookingUnavailableMessage}
+              {unavailableMessage}
             </p>
 
-            {directBusinessContact.businessName && (
+            {contactToShow.businessName && (
               <p className="mt-5 text-lg font-semibold text-gray-900">
                 {
-                  directBusinessContact.businessName
+                  contactToShow.businessName
                 }
               </p>
             )}
 
             <div className="mt-5 flex flex-col gap-3">
-              {directBusinessContact.phone && (
+              {contactToShow.phone && (
                 <a
                   href={`tel:${phoneHref}`}
                   className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700"
                 >
                   Call{" "}
                   {
-                    directBusinessContact.phone
+                    contactToShow.phone
                   }
                 </a>
               )}
 
-              {directBusinessContact.email && (
+              {contactToShow.email && (
                 <a
-                  href={`mailto:${directBusinessContact.email}`}
+                  href={`mailto:${contactToShow.email}`}
                   className="inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-5 py-3 font-semibold text-gray-900 transition hover:bg-gray-50"
                 >
                   Email{" "}
                   {
-                    directBusinessContact.email
+                    contactToShow.email
                   }
                 </a>
               )}
             </div>
 
-            {!directBusinessContact.phone &&
-              !directBusinessContact.email && (
+            {!contactToShow.phone &&
+              !contactToShow.email && (
                 <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                   This business has not provided
                   public phone or email contact

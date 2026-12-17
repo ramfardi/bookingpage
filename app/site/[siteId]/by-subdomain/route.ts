@@ -1,5 +1,6 @@
 import { getSupabase } from "@/app/lib/supabase";
 import { toPublicConfig } from "@/app/lib/siteAccess";
+import { withEntitlements } from "@/app/lib/plan";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 export async function GET(req: Request) {
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
 
   const { data, error } = await supabase
     .from("sites")
-    .select("data")
+    .select("site_id, data")
     .eq("subdomain", subdomain)
     .single();
 
@@ -21,5 +22,7 @@ export async function GET(req: Request) {
     return new Response("Site not found", { status: 404 });
   }
 
-  return Response.json(toPublicConfig(data.data as CustomerConfig));
+  return Response.json(
+    toPublicConfig(await withEntitlements(data.site_id, data.data as CustomerConfig))
+  );
 }

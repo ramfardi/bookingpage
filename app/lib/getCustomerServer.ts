@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { CustomerConfig } from "./customerConfig";
 import { toPublicConfig } from "./siteAccess";
+import { withEntitlements } from "./plan";
 
 export async function getCustomerServer(
   host: string
@@ -34,7 +35,7 @@ export async function getCustomerServer(
 
   const { data } = await supabase
     .from("sites")
-    .select("data")
+    .select("site_id, data")
     .eq("subdomain", subdomain)
     .single();
 
@@ -43,5 +44,5 @@ export async function getCustomerServer(
   }
 
   // Rendered into public pages: drop the owner's private email.
-  return toPublicConfig(data.data as CustomerConfig);
+  return toPublicConfig(await withEntitlements(data.site_id, data.data as CustomerConfig));
 }

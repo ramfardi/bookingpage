@@ -36,6 +36,9 @@ export type IndustryPlan = {
   monthlyPrice: number; // USD
   trialDays: number;
   stripePriceEnv: string;
+  // Several tiers (pet grooming: Basic / Pro, app/lib/petPlans.ts):
+  // monthlyPrice is the lowest and summaries say "from".
+  tiered?: boolean;
 };
 
 export type Industry = {
@@ -100,10 +103,11 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
     navLabel: "Pet grooming",
     templates: [{ id: "pet", label: "Pet Grooming" }],
     plan: {
-      name: "Groomer plan",
-      monthlyPrice: MONTHLY_PRICE,
+      name: "Groomer plans",
+      monthlyPrice: 4.99, // Basic; Pro is 12.99 (app/lib/petPlans.ts)
       trialDays: TRIAL_DAYS,
-      stripePriceEnv: "STRIPE_PRICE_PET_GROOMING_MONTHLY",
+      stripePriceEnv: "STRIPE_PRICE_PET_BASIC",
+      tiered: true,
     },
     features: [
       "Your own booking page and link",
@@ -196,5 +200,5 @@ export function formatMonthly(plan: IndustryPlan): string {
 
 /* "14 days free, then $4.99/month" */
 export function planSummary(plan: IndustryPlan): string {
-  return `${plan.trialDays} days free, then ${formatMonthly(plan)}/month`;
+  return `${plan.trialDays} days free, then ${plan.tiered ? "from " : ""}${formatMonthly(plan)}/month`;
 }

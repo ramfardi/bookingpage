@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
+import { requirePro } from "@/app/lib/plan";
 import { getRouteDay, todayFor } from "@/app/lib/routeDay";
 
 /*
@@ -19,6 +20,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
 
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+
+  // Pro feature (the trial includes it).
+  const notPro = await requirePro(siteId, site.data, "route");
+  if (notPro) return NextResponse.json(notPro, { status: 402, headers: noStore });
 
   let verified = false;
   try {

@@ -1,6 +1,7 @@
 // app/lib/customerConfig.ts
 
 import type { PetQuoteConfig, RebookReminderConfig } from "./petGrooming";
+import type { PublicEntitlements } from "./petPlans";
 
 export type PricingRow = {
   id: string;          // stable key for React & future edits
@@ -182,6 +183,10 @@ beforeAfter?: {
 };
 
 timeZone?: string;
+
+  // Computed per request from the site's plan (app/lib/plan.ts). Never
+  // saved: the site API drops it before writing.
+  entitlements?: PublicEntitlements;
 	
 
 };

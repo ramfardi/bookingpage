@@ -18,6 +18,8 @@ import MobileSettings from "@/components/pet/MobileSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import UpcomingPanel from "@/components/pet/UpcomingPanel";
+import BillingPanel from "@/components/billing/BillingPanel";
+import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -46,6 +48,8 @@ export default function SitePage({
   const [clientsEmail, setClientsEmail] = useState<string | null>(null);
   const [routeOpen, setRouteOpen] = useState(false);
   const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [billingOpen, setBillingOpen] = useState(false);
+  const [billingRefresh, setBillingRefresh] = useState(0);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -655,6 +659,9 @@ function saveSliderToPortfolio() {
   alert("Slider added. Click Save changes to publish.");
 }
 
+// Pet grooming plan: Clients, Route, Upcoming and mobile are Pro (the APIs check too).
+const hasPro = !customer.entitlements || customer.entitlements.tier === "pro";
+
 const galleryImages = (
   customer.about.gallery || []
 ).filter((url) => !isGalleryVideo(url));
@@ -671,6 +678,17 @@ const galleryImages = (
           onClose={() => {
             setClientsOpen(false);
             setClientsEmail(null);
+          }}
+        />
+      )}
+
+      {billingOpen && siteId && editToken && (
+        <BillingPanel
+          siteId={siteId}
+          editToken={editToken}
+          onClose={() => {
+            setBillingOpen(false);
+            setBillingRefresh((n) => n + 1);
           }}
         />
       )}
@@ -710,36 +728,50 @@ const galleryImages = (
 		  </h2>
 
 		  <div className="flex items-center gap-2">
-			{/* Mobile groomers: the day's appointments on a map */}
+			{/* Pet grooming plan: trial, Basic / Pro, cancel */}
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => setBillingOpen(true)}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				Billing
+			  </button>
+			)}
+
+			{/* Mobile groomers: the day's appointments on a map (Pro) */}
 			{customer.templateId === "pet" && editToken && customer.mobile?.enabled && (
 			  <button
 				type="button"
-				onClick={() => setRouteOpen(true)}
+				onClick={() => (hasPro ? setRouteOpen(true) : setBillingOpen(true))}
+				title={hasPro ? undefined : "Pro feature"}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Route
+				Route{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
-			{/* Pet grooming: confirmed appointments still to come, with totals */}
+			{/* Pet grooming: confirmed appointments still to come, with totals (Pro) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
 				type="button"
-				onClick={() => setUpcomingOpen(true)}
+				onClick={() => (hasPro ? setUpcomingOpen(true) : setBillingOpen(true))}
+				title={hasPro ? undefined : "Pro feature"}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Upcoming
+				Upcoming{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
-			{/* Pet grooming: client profiles and visit history */}
+			{/* Pet grooming: client profiles and visit history (Pro) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
 				type="button"
-				onClick={() => setClientsOpen(true)}
+				onClick={() => (hasPro ? setClientsOpen(true) : setBillingOpen(true))}
+				title={hasPro ? undefined : "Pro feature"}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Clients
+				Clients{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -752,6 +784,15 @@ const galleryImages = (
 			</button>
 		  </div>
 		</div>
+
+{customer.templateId === "pet" && siteId && editToken && (
+  <PlanBanner
+    siteId={siteId}
+    editToken={editToken}
+    refreshKey={billingRefresh}
+    onOpenBilling={() => setBillingOpen(true)}
+  />
+)}
 
 {/* -------- BRANDING -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
@@ -1218,6 +1259,8 @@ const galleryImages = (
         onChange={(mobile) => setCustomer({ ...customer, mobile })}
         siteId={siteId}
         editToken={editToken}
+        locked={!hasPro}
+        onUpgrade={() => setBillingOpen(true)}
       />
     </div>
   </section>

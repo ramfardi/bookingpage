@@ -9,6 +9,8 @@ import { activeDeposit } from "@/app/lib/deposit";
 import { isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { lookupTravel } from "@/app/lib/mobileTravel";
 import { cleanPetType } from "@/app/lib/petType";
+import { getEntitlements } from "@/app/lib/plan";
+import { toPublicEntitlements } from "@/app/lib/petPlans";
 import {
   checkAgainstSchedule,
   findConflict,
@@ -351,8 +353,37 @@ const {
       );
     }
 
-    const customer =
-      site.data as CustomerConfig;
+    /*
+     * Pet grooming plans: after the free trial without a plan, online
+     * booking is paused (the site stays up). The plan also decides
+     * mobile features and email branding (app/lib/plan.ts).
+     */
+    const entitlements = await getEntitlements(
+      cleanCustomerKey,
+      site.data as CustomerConfig
+    );
+
+    if (!entitlements.bookingOpen) {
+      const paused = site.data as CustomerConfig;
+      return Response.json(
+        {
+          error:
+            "Online booking is paused. Please contact the business directly.",
+          code: "BOOKING_PAUSED",
+          contact: {
+            businessName: paused.businessName ?? null,
+            phone: paused.contact?.phone?.trim() || null,
+            email: paused.contact?.email?.trim() || null,
+          },
+        },
+        { status: 403 }
+      );
+    }
+
+    const customer: CustomerConfig = {
+      ...(site.data as CustomerConfig),
+      entitlements: toPublicEntitlements(entitlements),
+    };
 
     const businessTimeZone = customer.timeZone?.trim() ?? "";
     let normalizedAppointmentAt: string;

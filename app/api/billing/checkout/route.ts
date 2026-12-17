@@ -1,0 +1,89 @@
+export const runtime = "nodejs";
+
+import { NextResponse } from "next/server";
+
+import { getSupabase } from "@/app/lib/supabase";
+import { isPetSite, loadSubscriptionRow } from "@/app/lib/plan";
+import { ACTIVE_STATUSES, isPetPlanKey } from "@/app/lib/petPlans";
+import { BASE_URL, BILLING_VERSION, priceIdFor, stripe } from "@/app/lib/petBilling";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+
+/*
+ * GET /api/billing/checkout?site={siteId}&plan=basic|pro
+ *
+ * Starts a Stripe Checkout subscription for a pet grooming site and
+ * redirects to it. Linked from the onboarding / trial emails and the
+ * editor's Billing panel. No edit token needed: paying for a site only
+ * ever benefits that site, and the plan is set by the Stripe webhook.
+ */
+
+const done = (status: string, site?: string) =>
+  NextResponse.redirect(
+    `${BASE_URL}/billing/done?status=${status}${site ? `&site=${encodeURIComponent(site)}` : ""}`,
+    303
+  );
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const siteId = (url.searchParams.get("site") ?? "").trim().slice(0, 100);
+  const plan = url.searchParams.get("plan");
+
+  if (!siteId || !isPetPlanKey(plan)) return done("invalid");
+
+  const { data: site } = await getSupabase()
+    .from("sites")
+    .select("site_id, data, owner_email")
+    .eq("site_id", siteId)
+    .maybeSingle();
+  if (!site || !isPetSite(site.data as CustomerConfig)) return done("invalid");
+
+  const price = priceIdFor(plan);
+  if (!price) {
+    console.error(`Missing Stripe price env for pet plan "${plan}".`);
+    return done("error", siteId);
+  }
+
+  let row;
+  try {
+    row = await loadSubscriptionRow(siteId);
+  } catch (error) {
+    console.error("Billing lookup failed:", error);
+    return done("error", siteId);
+  }
+
+  // Already subscribed: switching plans happens in Stripe's portal, so the
+  // owner never ends up paying for two subscriptions.
+  if (row.status && ACTIVE_STATUSES.includes(row.status)) {
+    return done(row.plan === plan ? "already" : "switch", siteId);
+  }
+
+  const meta = { siteId, plan, billingVersion: BILLING_VERSION };
+  const existingCustomer = row.stripe_customer_id || undefined;
+  const ownerEmail =
+    site.owner_email || (site.data as CustomerConfig).email?.bookingNotifications || undefined;
+  const automaticTax = (process.env.STRIPE_AUTOMATIC_TAX ?? "on") !== "off";
+
+  try {
+    const session = await stripe().checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price, quantity: 1 }],
+      client_reference_id: siteId,
+      metadata: meta,
+      subscription_data: { metadata: meta, description: `SimpleBookMe ${plan === "pro" ? "Pro" : "Basic"} · ${(site.data as CustomerConfig).businessName ?? siteId}` },
+      ...(existingCustomer
+        ? { customer: existingCustomer, customer_update: { address: "auto" as const, name: "auto" as const } }
+        : { customer_email: ownerEmail }),
+      // Canada: GST/HST/PST (and US sales tax) by billing address, added on top.
+      automatic_tax: { enabled: automaticTax },
+      billing_address_collection: "required",
+      tax_id_collection: { enabled: true },
+      allow_promotion_codes: true,
+      success_url: `${BASE_URL}/billing/done?status=success&site=${encodeURIComponent(siteId)}`,
+      cancel_url: `${BASE_URL}/billing/done?status=cancelled&site=${encodeURIComponent(siteId)}`,
+    });
+    return NextResponse.redirect(session.url!, 303);
+  } catch (error) {
+    console.error("Stripe checkout failed:", error);
+    return done("error", siteId);
+  }
+}

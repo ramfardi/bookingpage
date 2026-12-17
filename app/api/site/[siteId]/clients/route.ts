@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
+import { requirePro } from "@/app/lib/plan";
 import {
   deletePet,
   getClient,
@@ -29,9 +30,13 @@ const noStore = { "Cache-Control": "no-store" };
  * owner session in this browser (verified with an emailed code).
  */
 async function authorize(request: Request, siteId: string): Promise<NextResponse | null> {
-  if (!(await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER)))) {
+  const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
+  if (!site) {
     return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
   }
+  // Pet profiles are a Pro feature (the trial includes it).
+  const notPro = await requirePro(siteId, site.data, "clients");
+  if (notPro) return NextResponse.json(notPro, { status: 402, headers: noStore });
   let verified = false;
   try {
     verified = await ownerCanAccess(siteId);

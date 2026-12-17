@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/app/lib/supabase";
+import { handleSubscriptionEvent } from "@/app/lib/petBilling";
 import { Resend } from "resend";
 
 // New reusable billing imports
@@ -548,6 +549,22 @@ export async function POST(req: Request) {
       "Webhook signature verification failed",
       { status: 400 }
     );
+  }
+
+  /*
+   * Pet grooming Basic / Pro subscriptions (app/lib/petBilling.ts):
+   * checkout.session.completed (mode "subscription") and
+   * customer.subscription.created / updated / deleted.
+   * Handled first so they never reach the one-time payment flow below.
+   */
+  try {
+    if (await handleSubscriptionEvent(event)) {
+      return received();
+    }
+  } catch (error) {
+    console.error("Subscription sync failed:", error);
+    // 500 makes Stripe retry the event later.
+    return webhookError("Subscription sync failed.");
   }
 
   // Card payments use checkout.session.completed.

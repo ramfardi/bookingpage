@@ -5,6 +5,7 @@ import {
   type AppointmentAutomationRow,
 } from "@/app/lib/appointmentEmailScheduler";
 import { scheduleDueRebookReminders } from "@/app/lib/rebookReminders";
+import { sendTrialEmails } from "@/app/lib/trialEmails";
 import { getSupabase } from "@/app/lib/supabase";
 
 const supabase = getSupabase();
@@ -133,8 +134,22 @@ export async function GET(request: Request) {
     console.error("Daily rebook reminder scheduling error:", error);
   }
 
+  /*
+   * Pet grooming trial emails (ends in 3 days / has ended).
+   * Isolated: errors here never affect appointment emails.
+   */
+  let trial: Awaited<ReturnType<typeof sendTrialEmails>> | { error: string } = { error: "not run" };
+
+  try {
+    trial = await sendTrialEmails();
+  } catch (error) {
+    console.error("Daily trial email error:", error);
+    trial = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
+    trial,
     checkedAt: now.toISOString(),
     found: appointments.size,
     processed,

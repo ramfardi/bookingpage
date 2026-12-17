@@ -868,8 +868,8 @@ return (
 )}
   
   
-  {/* CLIENT FOOTER */}
-{mode === "client" && (
+  {/* CLIENT FOOTER (Pro removes the SimpleBookMe credit) */}
+{mode === "client" && !customerConfig?.entitlements?.removeBranding && (
   <footer className="border-t bg-white py-8">
     <div className="max-w-6xl mx-auto px-6 text-center">
       <p className="text-xs uppercase tracking-wider text-gray-400">

@@ -1,0 +1,78 @@
+import "server-only";
+
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { getSupabase } from "@/app/lib/supabase";
+import {
+  NOT_PET_ENTITLEMENTS,
+  TRIAL_DAYS,
+  computeEntitlements,
+  toPublicEntitlements,
+  type Entitlements,
+  type SubscriptionRow,
+} from "@/app/lib/petPlans";
+
+/*
+ * Server side of pet grooming plans: loads a site's subscription row and
+ * works out what it may use (app/lib/petPlans.ts). Rows are created on
+ * first use with a 14-day trial and changed only by the Stripe webhook.
+ */
+
+const TABLE = "site_subscriptions";
+const DAY = 86_400_000;
+
+export const isPetSite = (customer?: Pick<CustomerConfig, "templateId"> | null) =>
+  customer?.templateId === "pet";
+
+export async function loadSubscriptionRow(siteId: string): Promise<SubscriptionRow> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from(TABLE).select("*").eq("site_id", siteId).maybeSingle();
+  if (error) throw new Error(`${TABLE}: ${error.message}`);
+  if (data) return data as SubscriptionRow;
+
+  // First time: start the free trial.
+  const row = { site_id: siteId, trial_ends_at: new Date(Date.now() + TRIAL_DAYS * DAY).toISOString() };
+  const { data: inserted, error: insertError } = await supabase
+    .from(TABLE)
+    .upsert(row, { onConflict: "site_id", ignoreDuplicates: true })
+    .select("*")
+    .maybeSingle();
+  if (insertError) throw new Error(`${TABLE}: ${insertError.message}`);
+  if (inserted) return inserted as SubscriptionRow;
+
+  // Someone else created it at the same moment.
+  const again = await supabase.from(TABLE).select("*").eq("site_id", siteId).maybeSingle();
+  return (again.data as SubscriptionRow | null) ?? (row as SubscriptionRow);
+}
+
+export async function getEntitlements(
+  siteId: string,
+  customer: Pick<CustomerConfig, "templateId"> | null | undefined
+): Promise<Entitlements> {
+  if (!isPetSite(customer)) return NOT_PET_ENTITLEMENTS;
+  try {
+    return computeEntitlements(await loadSubscriptionRow(siteId));
+  } catch (error) {
+    // Table missing (SQL not run) or a database hiccup: never lock a groomer
+    // out of their own site because of our problem.
+    console.error("Plan lookup failed, allowing full access:", error);
+    return { ...computeEntitlements(null), tier: "pro", source: "trial", bookingOpen: true, clients: true, mobile: true, route: true, upcoming: true, removeBranding: false };
+  }
+}
+
+/* Attach the public part of the plan to a config served to pages / used in emails. */
+export async function withEntitlements<T extends CustomerConfig>(siteId: string, config: T): Promise<T> {
+  const ent = await getEntitlements(siteId, config);
+  return { ...config, entitlements: toPublicEntitlements(ent) };
+}
+
+/* For owner-only API routes: null if allowed, else the Pro-required reason. */
+export async function requirePro(
+  siteId: string,
+  customer: Pick<CustomerConfig, "templateId">,
+  feature: "clients" | "route" | "upcoming" | "mobile"
+): Promise<{ error: string; code: "PRO_REQUIRED" } | null> {
+  const ent = await getEntitlements(siteId, customer);
+  return ent[feature]
+    ? null
+    : { error: "This is a Pro feature. Upgrade to Pro in Billing to use it.", code: "PRO_REQUIRED" };
+}

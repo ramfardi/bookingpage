@@ -6,6 +6,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { lookupTravel } from "@/app/lib/mobileTravel";
 import { mobileEnabled } from "@/app/lib/mobileService";
+import { withEntitlements } from "@/app/lib/plan";
 
 /*
  * POST /api/booking/travel { siteId, location }
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
     .single();
   if (error || !site) return NextResponse.json({ error: "Site not found" }, { status: 404 });
 
-  const customer = site.data as CustomerConfig;
+  const customer = await withEntitlements(siteId, site.data as CustomerConfig);
   if (!mobileEnabled(customer)) {
     return NextResponse.json({ error: "This business doesn't offer mobile services." }, { status: 400 });
   }
