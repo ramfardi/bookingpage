@@ -45,3 +45,12 @@ tmp/
 # PDFs (only if generated, not source)
 # =========================
 *.pdf
+
+# =========================
+# Local notes, SQL scripts and old assets (not deployed)
+# =========================
+supabase/
+.env.example
+CODEXRULES.md
+INIT.md
+public/images/old_photos/
