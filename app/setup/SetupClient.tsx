@@ -19,6 +19,7 @@ import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import SiteReady from "@/components/setup/SiteReady";
+import { capitalizeWords } from "@/app/lib/textFormat";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -787,7 +788,7 @@ async function handleCreate() {
     // per-industry plans and features.
     ...(industry ? { industry: industry.slug } : {}),
 
-    businessName: form.businessName,
+    businessName: capitalizeWords(form.businessName.trim()),
     subdomain: cleanedSubdomain,
 	timeZone: cleanedTimeZone,
 
@@ -1200,7 +1201,8 @@ if (createdSiteId && createdSubdomain) {
 			placeholder="Business name"
 			value={form.businessName}
 			onChange={(e) =>
-			  setForm({ ...form, businessName: e.target.value })
+			  // Capital first letter on every word, as they type.
+			  setForm({ ...form, businessName: capitalizeWords(e.target.value) })
 			}
 		  />
 
