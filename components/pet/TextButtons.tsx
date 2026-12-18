@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+
+import { formatPhone, smsLink } from "@/app/lib/phone";
+
+/*
+ * "💬 Text" for a client: opens the groomer's own messaging app with a
+ * ready-written message (on my way, running late, reminder, done...).
+ * Free, no SMS provider: it's the groomer's phone and number, so replies
+ * come straight back to them.
+ */
+
+type Kind = "on_way" | "late" | "reminder" | "done" | "custom";
+
+function displayTime(time?: string | null) {
+  if (!time) return "";
+  const [h, m] = time.split(":").map(Number);
+  if (!Number.isFinite(h)) return time;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+export function textMessage(
+  kind: Kind,
+  v: { business: string; clientName?: string | null; petName?: string | null; time?: string | null; minutes?: number }
+) {
+  const hi = v.clientName?.trim() ? `Hi ${v.clientName.trim().split(" ")[0]}` : "Hi";
+  const pet = v.petName?.trim();
+  const sign = `– ${v.business}`;
+  switch (kind) {
+    case "on_way":
+      return `${hi}, it's ${v.business}. I'm on my way${pet ? ` for ${pet}` : ""} and should be there in about ${v.minutes ?? 15} minutes 🐾`;
+    case "late":
+      return `${hi}, it's ${v.business}. I'm running about ${v.minutes ?? 15} minutes late, sorry! I'll be there as soon as I can. ${sign}`;
+    case "reminder":
+      return `${hi}, a reminder of ${pet ? `${pet}'s` : "your"} grooming appointment${v.time ? ` at ${displayTime(v.time)}` : ""}. Reply here if you need to change it. ${sign}`;
+    case "done":
+      return `${hi}, ${pet ? `${pet} is` : "your pet is"} all done and looking great! 🐾 ${sign}`;
+    default:
+      return `${hi}, it's ${v.business}. `;
+  }
+}
+
+const OPTIONS: { kind: Kind; label: string }[] = [
+  { kind: "on_way", label: "🚐 On my way" },
+  { kind: "late", label: "⏱ Running late" },
+  { kind: "reminder", label: "📅 Reminder" },
+  { kind: "done", label: "✅ All done" },
+  { kind: "custom", label: "✏️ Write my own" },
+];
+
+export default function TextButtons({
+  phone,
+  business,
+  clientName,
+  petName,
+  time,
+  defaultMinutes,
+  compact = false,
+}: {
+  phone?: string | null;
+  business: string;
+  clientName?: string | null;
+  petName?: string | null;
+  time?: string | null;
+  defaultMinutes?: number | null;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!phone) return null;
+
+  const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  const minutes = defaultMinutes && defaultMinutes > 0 ? Math.round(defaultMinutes / 5) * 5 || 5 : 15;
+
+  return (
+    <div className={compact ? "mt-2" : "mt-3"}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-1 rounded-lg border border-sky-500 px-3 py-1.5 text-sm font-semibold text-sky-800 hover:bg-sky-50"
+      >
+        💬 Text {formatPhone(phone)}
+      </button>
+      {open && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {OPTIONS.map((o) => (
+            <a
+              key={o.kind}
+              href={smsLink(phone, textMessage(o.kind, { business, clientName, petName, time, minutes }), ios)}
+              className="rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
+            >
+              {o.label}
+            </a>
+          ))}
+          <p className="w-full text-xs text-gray-500">
+            Opens your phone&apos;s messages with the text ready to edit and send, from your own number.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

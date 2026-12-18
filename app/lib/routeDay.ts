@@ -144,7 +144,7 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       service,
       clientName: profile?.client_name || (r.customer_name as string | null) || null,
       clientEmail: email,
-      phone: profile?.phone || null,
+      phone: profile?.phone || (r.customer_phone as string | null) || null,
       petName,
       petType: pet.type,
       petTypeGuessed: pet.guessed,

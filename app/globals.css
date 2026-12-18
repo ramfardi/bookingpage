@@ -45,3 +45,39 @@ select.select-chevron:not([multiple]):not([size]) {
   background-position: right 1rem center;
   padding-right: 2.75rem;
 }
+
+/* ---- Website editor on phones ----
+   The site's own top bar hides while editing (it's back in Preview),
+   the toolbar is one swipeable row with Save first, and fields use 16px
+   text so iPhones don't zoom in when you tap them. */
+@media (max-width: 767px) {
+  body:has(.editor-phone-editing) [data-site-nav] {
+    display: none;
+  }
+  main:has(.editor-phone-editing) {
+    padding-top: 0;
+  }
+  .editor-phone-editing .editor-toolbar {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .editor-phone-editing .editor-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .editor-phone-editing .editor-toolbar > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .editor-phone-editing .editor-save {
+    order: -1;
+  }
+  .editor-phone-editing input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .editor-phone-editing select,
+  .editor-phone-editing textarea {
+    font-size: 16px;
+  }
+}

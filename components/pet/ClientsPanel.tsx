@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
 import ReportCardForm from "./ReportCardForm";
+import TextButtons from "./TextButtons";
+import { cleanPhone } from "@/app/lib/phone";
 import PaymentControl from "./PaymentControl";
 
 /* What a visit needs to send report cards. */
-type Owner = { siteId: string; editToken: string; rebookWeeks: number };
+type Owner = { siteId: string; editToken: string; rebookWeeks: number; businessName: string };
 
 /*
  * Clients tab in the website editor (pet grooming sites).
@@ -132,6 +134,7 @@ export default function ClientsPanel({
   depositEnabled = false,
   initialEmail = null,
   rebookWeeks = 6,
+  businessName = "Your groomer",
   onClose,
 }: {
   siteId: string;
@@ -140,6 +143,7 @@ export default function ClientsPanel({
   depositEnabled?: boolean;
   initialEmail?: string | null; // open this client's profile straight away
   rebookWeeks?: number; // default "next groom in" for report cards
+  businessName?: string; // signs "Text client" messages
   onClose: () => void;
 }) {
   const [clients, setClients] = useState<ClientSummary[] | null>(null);
@@ -246,7 +250,7 @@ export default function ClientsPanel({
               api={api}
               timeZone={timeZone}
               depositEnabled={depositEnabled}
-              owner={{ siteId, editToken, rebookWeeks }}
+              owner={{ siteId, editToken, rebookWeeks, businessName }}
             />
           ) : (
             <>
@@ -377,6 +381,13 @@ function ClientProfile({
           <div>
             <label className={label}>Phone</label>
             <input className={input} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+            <TextButtons
+              phone={cleanPhone(profile.phone)}
+              business={owner.businessName}
+              clientName={profile.name}
+              petName={client.pets[0]?.name}
+              compact
+            />
           </div>
           <div className="sm:col-span-2">
             <label className={label}>Email</label>

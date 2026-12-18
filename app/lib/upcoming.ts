@@ -136,7 +136,7 @@ export async function getUpcoming(
       durationMinutes,
       clientName: profile?.client_name || (r.customer_name as string | null) || null,
       clientEmail: email,
-      phone: profile?.phone || null,
+      phone: profile?.phone || (r.customer_phone as string | null) || null,
       petName,
       petType: resolvePetType({ petType: r.pet_type, species: profilePet?.species, service }).type,
       location: (r.client_location as string | null) || null,

@@ -191,6 +191,9 @@ appointment_at: appointmentAt,
   pet_type:
     formData.get("pet_type"),
 
+  customer_phone:
+    formData.get("customer_phone"),
+
   // Grooming policy (when the groomer has one)
   agreement: formData.get("agreement"),
   agreement_version: formData.get("agreement_version"),
@@ -614,6 +617,19 @@ appointment_at: appointmentAt,
             placeholder="Your email"
             className="w-full border rounded-xl p-3"
           />
+
+          {/* Mobile number (pet grooming): for text updates from the groomer */}
+          {customerConfig.templateId === "pet" && (
+            <input
+              type="tel"
+              name="customer_phone"
+              autoComplete="tel"
+              inputMode="tel"
+              maxLength={20}
+              placeholder="Mobile number (optional, for text updates)"
+              className="w-full border rounded-xl p-3"
+            />
+          )}
 
           {/* Grooming policy: "I agree" (when the groomer has one) */}
           <AgreementCheckbox customer={customerConfig} />

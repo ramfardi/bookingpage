@@ -91,7 +91,7 @@ export default function ClientNavbar({
     <>
       {/* 🔔 PAYMENT BANNER */}
       {showPaymentBanner && (
-        <div className="fixed top-0 left-0 right-0 z-[60] bg-indigo-600 text-white">
+        <div data-site-nav className="fixed top-0 left-0 right-0 z-[60] bg-indigo-600 text-white">
           <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between text-sm">
             <span>
               You’re viewing a preview site. Secure your domain to go live.
@@ -109,6 +109,7 @@ export default function ClientNavbar({
 
       {/* NAVBAR */}
       <nav
+        data-site-nav
         className={`fixed left-0 right-0 z-[9999] bg-white/90 backdrop-blur border-b ${
           showPaymentBanner ? "top-10" : "top-0"
         }`}

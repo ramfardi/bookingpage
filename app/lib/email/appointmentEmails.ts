@@ -2,6 +2,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
+import { formatPhone } from "@/app/lib/phone";
 import {
   directionsUrl,
   formatMoney,
@@ -39,6 +40,7 @@ export type AppointmentInfo = {
   durationMinutes?: number;
   clientName?: string;
   clientEmail?: string;
+  clientPhone?: string | null;
   petName?: string;
   petType?: PetType | null;
   /* The client agreed to this policy when booking (request email). */
@@ -82,6 +84,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
       ? ([
           ["Client", info.clientName],
           ["Email", info.clientEmail],
+          ["Phone", info.clientPhone ? formatPhone(info.clientPhone) : undefined],
         ] as [string, string | undefined][])
       : []),
     ["Pet", pet && info.petType ? `${pet} (${PET_TYPE_LABEL[info.petType]})` : pet],

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { cleanPetType, type PetType } from "@/app/lib/petType";
+import { cleanPhone } from "@/app/lib/phone";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -265,6 +266,45 @@ export async function updateVisit(
     await supabase.from("booking_appointments").update(update).eq("event_uid", eventUID).eq("site_id", siteId),
     "update visit"
   );
+}
+
+/*
+ * Client's mobile number from the booking: saved on the appointment
+ * (supabase/client_phone.sql) and on the client's profile if it has none.
+ * Best-effort.
+ */
+export async function recordClientPhone(input: {
+  siteId: string;
+  eventUID: string;
+  clientEmail: string;
+  clientName?: string | null;
+  phone: unknown;
+}) {
+  const phone = cleanPhone(input.phone);
+  if (!phone) return;
+  await supabase
+    .from("booking_appointments")
+    .update({ customer_phone: phone })
+    .eq("event_uid", input.eventUID)
+    .eq("site_id", input.siteId);
+
+  const email = normalizeEmail(input.clientEmail);
+  const { data: profile } = await supabase
+    .from("client_profiles")
+    .select("phone")
+    .eq("site_id", input.siteId)
+    .eq("client_email", email)
+    .maybeSingle();
+  if (!profile) {
+    await supabase.from("client_profiles").insert({
+      site_id: input.siteId,
+      client_email: email,
+      client_name: input.clientName?.trim() || null,
+      phone,
+    });
+  } else if (!profile.phone) {
+    await supabase.from("client_profiles").update({ phone }).eq("site_id", input.siteId).eq("client_email", email);
+  }
 }
 
 /*

@@ -17,7 +17,7 @@ import {
   syncConfirmedAppointment,
 } from "@/app/lib/appointmentEmailScheduler";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
-import { recordAgreement, recordAppointmentPet } from "@/app/lib/clients";
+import { recordAgreement, recordAppointmentPet, recordClientPhone } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
@@ -984,6 +984,7 @@ const rescheduleUrl =
       clientEmail,
       petName: String(data.pet_name ?? "").trim().slice(0, 50),
       petType: cleanPetType(data.pet_type),
+      clientPhone: typeof data.customer_phone === "string" ? data.customer_phone : null,
       message: cleanCustomerMessage,
       deposit: activeDeposit(customer),
       travel,
@@ -1292,6 +1293,13 @@ try {
     siteId: String(data.siteId),
     eventUID: String(data.eventUID),
     agreement: data.agreement,
+  });
+  await recordClientPhone({
+    siteId: String(data.siteId),
+    eventUID: String(data.eventUID),
+    clientEmail: String(data.customer_email).trim(),
+    clientName: String(data.customer_name || ""),
+    phone: data.customer_phone,
   });
 } catch (clientError) {
   console.error("Client profile update failed:", clientError);

@@ -51,6 +51,8 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
   { audience: "all", plan: "pro", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
   { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
+  { audience: "all", plan: "pro", title: "Text clients in one tap from your own phone", text: "On my way, running late, reminders, all done: the message is written for you; it sends from your number, so replies come straight back.", isNew: true },
+  { audience: "all", plan: "pro", title: "Run your day from your phone", text: "Upcoming visits, route, clients, payments and invoices all work on your phone, right from the van.", isNew: true },
   { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email.", isNew: true },
   { audience: "all", plan: "pro", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link.", isNew: true },
   { audience: "all", plan: "pro", title: "Waitlist that fills cancellations automatically", text: "When you cancel, people waiting for that day get an email with a link straight to the free time.", isNew: true },

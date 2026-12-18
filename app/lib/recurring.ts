@@ -132,6 +132,9 @@ export async function extendSeries(series: Series, customer: CustomerConfig, now
         recurrence_weeks: series.weeks,
         ...(source.pet_name ? { pet_name: source.pet_name } : {}),
         ...(source.pet_type ? { pet_type: source.pet_type } : {}),
+        ...((source as { customer_phone?: string | null }).customer_phone
+          ? { customer_phone: (source as { customer_phone?: string | null }).customer_phone }
+          : {}),
       })
       .eq("event_uid", eventUID)
       .eq("site_id", series.site_id);

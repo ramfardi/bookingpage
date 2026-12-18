@@ -11,6 +11,7 @@ import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileS
 import { weekdayOf } from "@/app/lib/bookingSlots";
 import { lookupTravel } from "@/app/lib/mobileTravel";
 import { cleanPetType } from "@/app/lib/petType";
+import { cleanPhone } from "@/app/lib/phone";
 import { activeAgreement } from "@/app/lib/agreement";
 import { getEntitlements } from "@/app/lib/plan";
 import { toPublicEntitlements } from "@/app/lib/petPlans";
@@ -203,6 +204,7 @@ const {
   customer_message,
   pet_name,
   pet_type,
+  customer_phone,
   agreement,
   agreement_version,
   client_location,
@@ -282,6 +284,9 @@ const {
      * signed token (for the rebook reminder) and at the top of the
      * message, so the groomer sees it in every booking email.
      */
+    // Optional mobile number, for text updates from the groomer.
+    const cleanCustomerPhone = cleanPhone(customer_phone);
+
     const cleanPetName = String(pet_name ?? "")
       .replace(/\s+/g, " ")
       .trim()
@@ -682,6 +687,7 @@ const token = signToken({
     cleanPetName,
 
   ...(cleanPetTypeValue ? { pet_type: cleanPetTypeValue } : {}),
+  ...(cleanCustomerPhone ? { customer_phone: cleanCustomerPhone } : {}),
 
   // Grooming policy accepted (time + version).
   ...(agreedPolicy ? { agreement: agreedPolicy } : {}),
@@ -916,6 +922,7 @@ if (quota.duplicate) {
       clientEmail,
       petName: cleanPetName,
       petType: cleanPetTypeValue,
+      clientPhone: cleanCustomerPhone,
       agreedPolicyTitle: agreedPolicy ? policy!.title : null,
       message: cleanCustomerMessage,
       confirmUrl,

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
 import NotifyButtons from "./NotifyButtons";
 import RepeatControl from "./RepeatControl";
+import TextButtons from "./TextButtons";
 import WaitlistSection from "./WaitlistSection";
 import PaymentControl from "./PaymentControl";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
@@ -85,8 +86,10 @@ export default function UpcomingPanel({
   onClose,
   onOpenClient,
   rebookWeeks = 6,
+  businessName = "Your groomer",
 }: {
   rebookWeeks?: number;
+  businessName?: string;
   siteId: string;
   editToken: string;
   onClose: () => void;
@@ -263,6 +266,16 @@ export default function UpcomingPanel({
                           )}
 
                           {/* Repeat every N weeks (recurring appointments) */}
+                          {/* Text the client from the groomer's own phone */}
+                          <TextButtons
+                            phone={a.phone}
+                            business={businessName}
+                            clientName={a.clientName}
+                            petName={a.petName}
+                            time={a.time}
+                            compact
+                          />
+
                           <RepeatControl
                             siteId={siteId}
                             editToken={editToken}

@@ -51,6 +51,8 @@ export default function SitePage({
   const [routeOpen, setRouteOpen] = useState(false);
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
+  // Phones: the editor and the live preview take turns on screen.
+  const [mobilePreview, setMobilePreview] = useState(false);
   const [billingRefresh, setBillingRefresh] = useState(0);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -669,7 +671,7 @@ const galleryImages = (
 ).filter((url) => !isGalleryVideo(url));
 
   return (
-    <div className="flex h-screen">
+    <div className={`flex h-screen ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
       {clientsOpen && siteId && editToken && (
         <ClientsPanel
           siteId={siteId}
@@ -678,6 +680,7 @@ const galleryImages = (
           depositEnabled={Boolean(activeDeposit(customer))}
           initialEmail={clientsEmail}
           rebookWeeks={customer.rebookReminder?.weeks ?? 6}
+          businessName={customer.businessName}
           onClose={() => {
             setClientsOpen(false);
             setClientsEmail(null);
@@ -701,6 +704,7 @@ const galleryImages = (
           siteId={siteId}
           editToken={editToken}
           rebookWeeks={customer.rebookReminder?.weeks ?? 6}
+          businessName={customer.businessName}
           onClose={() => setUpcomingOpen(false)}
           onOpenClient={(email) => {
             setUpcomingOpen(false);
@@ -714,6 +718,7 @@ const galleryImages = (
         <RoutePanel
           siteId={siteId}
           editToken={editToken}
+          businessName={customer.businessName}
           onClose={() => setRouteOpen(false)}
           onOpenClient={(email) => {
             setRouteOpen(false);
@@ -725,13 +730,25 @@ const galleryImages = (
 
       {/* ================= LEFT: EDITOR ================= */}
       {isEditor && (
-        <aside className="w-[42rem] border-r bg-gray-50 p-6 overflow-y-auto shrink-0">
-		<div className="sticky top-0 z-20 bg-gray-50 pb-4 mb-6 flex items-center justify-between">
+        <aside
+          className={`w-full md:w-[42rem] border-r bg-gray-50 p-4 md:p-6 overflow-y-auto shrink-0 ${
+            mobilePreview ? "hidden md:block" : ""
+          }`}
+        >
+		<div className="sticky top-0 z-20 bg-gray-50 pb-4 mb-6 flex flex-wrap items-center justify-between gap-2">
 		  <h2 className="text-lg font-semibold">
 			Edit your website
 		  </h2>
 
-		  <div className="flex items-center gap-2">
+		  <div className="editor-toolbar flex flex-wrap items-center gap-2">
+			{/* Phones: switch to the live preview */}
+			<button
+			  type="button"
+			  onClick={() => setMobilePreview(true)}
+			  className="md:hidden bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			>
+			  👁 Preview
+			</button>
 			{/* Pet grooming plan: trial, Basic / Pro, cancel */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
@@ -782,7 +799,7 @@ const galleryImages = (
 			<button
 			  onClick={saveChanges}
 			  disabled={saving}
-			  className="bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
+			  className="editor-save bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
 			>
 			  {saving ? "Saving…" : "Save changes"}
 			</button>
@@ -2347,9 +2364,20 @@ const galleryImages = (
       )}
 
       {/* ================= RIGHT: LIVE PREVIEW ================= */}
-      <main className="flex-1 overflow-y-auto">
+      <main className={`flex-1 overflow-y-auto ${isEditor && !mobilePreview ? "hidden md:block" : ""}`}>
         <HomePage activeCustomer={customer} />
       </main>
+
+      {/* Phones, while previewing: back to the editor */}
+      {isEditor && mobilePreview && (
+        <button
+          type="button"
+          onClick={() => setMobilePreview(false)}
+          className="md:hidden fixed bottom-4 left-1/2 z-[9000] -translate-x-1/2 rounded-full bg-gray-900 px-6 py-3 font-semibold text-white shadow-xl"
+        >
+          ✎ Back to editor
+        </button>
+      )}
     </div>
   );
 }

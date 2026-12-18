@@ -7,6 +7,7 @@ import type * as Leaflet from "leaflet";
 
 import OwnerVerify from "./OwnerVerify";
 import NotifyButtons from "./NotifyButtons";
+import TextButtons from "./TextButtons";
 import ReportPanel from "./ReportPanel";
 import { bestOrder, driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
@@ -104,11 +105,13 @@ export default function RoutePanel({
   editToken,
   onClose,
   onOpenClient,
+  businessName = "Your groomer",
 }: {
   siteId: string;
   editToken: string;
   onClose: () => void;
   onOpenClient?: (email: string) => void;
+  businessName?: string;
 }) {
   const [date, setDate] = useState<string | null>(null);
   const [day, setDay] = useState<Day | null>(null);
@@ -349,6 +352,7 @@ export default function RoutePanel({
                 n={current.n}
                 onClose={() => setSelected(null)}
                 onOpenClient={onOpenClient}
+                businessName={businessName}
                 notify={
                   isToday && current.stop.mobile && current.stop.status !== "done" && current.stop.status !== "no_show"
                     ? { siteId, editToken }
@@ -457,7 +461,9 @@ function StopCard({
   onClose,
   onOpenClient,
   notify,
+  businessName,
 }: {
+  businessName: string;
   stop: Stop;
   n: number;
   onClose: () => void;
@@ -513,6 +519,15 @@ function StopCard({
           ))}
       </dl>
       {stop.note && <p className="mt-2 whitespace-pre-line rounded-lg bg-gray-50 p-2 text-sm text-gray-700">{stop.note}</p>}
+
+      <TextButtons
+        phone={stop.phone}
+        business={businessName}
+        clientName={stop.clientName}
+        petName={stop.petName}
+        time={stop.time}
+        defaultMinutes={stop.driveMinutes}
+      />
 
       {notify && (
         <div className="mt-4">
