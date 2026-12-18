@@ -81,7 +81,16 @@ type ServiceItem = {
   enabled: boolean;
   price?: string;
   durationMinutes?: number; // default 60
+  description?: string; // shown on the service's card
+  imageUrl?: string; // pet (Pro): small photo on the card
+  includes?: string[]; // pet: a package of these services
 };
+
+/* First number in a free-text price ("From $85" -> 85). */
+function priceNumber(price?: string) {
+  const match = String(price ?? "").replace(/,/g, "").match(/\d+(\.\d+)?/);
+  return match ? Number(match[0]) : null;
+}
 
 type Step = "basic" | "content" | "services" | "booking" | "schedule" | "review";
 
@@ -286,6 +295,7 @@ const [testimonials, setTestimonials] = useState({
 
 const [contact, setContact] = useState({
   address: "",
+  hideAddress: false,
 
   city: "",
   province: "",
@@ -344,6 +354,15 @@ const [branding, setBranding] = useState({
   /* ---------------- SERVICES ---------------- */
 
   const [services, setServices] = useState<ServiceItem[]>([]);
+
+  // Pet homepage options (same as the editor).
+  const [typeSubheader, setTypeSubheader] = useState(false);
+  const [showPriceList, setShowPriceList] = useState(true);
+  const [galleryCaptions, setGalleryCaptions] = useState<Record<string, string>>({});
+
+  // Change one service by id.
+  const updateService = (id: string, patch: Partial<ServiceItem>) =>
+    setServices((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
   /* ---------------- BOOKING ---------------- */
 
@@ -756,6 +775,39 @@ async function uploadHeroImage(file: File) {
   }
 }
 
+/* Pet (Pro, in the free trial): a small photo for one service card. */
+async function uploadServiceImage(file: File, id: string) {
+  try {
+    setUploading(true);
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file.");
+      return;
+    }
+    const ext = file.name.split(".").pop() || "jpg";
+    const fileName = `services/${crypto.randomUUID()}.${ext}`;
+    const compressed = await imageCompression(file, {
+      maxSizeMB: 0.2,
+      maxWidthOrHeight: 400,
+      useWebWorker: true,
+    });
+    const { error } = await supabaseBrowser.storage
+      .from("gallery")
+      .upload(fileName, compressed);
+    if (error) {
+      console.error(error);
+      alert("Photo upload failed.");
+      return;
+    }
+    const { data } = supabaseBrowser.storage.from("gallery").getPublicUrl(fileName);
+    updateService(id, { imageUrl: data.publicUrl });
+  } catch (error) {
+    console.error("Service photo upload failed:", error);
+    alert("Unable to upload this photo.");
+  } finally {
+    setUploading(false);
+  }
+}
+
 async function handleCreate() {
 
   const cleanedTimeZone = timeZone.trim();
@@ -805,9 +857,21 @@ async function handleCreate() {
 
 heroImage,
 
-    landing,
-    about,
+    landing: {
+      ...landing,
+      ...(templateId === "pet" && typeSubheader ? { typeSubheader: true } : {}),
+    },
+    about: (() => {
+      // Photo descriptions: only for photos still in the gallery.
+      const kept = Object.fromEntries(
+        Object.entries(galleryCaptions)
+          .filter(([url, text]) => (about.gallery ?? []).includes(url) && text.trim())
+          .map(([url, text]) => [url, text.trim()])
+      );
+      return Object.keys(kept).length ? { ...about, galleryCaptions: kept } : about;
+    })(),
     branding,
+    ...(templateId === "pet" && !showPriceList ? { homepage: { showPriceList: false } } : {}),
     beforeAfter: [],
 
     services: services
@@ -816,12 +880,32 @@ heroImage,
 
     pricing: {
       title: "Pricing",
+      // Services page cards (description, photo, packages).
+      items: services
+        .filter((s) => s.enabled && s.name.trim())
+        .map((s) => {
+          // Packages keep only services that are still on the list.
+          const includes = Array.isArray(s.includes)
+            ? s.includes.filter((name) =>
+                services.some((o) => o.enabled && !Array.isArray(o.includes) && o.name === name)
+              )
+            : [];
+          return {
+            label: s.name.trim(),
+            description: s.description?.trim() || "",
+            price: s.price?.trim() || "",
+            durationMinutes: s.durationMinutes ?? DEFAULT_DURATION_MINUTES,
+            ...(includes.length ? { includes } : {}),
+            ...(templateId === "pet" && s.imageUrl ? { imageUrl: s.imageUrl } : {}),
+          };
+        }),
       rows: services
         .filter((s) => s.enabled && s.price)
         .map((s) => ({
           id: crypto.randomUUID(),
           name: s.name,
           price: s.price!,
+          includes: s.description?.trim() || "",
           durationMinutes: s.durationMinutes ?? DEFAULT_DURATION_MINUTES,
         })),
     },
@@ -1286,7 +1370,9 @@ if (createdSiteId && createdSubdomain) {
       Use default hero text
     </label>
 
-    {Object.entries(landing).map(([key, value]) => (
+    {Object.entries(landing)
+      .filter(([, value]) => typeof value === "string")
+      .map(([key, value]) => (
       <input
         key={key}
         className="w-full border p-3 rounded-md"
@@ -1298,6 +1384,17 @@ if (createdSiteId && createdSubdomain) {
         }
       />
     ))}
+
+    {templateId === "pet" && (
+      <label className="flex items-center gap-2 text-sm text-gray-700">
+        <input
+          type="checkbox"
+          checked={typeSubheader}
+          onChange={(e) => setTypeSubheader(e.target.checked)}
+        />
+        Animate the subheader (types itself out when someone visits)
+      </label>
+    )}
   </div>
 
 {/* ---------------- HERO IMAGE ---------------- */}
@@ -1584,6 +1681,38 @@ if (createdSiteId && createdSubdomain) {
       }));
     }}
   />
+
+  {/* Pro: a description under each photo */}
+  {(about.gallery ?? []).filter((url) => !/\.(mp4|webm|mov)(\?|$)/i.test(url)).length > 0 && (
+    <div className="border-t pt-5">
+      <h4 className="font-medium text-gray-800">
+        Photo descriptions{" "}
+        {templateId === "pet" && (
+          <span className="text-xs font-normal text-gray-400">(Pro, included in your free trial)</span>
+        )}
+      </h4>
+      <p className="mt-1 text-xs leading-5 text-gray-500">
+        Optional. Shown under the photo on your Gallery page and homepage.
+      </p>
+      <div className="mt-3 space-y-3">
+        {(about.gallery ?? [])
+          .filter((url) => !/\.(mp4|webm|mov)(\?|$)/i.test(url))
+          .map((url, index) => (
+            <div key={url} className="flex items-start gap-3">
+              <img src={url} alt={`Gallery photo ${index + 1}`} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+              <textarea
+                rows={2}
+                maxLength={200}
+                className="w-full rounded-md border p-2 text-sm"
+                placeholder="e.g. Bella's summer teddy-bear cut"
+                value={galleryCaptions[url] ?? ""}
+                onChange={(e) => setGalleryCaptions((prev) => ({ ...prev, [url]: e.target.value }))}
+              />
+            </div>
+          ))}
+      </div>
+    </div>
+  )}
 </div>
 </section>
 )}
@@ -1595,37 +1724,53 @@ if (createdSiteId && createdSubdomain) {
 		<p className="text-gray-500 text-sm">
 		  Select services you offer, enter prices and how long each takes.
 		  Booked appointments block that much time on your calendar.
+		  {templateId === "pet" &&
+		    " Clients see each one as a card on your Services page and can book several together."}
 		</p>
 
-		{services.map((s) => (
+		{services.map((s) => {
+		  const isPackage = Array.isArray(s.includes);
+		  const singles = services.filter(
+		    (o) => o.id !== s.id && o.enabled && !Array.isArray(o.includes) && o.name.trim()
+		  );
+		  const separately = isPackage
+		    ? (s.includes ?? []).reduce<number | null>((sum, name) => {
+		        const n = priceNumber(services.find((o) => o.name === name)?.price);
+		        return sum === null || n === null ? null : sum + n;
+		      }, 0)
+		    : null;
+		  return (
 		  <div
 			key={s.id}
-			className="flex flex-wrap gap-3 items-center border p-3 rounded-md"
+			className={`border p-3 rounded-md space-y-2 ${isPackage ? "border-amber-200 bg-amber-50/40" : ""}`}
 		  >
+			<div className="flex flex-wrap gap-3 items-center">
 			{/* Enable / Disable */}
 			<input
 			  type="checkbox"
+			  aria-label={`Offer ${s.name || "this service"}`}
 			  checked={s.enabled}
-			  onChange={() =>
-				setServices((prev) =>
-				  prev.map((x) =>
-					x.id === s.id ? { ...x, enabled: !x.enabled } : x
-				  )
-				)
-			  }
+			  onChange={() => updateService(s.id, { enabled: !s.enabled })}
 			/>
 
 			{/* Service name */}
 			<input
-			  className="flex-1 font-medium"
+			  className="flex-1 min-w-[10rem] font-medium"
+			  placeholder={isPackage ? "Package name" : "Service name"}
 			  value={s.name}
-			  onChange={(e) =>
-				setServices((prev) =>
-				  prev.map((x) =>
-					x.id === s.id ? { ...x, name: e.target.value } : x
-				  )
-				)
-			  }
+			  onChange={(e) => {
+			    const name = e.target.value;
+			    // Keep packages pointing at the renamed service.
+			    setServices((prev) =>
+			      prev.map((x) =>
+			        x.id === s.id
+			          ? { ...x, name }
+			          : Array.isArray(x.includes) && s.name && x.includes.includes(s.name)
+			          ? { ...x, includes: x.includes.map((n) => (n === s.name ? name : n)) }
+			          : x
+			      )
+			    );
+			  }}
 			/>
 
 			{/* Price */}
@@ -1634,15 +1779,7 @@ if (createdSiteId && createdSubdomain) {
 				className="w-28 border p-2 rounded-md"
 				placeholder="Price"
 				value={s.price ?? ""}
-				onChange={(e) =>
-				  setServices((prev) =>
-					prev.map((x) =>
-					  x.id === s.id
-						? { ...x, price: e.target.value }
-						: x
-					)
-				  )
-				}
+				onChange={(e) => updateService(s.id, { price: e.target.value })}
 			  />
 			)}
 
@@ -1652,17 +1789,11 @@ if (createdSiteId && createdSubdomain) {
 				aria-label={`${s.name} duration`}
 				className="w-36 border p-2 rounded-md text-sm"
 				value={s.durationMinutes ?? DEFAULT_DURATION_MINUTES}
-				onChange={(e) =>
-				  setServices((prev) =>
-					prev.map((x) =>
-					  x.id === s.id
-						? { ...x, durationMinutes: Number(e.target.value) }
-						: x
-					)
-				  )
-				}
+				onChange={(e) => updateService(s.id, { durationMinutes: Number(e.target.value) })}
 			  >
-				{DURATION_OPTIONS.map((m) => (
+				{Array.from(new Set([...DURATION_OPTIONS, s.durationMinutes ?? DEFAULT_DURATION_MINUTES]))
+				  .sort((a, b) => a - b)
+				  .map((m) => (
 				  <option key={m} value={m}>
 					{formatDuration(m)}
 				  </option>
@@ -1679,16 +1810,120 @@ if (createdSiteId && createdSubdomain) {
 				e.preventDefault();
 				e.stopPropagation(); // ✅ critical for mobile
 				setServices((prev) =>
-				  prev.filter((x) => x.id !== s.id)
+				  prev
+				    .filter((x) => x.id !== s.id)
+				    .map((x) =>
+				      Array.isArray(x.includes)
+				        ? { ...x, includes: x.includes.filter((n) => n !== s.name) }
+				        : x
+				    )
 				);
 			  }}
 			>
 			  ×
 			</button>
-		  </div>
-		))}
+			</div>
 
-		{/* Add service */}
+			{s.enabled && isPackage && (
+			  <div className="rounded-md bg-amber-50 border border-amber-200 p-2">
+				<p className="text-xs font-semibold text-amber-900 mb-1">
+				  📦 Package: tick the services it includes
+				</p>
+				<div className="flex flex-wrap gap-1.5">
+				  {singles.map((other) => {
+					const on = (s.includes ?? []).includes(other.name);
+					return (
+					  <label
+						key={other.id}
+						className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs ${
+						  on ? "bg-amber-600 border-amber-600 text-white" : "bg-white border-amber-300 text-amber-900"
+						}`}
+					  >
+						<input
+						  type="checkbox"
+						  className="sr-only"
+						  checked={on}
+						  onChange={() => {
+							const includes = on
+							  ? (s.includes ?? []).filter((n) => n !== other.name)
+							  : [...(s.includes ?? []), other.name];
+							// Time: the bundled services added up.
+							const minutes = includes.reduce((sum, name) => {
+							  const o = services.find((x) => x.name === name);
+							  return sum + (o?.durationMinutes ?? DEFAULT_DURATION_MINUTES);
+							}, 0);
+							updateService(s.id, {
+							  includes,
+							  ...(includes.length ? { durationMinutes: Math.min(24 * 60, minutes) } : {}),
+							});
+						  }}
+						/>
+						{on ? "✓ " : "+ "}
+						{other.name}
+					  </label>
+					);
+				  })}
+				  {singles.length === 0 && (
+					<span className="text-xs text-amber-800">Tick some services above first.</span>
+				  )}
+				</div>
+				{separately !== null && (s.includes ?? []).length > 0 && (
+				  <p className="mt-1.5 text-xs text-amber-900">
+					Booked separately: ${separately}. Set your package price above (lower shows clients the saving).
+				  </p>
+				)}
+			  </div>
+			)}
+
+			{/* Description (shown on the service's card) */}
+			{s.enabled && (
+			  <textarea
+				className="w-full border rounded-md p-2 text-sm"
+				rows={2}
+				placeholder={isPackage ? "Package description (optional)" : "Service description (optional)"}
+				value={s.description ?? ""}
+				onChange={(e) => updateService(s.id, { description: e.target.value })}
+			  />
+			)}
+
+			{/* Pet (Pro, in the free trial): a small photo on the card */}
+			{s.enabled && templateId === "pet" && (
+			  <div className="flex flex-wrap items-center gap-3">
+				{s.imageUrl && (
+				  <img src={s.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-black/10" />
+				)}
+				<label className={`cursor-pointer text-sm font-medium ${accent.text}`}>
+				  📷 {s.imageUrl ? "Change photo" : "Add a photo (optional)"}
+				  <input
+					type="file"
+					accept="image/*"
+					className="hidden"
+					disabled={uploading}
+					onChange={(e) => {
+					  const file = e.target.files?.[0];
+					  e.target.value = "";
+					  if (file) uploadServiceImage(file, s.id);
+					}}
+				  />
+				</label>
+				{s.imageUrl && (
+				  <button
+					type="button"
+					className="text-sm text-gray-500 hover:text-red-600"
+					onClick={() => updateService(s.id, { imageUrl: "" })}
+				  >
+					Remove photo
+				  </button>
+				)}
+				<span className="text-xs text-gray-400">Pro, included in your free trial</span>
+			  </div>
+			)}
+		  </div>
+		  );
+		})}
+
+		{/* Add service / package */}
+		<div className="flex flex-wrap gap-4">
 		<button
 		  type="button"
 		  onClick={() =>
@@ -1705,6 +1940,43 @@ if (createdSiteId && createdSubdomain) {
 		>
 		  + Add service
 		</button>
+
+		{templateId === "pet" && (
+		  <button
+			type="button"
+			className="text-amber-700 font-medium"
+			onClick={() =>
+			  setServices((prev) => [
+				...prev,
+				{
+				  id: crypto.randomUUID(),
+				  name: "",
+				  enabled: true,
+				  includes: [],
+				},
+			  ])
+			}
+		  >
+			📦 + Create a package
+		  </button>
+		)}
+		</div>
+
+		{templateId === "pet" && (
+		  <label className="flex items-center gap-2 text-sm text-gray-700">
+			<input
+			  type="checkbox"
+			  checked={showPriceList}
+			  onChange={(e) => setShowPriceList(e.target.checked)}
+			/>
+			Show the price list on my homepage
+		  </label>
+		)}
+		{templateId === "pet" && (
+		  <p className="text-xs text-gray-500">
+			A package bundles services at your own price, e.g. bath + nails + de-shedding.
+		  </p>
+		)}
 	  </section>
 	)}
 
@@ -2067,6 +2339,21 @@ if (createdSiteId && createdSubdomain) {
         })
       }
     />
+
+    <label className="flex items-start gap-2 text-sm text-gray-700">
+      <input
+        type="checkbox"
+        className="mt-1"
+        checked={contact.hideAddress}
+        onChange={(e) => setContact({ ...contact, hideAddress: e.target.checked })}
+      />
+      <span>
+        Don&apos;t show my address or a map on my website
+        <span className="block text-xs text-gray-500">
+          Only your city / area is shown. Good if you work from home or travel to clients.
+        </span>
+      </span>
+    </label>
 	
 	<input
   className="w-full border p-3 rounded-md"
