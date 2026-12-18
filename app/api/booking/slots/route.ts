@@ -25,6 +25,13 @@ export async function GET(req: Request) {
   const date = (url.searchParams.get("date") ?? "").trim();
   const service = (url.searchParams.get("service") ?? "").trim().slice(0, 200);
   const travel = Math.max(0, Math.min(240, Math.round(Number(url.searchParams.get("travel")) || 0)));
+  // Client's approximate location (mobile): marks "we're nearby" times.
+  const lat = Number(url.searchParams.get("lat"));
+  const lon = Number(url.searchParams.get("lon"));
+  const near =
+    url.searchParams.has("lat") && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && Number.isFinite(lat) && Number.isFinite(lon)
+      ? { lat, lon }
+      : null;
 
   if (!siteId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return NextResponse.json({ error: "Missing site or date" }, { status: 400 });
@@ -46,7 +53,8 @@ export async function GET(req: Request) {
     customer,
     date,
     service,
-    isMobileService(customer, service) ? travel : 0
+    isMobileService(customer, service) ? travel : 0,
+    isMobileService(customer, service) ? near : null
   );
 
   return NextResponse.json(result, {

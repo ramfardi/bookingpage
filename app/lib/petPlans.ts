@@ -20,25 +20,56 @@ export type PetPlan = {
   features: string[];
 };
 
-export const BASIC_FEATURES = [
-  "Your own booking page and link",
-  "Smart calendar: service lengths and weekly hours, no double-bookings",
-  "Confirmations with calendar invite, reminder the day before",
-  "Review requests after each visit",
-  "Automatic rebook reminders when each pet is due",
-  "Instant price estimate and \"Ask the groomer\" messages",
-  "Deposits with your own Stripe, Square or PayPal link",
-  "Gallery, before-and-after slider and your photo",
+/*
+ * Every pet grooming feature, in one place: who it is for (mobile
+ * groomers or every groomer) and which plan has it. The pricing page,
+ * Billing, emails and landing page all read from this list.
+ */
+export type FeatureAudience = "mobile" | "all";
+
+export type PetFeature = {
+  title: string; // short, for plan lists
+  text: string; // one sentence, for the landing page
+  audience: FeatureAudience;
+  plan: PetPlanKey;
+  isNew?: boolean;
+};
+
+export const PET_FEATURES: PetFeature[] = [
+  /* ---- every groomer, Basic ---- */
+  { audience: "all", plan: "basic", title: "Your own booking page and link", text: "Clients see your services and prices and request a time, any hour of the day." },
+  { audience: "all", plan: "basic", title: "Smart calendar: service lengths and weekly hours, no double-bookings", text: "Each service blocks the time it really takes, and clients only see times you are free." },
+  { audience: "all", plan: "basic", title: "Confirmations with calendar invite, reminder the day before", text: "Clients get a confirmation and a reminder automatically, so fewer no-shows." },
+  { audience: "all", plan: "basic", title: "Review requests after each visit", text: "A friendly email asks happy clients for a Google review." },
+  { audience: "all", plan: "basic", title: "Automatic rebook reminders when each pet is due", text: "A week before each pet is due, the owner gets a button to book again." },
+  { audience: "all", plan: "basic", title: "Instant price estimate and \"Ask the groomer\" messages", text: "Owners pick size, coat and add-ons to see a price before they message you." },
+  { audience: "all", plan: "basic", title: "Deposits with your own Stripe, Square or PayPal link", text: "Ask for a deposit to cut no-shows; it goes straight to your account." },
+  { audience: "all", plan: "basic", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
+
+  /* ---- every groomer, Pro ---- */
+  { audience: "all", plan: "pro", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
+  { audience: "all", plan: "pro", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
+  { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
+
+  /* ---- mobile groomers, Pro ---- */
+  { audience: "mobile", plan: "pro", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },
+  { audience: "mobile", plan: "pro", title: "Drive-time blocking between visits", text: "Your calendar leaves room to drive, so you are never double-booked across town." },
+  { audience: "mobile", plan: "pro", title: "Zone days: each area on its own days", text: "Burnaby on Tuesdays, North Van on Thursdays: clients in a zone only see its days.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "\"We're nearby\" times that keep your route short", text: "Times right before or after a visit close by are highlighted, so clients fill your route.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "Your service area on the booking page (optional)", text: "A map of roughly where you work and your zone days; never your exact address.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "\"Time to leave\" email before each visit", text: "We email you when it is time to head out, with directions." },
+  { audience: "mobile", plan: "pro", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },
 ];
 
-export const PRO_EXTRA_FEATURES = [
-  "Client profiles: pets, notes and full visit history",
-  "Mobile grooming: client address, travel fee and drive-time blocking",
-  "\"Time to leave\" email before each mobile visit",
-  "Route map of your day with 🐶 and 🐱 pins",
-  "Upcoming appointments with totals",
-  "No SimpleBookMe branding on your site or emails",
-];
+const titles = (audience: FeatureAudience, plan: PetPlanKey) =>
+  PET_FEATURES.filter((f) => f.audience === audience && f.plan === plan).map((f) => f.title);
+
+/* Basic: for every groomer. */
+export const BASIC_FEATURES = titles("all", "basic");
+/* Pro adds, for every groomer: */
+export const PRO_EXTRA_FEATURES = titles("all", "pro");
+/* Pro adds, for mobile groomers: */
+export const PRO_MOBILE_FEATURES = titles("mobile", "pro");
 
 export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
   basic: {

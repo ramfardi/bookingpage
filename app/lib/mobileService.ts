@@ -1,4 +1,4 @@
-import type { CustomerConfig } from "./customerConfig";
+import type { CustomerConfig, MobileZone, ScheduleDay } from "./customerConfig";
 
 /*
  * Mobile services (mainly mobile groomers).
@@ -215,6 +215,71 @@ export function travelBufferMinutes(t?: Pick<BookingTravel, "driveMinutes"> | nu
 export function publicMobile(mobile: CustomerConfig["mobile"]): CustomerConfig["mobile"] {
   if (!mobile) return mobile;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { baseAddress, baseLat, baseLon, baseLabel, ...rest } = mobile;
+  const { baseAddress, baseLat, baseLon, baseLabel, areaLat, areaLon, ...rest } = mobile;
+  // "Where we groom" map: only an approximate centre (2 decimals, about
+  // 1 km), and only when the owner chose to show it.
+  if (mobile.showArea && typeof baseLat === "number" && typeof baseLon === "number") {
+    return { ...rest, areaLat: Math.round(baseLat * 100) / 100, areaLon: Math.round(baseLon * 100) / 100 };
+  }
   return rest;
+}
+
+/* ---------------- zone days ---------------- */
+
+export const DEFAULT_ZONE_RADIUS = 5;
+
+/* Slots within this road distance of a neighbouring appointment are "nearby". */
+export const NEARBY_KM = 5;
+/* ...when that appointment ends / starts within this many minutes of the slot. */
+export const NEARBY_WINDOW_MINUTES = 90;
+
+export type ZoneMatch = { names: string[]; days: ScheduleDay[] };
+
+const DAY_ORDER: ScheduleDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/* Zones that can be used: a centre, a radius and at least one day. */
+export function activeZones(config?: Pick<CustomerConfig, "mobile"> | null): MobileZone[] {
+  return (config?.mobile?.zones ?? []).filter(
+    (z) =>
+      typeof z.lat === "number" &&
+      typeof z.lon === "number" &&
+      Number.isFinite(z.lat) &&
+      Number.isFinite(z.lon) &&
+      (z.days?.length ?? 0) > 0
+  );
+}
+
+/*
+ * The zones a client's location is in, and the days the groomer is there.
+ * null: no zones set up, or the client is in none of them (any working day).
+ */
+export function zoneMatch(
+  config: Pick<CustomerConfig, "mobile">,
+  point: { lat: number; lon: number }
+): ZoneMatch | null {
+  const unit = unitOf(config);
+  const hits = activeZones(config).filter((z) => {
+    const km = haversineKm(z.lat!, z.lon!, point.lat, point.lon);
+    const distance = unit === "mi" ? km / KM_PER_MILE : km;
+    return distance <= (Number(z.radius) > 0 ? Number(z.radius) : DEFAULT_ZONE_RADIUS);
+  });
+  if (!hits.length) return null;
+  const days = new Set(hits.flatMap((z) => z.days));
+  return { names: hits.map((z) => z.name), days: DAY_ORDER.filter((d) => days.has(d)) };
+}
+
+const DAY_NAMES: Record<ScheduleDay, string> = {
+  Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday",
+};
+
+/* ["Tue", "Thu"] -> "Tuesdays and Thursdays" */
+export function daysText(days: ScheduleDay[]): string {
+  const names = days.map((d) => `${DAY_NAMES[d]}s`);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/* Road distance (km) between two points, the same estimate as travel. */
+export function roadKmBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  return haversineKm(a.lat, a.lon, b.lat, b.lon) * ROAD_FACTOR;
 }

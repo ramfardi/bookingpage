@@ -4,7 +4,7 @@ import { Resend } from "resend";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
-import { ACTIVE_STATUSES, BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, formatPlanPrice } from "@/app/lib/petPlans";
+import { ACTIVE_STATUSES, BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, formatPlanPrice } from "@/app/lib/petPlans";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join } from "@/app/lib/email/template";
 import { planCheckoutUrl } from "@/app/lib/email/onboardingEmail";
 
@@ -60,6 +60,8 @@ export function trialEmail(kind: Kind, info: { business: string; siteId: string;
   e.steps(BASIC_FEATURES);
   e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
   e.steps(PRO_EXTRA_FEATURES);
+  e.subheading("Pro for mobile groomers: also includes");
+  e.steps(PRO_MOBILE_FEATURES);
   e.small("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Billing in your editor.");
   e.paragraph(
     join("Questions? Just reply to this email or write to ", link("support@simplebookme.com", "mailto:support@simplebookme.com"), ".")

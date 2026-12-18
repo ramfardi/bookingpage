@@ -366,10 +366,12 @@ const [petQuote, setPetQuote] =
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
 
-  // Mobile services (pet grooming): off until the owner turns it on.
+  // Mobile grooming (pet grooming): ON by default, every service mobile.
+  // Groomers with a fixed salon untick "I travel to clients".
   const [mobile, setMobile] = useState<NonNullable<CustomerConfig["mobile"]>>({
-    enabled: false,
+    enabled: true,
     services: [],
+    showArea: true,
   });
 
   /* ---------------- RESET ON TEMPLATE CHANGE ---------------- */

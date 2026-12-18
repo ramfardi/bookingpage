@@ -3,7 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { allServicesMobile, feeSummary, formatMoney, isMobileService, mobileEnabled } from "@/app/lib/mobileService";
+import ServiceAreaMap, { hasServiceArea } from "./ServiceAreaMap";
+import {
+  allServicesMobile,
+  daysText,
+  feeSummary,
+  formatMoney,
+  isMobileService,
+  mobileEnabled,
+  type ZoneMatch,
+} from "@/app/lib/mobileService";
+
+/* What the booking form learns from the client's address. */
+export type ClientLocation = { zone: ZoneMatch | null; point: { lat: number; lon: number } | null };
 
 /* Top of the booking form: tells clients the business comes to them. */
 export function MobileBanner({ customer }: { customer: CustomerConfig }) {
@@ -18,6 +30,8 @@ export function MobileBanner({ customer }: { customer: CustomerConfig }) {
           : "Services marked “we come to you” are done at your place. Pick one, then enter your address to see your travel fee."}{" "}
         {feeSummary(customer)}
       </p>
+      {/* Optional: approximate area + zone days on a map (mobile.showArea). */}
+      {hasServiceArea(customer) && <ServiceAreaMap customer={customer} />}
     </div>
   );
 }
@@ -46,6 +60,8 @@ type Estimate =
       currency: string;
       outOfRange: boolean;
       maxDistance: number | null;
+      zone?: ZoneMatch | null;
+      point?: { lat: number; lon: number };
     }
   | { status: "not_found" }
   | { status: "unknown" }
@@ -55,11 +71,14 @@ export default function MobileLocationField({
   siteId,
   customer,
   onDriveMinutes,
+  onLocation,
 }: {
   siteId: string | null;
   customer: CustomerConfig;
   /* The client's estimated drive time, so open times leave room for it. */
   onDriveMinutes: (minutes: number) => void;
+  /* Zone days + approximate point, for the time picker. */
+  onLocation?: (loc: ClientLocation | null) => void;
 }) {
   const [value, setValue] = useState("");
   const [estimate, setEstimate] = useState<Estimate | null>(null);
@@ -88,11 +107,17 @@ export default function MobileLocationField({
       if (!res.ok) throw new Error(json?.error || "Couldn't check this location.");
       setEstimate(json as Estimate);
       onDriveMinutes(json?.status === "ok" && !json.outOfRange ? Number(json.driveMinutes) || 0 : 0);
+      onLocation?.(
+        json?.status === "ok" && !json.outOfRange
+          ? { zone: json.zone ?? null, point: json.point ?? null }
+          : null
+      );
     } catch (error) {
       if (id !== latest.current) return;
       lastLookup.current = "";
       setEstimate({ status: "error", message: error instanceof Error ? error.message : "Couldn't check this location." });
       onDriveMinutes(0);
+      onLocation?.(null);
     } finally {
       if (id === latest.current) setLoading(false);
     }
@@ -150,6 +175,11 @@ export default function MobileLocationField({
             ) : (
               <strong>No travel fee</strong>
             )}
+          </p>
+        )}
+        {!loading && estimate?.status === "ok" && !estimate.outOfRange && estimate.zone && (
+          <p className="mt-1 font-medium text-teal-900">
+            📍 We&apos;re in {estimate.zone.names.join(" & ")} on {daysText(estimate.zone.days)}.
           </p>
         )}
         {!loading && estimate?.status === "ok" && estimate.outOfRange && (

@@ -1,5 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 import {
   EmailBuilder,
   SIMPLEBOOKME_THEME,
@@ -76,6 +76,9 @@ export function onboardingEmail(info: {
     e.steps(BASIC_FEATURES);
     e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
     e.steps(PRO_EXTRA_FEATURES);
+    e.subheading("Pro for mobile groomers: also includes");
+    e.steps(PRO_MOBILE_FEATURES);
+    e.small("Mobile grooming is on for your site. Set where you drive from, your travel fee and your zone days in the editor under Pet grooming tools → Mobile services. Have a salon instead? Just untick \"I travel to clients\".");
     e.small("No plan by the end of your trial? Your website stays online, and online booking pauses until you choose one. Optional tools such as deposits and mobile grooming are off until you turn them on in the editor.");
   }
 

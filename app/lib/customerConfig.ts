@@ -38,6 +38,16 @@ export type ScheduleDay =
   | "Sat"
   | "Sun";
 
+export type MobileZone = {
+  id: string;
+  name: string; // "Burnaby"
+  days: ScheduleDay[]; // days the groomer works there
+  lat?: number; // centre (from "Check" in the editor)
+  lon?: number;
+  label?: string; // what the centre address matched
+  radius?: number; // in the site's unit (km / mi); default 5
+};
+
 export type ScheduleConfig = {
   enabled: boolean;
   startHour: string; // "08:00"
@@ -109,6 +119,18 @@ export type CustomerConfig = {
     maxDistance?: number; // 0 / empty = no limit
     currency?: string; // "$"
     leaveNoticeMinutes?: number; // "time to leave" email this long before leaving
+
+    // Zone days: "Burnaby on Tue & Thu". Clients in a zone can only book
+    // on its days, so the groomer's day stays in one area.
+    zones?: MobileZone[];
+
+    // Show the groomer's approximate area (and zones) on the booking page.
+    showArea?: boolean;
+    areaLabel?: string; // e.g. "Based in Burnaby, serving Metro Vancouver"
+    // Public, approximate (about 1 km) centre of the area; derived from the
+    // private base when showArea is on (app/lib/mobileService.ts publicMobile).
+    areaLat?: number;
+    areaLon?: number;
   };
 
 instantQuote?: {

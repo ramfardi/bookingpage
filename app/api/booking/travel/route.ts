@@ -74,6 +74,13 @@ export async function POST(req: Request) {
       currency: result.travel.currency,
       outOfRange: result.estimate.outOfRange,
       maxDistance: Number(customer.mobile?.maxDistance) || null,
+      // Zone days ("we're in Burnaby on Tue & Thu") and an approximate point
+      // (the client's own location) for "we're nearby" time slots.
+      zone: result.zone,
+      point: {
+        lat: Math.round((result.travel.lat ?? 0) * 1000) / 1000,
+        lon: Math.round((result.travel.lon ?? 0) * 1000) / 1000,
+      },
     },
     { headers }
   );

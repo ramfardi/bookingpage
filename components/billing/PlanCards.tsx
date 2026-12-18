@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { PET_PLANS, TRIAL_DAYS, formatPlanPrice, type PetPlanKey } from "@/app/lib/petPlans";
+import { PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
  * Basic / Pro cards with what each includes. Used on /pet-grooming/pricing
@@ -61,6 +61,23 @@ export default function PlanCards({
                 </li>
               ))}
             </ul>
+            {pro && (
+              <>
+                <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <span aria-hidden="true">🚐</span> For mobile groomers
+                </p>
+                <ul className="mt-2 flex flex-col gap-2.5">
+                  {PRO_MOBILE_FEATURES.map((f) => (
+                    <li key={f} className="flex gap-2.5 text-[15px] text-slate-700">
+                      <span aria-hidden="true" className="font-bold text-teal-700">
+                        ✓
+                      </span>
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {pro && (
               <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
                 Your {TRIAL_DAYS}-day free trial includes everything in Pro.

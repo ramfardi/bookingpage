@@ -6,7 +6,8 @@ import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { activeDeposit } from "@/app/lib/deposit";
-import { isMobileService, type BookingTravel } from "@/app/lib/mobileService";
+import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileService";
+import { weekdayOf } from "@/app/lib/bookingSlots";
 import { lookupTravel } from "@/app/lib/mobileTravel";
 import { cleanPetType } from "@/app/lib/petType";
 import { getEntitlements } from "@/app/lib/plan";
@@ -497,6 +498,20 @@ const {
           },
           { status: 400 }
         );
+      }
+
+      // Zone days: a client in a zone can only book the days the groomer is there.
+      if (lookup.status === "ok" && lookup.zone) {
+        const day = weekdayOf(cleanDate);
+        if (!day || !lookup.zone.days.includes(day)) {
+          return Response.json(
+            {
+              error: `${customer.businessName || "The groomer"} is in your area (${lookup.zone.names.join(", ")}) on ${daysText(lookup.zone.days)}. Please choose one of those days.`,
+              code: "NOT_ZONE_DAY",
+            },
+            { status: 400 }
+          );
+        }
       }
 
       travel = lookup.travel;

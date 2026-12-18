@@ -8,6 +8,8 @@ import {
   estimateTravel,
   normalizeLocation,
   unitOf,
+  zoneMatch,
+  type ZoneMatch,
   type BookingTravel,
   type TravelEstimate,
 } from "@/app/lib/mobileService";
@@ -18,7 +20,13 @@ import {
  */
 
 export type TravelLookup =
-  | { status: "ok"; travel: BookingTravel; estimate: TravelEstimate; placeLabel: string }
+  | {
+      status: "ok";
+      travel: BookingTravel;
+      estimate: TravelEstimate;
+      placeLabel: string;
+      zone: ZoneMatch | null; // zone days for this client (null: any working day)
+    }
   | { status: "not_found" }
   // Map lookup down or no base set: booking still goes through with the
   // location text, and the owner works out the distance.
@@ -90,6 +98,7 @@ export async function lookupTravel(
     status: "ok",
     estimate,
     placeLabel: result.point.label,
+    zone: zoneMatch(customer, result.point),
     travel: {
       location,
       lat: Math.round(result.point.lat * 1e5) / 1e5,

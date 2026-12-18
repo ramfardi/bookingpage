@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/app/lib/supabase.server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { generateEditToken } from "@/app/lib/siteAccess";
+import { resolveBase } from "@/app/lib/mobileTravel";
 
 function sanitizeSubdomain(value: string) {
   return value
@@ -81,6 +82,12 @@ const site = (await req.json()) as CustomerConfig;
         { error: "Failed to create site" },
         { status: 500 }
       );
+    }
+
+    // Mobile groomers: look up "where you drive from" now, so distances and
+    // the booking-page area map work from the first visit (best-effort).
+    if (site.mobile?.enabled && site.mobile.baseAddress?.trim()) {
+      await resolveBase(site.siteId, site).catch((e) => console.error("Base lookup failed:", e));
     }
 
     return NextResponse.json({ siteId: site.siteId, editToken });

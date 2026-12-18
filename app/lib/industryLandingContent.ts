@@ -211,7 +211,7 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
     h1: "Fill your calendar without answering every text.",
     intro:
       "Pet parents get an instant price for their dog, pick an open slot and get a reminder when the next groom is due. They book you directly, with no marketplace in between.",
-    chips: ["Automatic rebook reminders", "Instant price estimates"],
+    chips: ["Zone days & route map for mobile groomers", "Automatic rebook reminders"],
     spotlight: {
       eyebrow: "Made for grooming",
       h2: "Two tools generic booking apps don't give groomers",

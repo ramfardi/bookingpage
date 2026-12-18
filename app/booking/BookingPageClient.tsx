@@ -9,7 +9,11 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
 import { activeDeposit } from "@/app/lib/deposit";
-import MobileLocationField, { MobileBanner, serviceOptionLabel } from "@/components/booking/MobileLocationField";
+import MobileLocationField, {
+  MobileBanner,
+  serviceOptionLabel,
+  type ClientLocation,
+} from "@/components/booking/MobileLocationField";
 import { isMobileService } from "@/app/lib/mobileService";
 
 type DirectBusinessContact = {
@@ -47,6 +51,8 @@ export default function BookingPage(props: HostConfigProps) {
 
   // Mobile service: the client's estimated drive time (from their location).
   const [driveMinutes, setDriveMinutes] = useState(0);
+  // Mobile: the client's zone days + approximate point (from their address).
+  const [clientLocation, setClientLocation] = useState<ClientLocation | null>(null);
 
   // Controlled service selection
   const [selectedService, setSelectedService] =
@@ -509,6 +515,7 @@ appointment_at: appointmentAt,
               siteId={customerKey}
               customer={customerConfig}
               onDriveMinutes={setDriveMinutes}
+              onLocation={setClientLocation}
             />
           )}
           {/* Date + open times (booked times are blocked) */}
@@ -517,6 +524,7 @@ appointment_at: appointmentAt,
             service={selectedService}
             refreshKey={slotRefresh}
             travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
+            location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
           />
 
           {/* Customer name */}

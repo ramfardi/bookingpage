@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import ZoneSettings from "./ZoneSettings";
+
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
   DEFAULT_LEAVE_NOTICE_MINUTES,
@@ -238,6 +240,8 @@ export default function MobileSettings({
               ))}
             </select>
           </div>
+
+          <ZoneSettings mobile={m} onChange={set} siteId={siteId} editToken={editToken} />
 
           {missingBase ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">

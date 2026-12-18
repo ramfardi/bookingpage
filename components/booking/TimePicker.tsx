@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatDuration } from "@/app/lib/bookingSlots";
+import { formatDuration, weekdayOf } from "@/app/lib/bookingSlots";
+import { daysText } from "@/app/lib/mobileService";
+import type { ScheduleDay } from "@/app/lib/customerConfig";
+import type { ClientLocation } from "./MobileLocationField";
 
 /*
  * Date + time fields for the booking form (submitted as preferred_date
@@ -19,7 +22,7 @@ type SlotsResponse =
   | {
       mode: "slots";
       durationMinutes: number;
-      slots: { time: string; available: boolean }[];
+      slots: { time: string; available: boolean; nearby?: boolean }[];
     }
   | {
       mode: "free";
@@ -45,28 +48,35 @@ export default function TimePicker({
   service,
   refreshKey = 0,
   travelMinutes = 0,
+  location = null,
 }: {
   siteId: string | null;
   service: string;
   refreshKey?: number; // bump to reload (e.g. after "time already booked")
   travelMinutes?: number; // mobile service: drive time blocked before the start
+  location?: ClientLocation | null; // mobile service: zone days + "we're nearby"
 }) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [data, setData] = useState<SlotsResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const zoneDays = location?.zone?.days ?? null;
+  const offZoneDay = Boolean(zoneDays && date && !zoneDays.includes(weekdayOf(date) as ScheduleDay));
+  const point = location?.point ?? null;
+
   useEffect(() => {
     setTime("");
     setData(null);
-    if (!siteId || !date || !service) return;
+    if (!siteId || !date || !service || offZoneDay) return;
 
     const controller = new AbortController();
     setLoading(true);
 
     fetch(
       `/api/booking/slots?siteId=${encodeURIComponent(siteId)}&date=${date}&service=${encodeURIComponent(service)}` +
-        (travelMinutes > 0 ? `&travel=${travelMinutes}` : ""),
+        (travelMinutes > 0 ? `&travel=${travelMinutes}` : "") +
+        (point ? `&lat=${point.lat}&lon=${point.lon}` : ""),
       { signal: controller.signal, cache: "no-store" }
     )
       .then((res) => (res.ok ? res.json() : null))
@@ -79,7 +89,8 @@ export default function TimePicker({
       });
 
     return () => controller.abort();
-  }, [siteId, date, service, refreshKey, travelMinutes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteId, date, service, refreshKey, travelMinutes, offZoneDay, point?.lat, point?.lon]);
 
   const slotsMode = data?.mode === "slots";
 
@@ -95,6 +106,14 @@ export default function TimePicker({
         className="w-full border rounded-xl p-3"
       />
 
+      {zoneDays && (
+        <p className={`rounded-xl p-3 text-sm ${offZoneDay ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900"}`}>
+          {offZoneDay
+            ? `We're not in your area that day. Please pick one of: ${daysText(zoneDays)}.`
+            : `📍 Your area's days: ${daysText(zoneDays)}.`}
+        </p>
+      )}
+
       {!service && date && (
         <p className="text-sm text-gray-500">Select a service to see open times.</p>
       )}
@@ -107,7 +126,13 @@ export default function TimePicker({
         </p>
       )}
 
-      {slotsMode && !loading ? (
+      {slotsMode && !loading && data.slots.some((s) => s.nearby) && (
+        <p className="text-sm text-emerald-800">
+          🚐 <strong>Nearby</strong> times: we&apos;re already close to you then, which keeps our route short.
+        </p>
+      )}
+
+      {offZoneDay ? null : slotsMode && !loading ? (
         <>
           {/* Submitted value; "required" makes the browser ask for a time. */}
           <input
@@ -139,11 +164,15 @@ export default function TimePicker({
                     time === slot.time
                       ? "border-indigo-600 bg-indigo-600 font-semibold text-white"
                       : slot.available
-                        ? "border-gray-300 hover:border-indigo-400"
+                        ? slot.nearby
+                          ? "border-emerald-400 bg-emerald-50 font-medium text-emerald-900 hover:border-emerald-600"
+                          : "border-gray-300 hover:border-indigo-400"
                         : "cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400 line-through"
                   }`}
                 >
+                  {slot.nearby && <span aria-hidden="true">🚐 </span>}
                   {displayTime(slot.time)}
+                  {slot.nearby && <span className="sr-only"> (we're nearby)</span>}
                   {!slot.available && <span className="sr-only"> (unavailable)</span>}
                 </button>
               ))}

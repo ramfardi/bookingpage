@@ -10,7 +10,13 @@ import {
   toTime,
   weekdayOf,
 } from "@/app/lib/bookingSlots";
-import { MAX_DRIVE_MINUTES, travelBufferMinutes } from "@/app/lib/mobileService";
+import {
+  MAX_DRIVE_MINUTES,
+  NEARBY_KM,
+  NEARBY_WINDOW_MINUTES,
+  roadKmBetween,
+  travelBufferMinutes,
+} from "@/app/lib/mobileService";
 
 /*
  * Server-side booking conflicts.
@@ -33,6 +39,8 @@ export type BusyInterval = {
   service: string;
   start: number; // epoch ms, including drive time before a mobile visit
   end: number;
+  appointmentStart: number; // epoch ms, without drive time
+  point?: { lat: number; lon: number }; // mobile visit location
 };
 
 type BusyRow = {
@@ -40,6 +48,8 @@ type BusyRow = {
   service: string | null;
   appointment_at: string;
   travel_minutes?: number | null;
+  client_lat?: number | null;
+  client_lon?: number | null;
 };
 
 async function loadBusyRows(siteId: string, fromIso: string, toIso: string) {
@@ -52,7 +62,7 @@ async function loadBusyRows(siteId: string, fromIso: string, toIso: string) {
       .lt("appointment_at", toIso)
       .limit(500);
 
-  const first = await query("event_uid, service, appointment_at, travel_minutes");
+  const first = await query("event_uid, service, appointment_at, travel_minutes, client_lat, client_lon");
   if (!first.error) return first;
   // travel_minutes not added yet (supabase/mobile_services.sql): keep blocking without it.
   return query("event_uid, service, appointment_at");
@@ -99,11 +109,17 @@ export async function getBusyIntervals(
     .filter((row) => row.event_uid !== excludeEventUID)
     .map((row) => {
       const start = new Date(row.appointment_at).getTime();
+      const lat = Number(row.client_lat);
+      const lon = Number(row.client_lon);
       return {
         eventUID: row.event_uid,
         service: String(row.service ?? ""),
         start: start - travelBufferMinutes({ driveMinutes: row.travel_minutes ?? 0 }) * MINUTE,
         end: start + getServiceDuration(customer, row.service) * MINUTE,
+        appointmentStart: start,
+        ...(row.client_lat != null && row.client_lon != null && Number.isFinite(lat) && Number.isFinite(lon)
+          ? { point: { lat, lon } }
+          : {}),
       };
     })
     .filter((b) => !Number.isNaN(b.start) && overlaps(b.start, b.end, fromMs, toMs));
@@ -153,7 +169,8 @@ export type DaySlots =
   | {
       mode: "slots";
       durationMinutes: number;
-      slots: { time: string; available: boolean }[];
+      // nearby: the groomer is already close by just before / after
+      slots: { time: string; available: boolean; nearby?: boolean }[];
     }
   | {
       mode: "free";
@@ -167,7 +184,8 @@ export async function getDaySlots(
   customer: CustomerConfig,
   date: string,
   service: string,
-  travelMinutes = 0 // mobile visit: the client's drive time (display only)
+  travelMinutes = 0, // mobile visit: the client's drive time (display only)
+  near?: { lat: number; lon: number } | null // mobile visit: the client's location
 ): Promise<DaySlots> {
   const buffer = travelBufferMinutes({ driveMinutes: travelMinutes }) * MINUTE;
   const durationMinutes = getServiceDuration(customer, service);
@@ -203,7 +221,19 @@ export async function getDaySlots(
       if (start === null) return { time, available: false };
       const end = start + durationMinutes * MINUTE;
       const taken = busy.some((b) => overlaps(b.start, b.end, start - buffer, end));
-      return { time, available: start > now && !taken };
+      const available = start > now && !taken;
+      // "We're nearby": another visit close by ends just before or starts just after.
+      const nearby =
+        available &&
+        Boolean(near) &&
+        busy.some(
+          (b) =>
+            b.point &&
+            (Math.abs(start - b.end) <= NEARBY_WINDOW_MINUTES * MINUTE ||
+              Math.abs(b.appointmentStart - end) <= NEARBY_WINDOW_MINUTES * MINUTE) &&
+            roadKmBetween(b.point, near!) <= NEARBY_KM
+        );
+      return nearby ? { time, available, nearby } : { time, available };
     }
   );
 

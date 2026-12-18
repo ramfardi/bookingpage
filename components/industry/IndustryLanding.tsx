@@ -1,6 +1,7 @@
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
+import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
 import {
   planSummary,
   pricingHref,
@@ -124,6 +125,9 @@ export default function IndustryLanding({
       {content.spotlight && (
         <Spotlight accent={accent} spotlight={content.spotlight} />
       )}
+
+      {/* Pet grooming: all features, mobile vs every groomer (app/lib/petPlans.ts) */}
+      {industry.slug === "pet-grooming" && <PetFeatureColumns pricingHref={pricingHref(industry)} />}
 
       {/* ================= WHY ================= */}
       <section className="border-y border-slate-200 bg-white">
