@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { templates } from "@/app/templates";
 import { petGrooming } from "@/app/templates/pet/grooming";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -93,6 +93,13 @@ function priceNumber(price?: string) {
 }
 
 type Step = "basic" | "content" | "services" | "booking" | "schedule" | "review";
+const STEPS: Step[] = ["basic", "content", "services", "booking", "schedule", "review"];
+
+/* Everything typed in setup, for "Save and finish later" and this
+ * device's autosave. Loose on purpose: old saves may miss newer fields. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SetupDraftData = { v: 1; templateId?: TemplateId; step?: Step; [key: string]: any };
+const AUTOSAVE_KEY = "sbm_setup_autosave";
 
 type WebsiteHealthItem = {
   id: string;
@@ -402,9 +409,154 @@ const [petQuote, setPetQuote] =
     showArea: true,
   });
 
+  /* ---------------- SAVE AND FINISH LATER ---------------- */
+  // Everything typed so far: kept on this device as they go, and saved
+  // on our server (with an emailed link) by "Save and finish later".
+
+  const [draftToken, setDraftToken] = useState<string | null>(null);
+  const [draftMessage, setDraftMessage] = useState<{ tone: "ok" | "error"; text: string; atButton?: boolean } | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  // Unfinished setup found on this device: offer to continue it.
+  const [localOffer, setLocalOffer] = useState<{ savedAt: number; data: SetupDraftData; token: string | null } | null>(null);
+  // Autosave starts once we know whether there's something to bring back.
+  const [draftChecked, setDraftChecked] = useState(false);
+  // Restoring a different business type: don't refill its default services.
+  const skipTemplateReset = useRef<TemplateId | null>(null);
+
+  const draftData: SetupDraftData = {
+    v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
+    branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
+    typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
+    petQuote, deposit, agreement, mobile,
+  };
+
+  function applyDraft(d: SetupDraftData) {
+    if (!d || typeof d !== "object") return;
+    if (d.templateId && templateOptions.some((o) => o.id === d.templateId)) {
+      if (d.templateId !== templateId) skipTemplateReset.current = d.templateId;
+      setTemplateId(d.templateId);
+    }
+    if (d.form) setForm({ ...form, ...d.form });
+    if (d.timeZone) setTimeZone(d.timeZone);
+    if (d.schedule) setSchedule(d.schedule);
+    if (d.testimonials) setTestimonials(d.testimonials);
+    if (d.contact) setContact({ ...contact, ...d.contact });
+    if (d.socialLinks) setSocialLinks(d.socialLinks);
+    if (d.branding) setBranding(d.branding);
+    if (typeof d.useDefaultHero === "boolean") setUseDefaultHero(d.useDefaultHero);
+    if (typeof d.useDefaultAbout === "boolean") setUseDefaultAbout(d.useDefaultAbout);
+    if (d.heroImage) setHeroImage(d.heroImage);
+    if (d.landing) setLanding(d.landing);
+    if (d.about) setAbout({ ...d.about, gallery: d.about.gallery ?? [] });
+    if (Array.isArray(d.services)) setServices(d.services);
+    if (typeof d.typeSubheader === "boolean") setTypeSubheader(d.typeSubheader);
+    if (typeof d.showPriceList === "boolean") setShowPriceList(d.showPriceList);
+    if (d.galleryCaptions) setGalleryCaptions(d.galleryCaptions);
+    if (d.booking) setBooking(d.booking);
+    if (d.instantQuote) setInstantQuote(d.instantQuote);
+    if (d.rebookReminder) setRebookReminder(d.rebookReminder);
+    if (d.petQuote) setPetQuote(d.petQuote);
+    if (d.deposit) setDeposit(d.deposit);
+    if (d.agreement) setAgreement(d.agreement);
+    if (d.mobile) setMobile(d.mobile);
+    if (d.step && STEPS.includes(d.step)) setStep(d.step);
+  }
+
+  // Opened from the emailed link (?draft=...), or unfinished on this device.
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("draft");
+    if (token) {
+      fetch(`/api/setup-draft?token=${encodeURIComponent(token)}`)
+        .then(async (res) => {
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.done) {
+            setDraftMessage({ tone: "ok", text: "This website was already created. Check your email for its links, or start a new one below." });
+          } else if (res.ok && json?.data) {
+            applyDraft(json.data);
+            setDraftToken(token);
+            setDraftMessage({ tone: "ok", text: "Welcome back! Everything you entered is here. Carry on where you left off." });
+          } else {
+            setDraftMessage({ tone: "error", text: json?.error || "This link has expired. Please start again." });
+          }
+        })
+        .catch(() => setDraftMessage({ tone: "error", text: "Couldn't load your saved setup. Please try the link again." }))
+        .finally(() => setDraftChecked(true));
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+      if (
+        saved?.data &&
+        (saved.industry ?? null) === industrySlug &&
+        Date.now() - Number(saved.savedAt) < 30 * 86_400_000 &&
+        (saved.data.form?.businessName || saved.data.form?.email)
+      ) {
+        setLocalOffer({ savedAt: Number(saved.savedAt), data: saved.data, token: saved.token ?? null });
+        return; // autosave waits for their answer
+      }
+    } catch {
+      // storage blocked
+    }
+    setDraftChecked(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep this device's copy up to date (after they've typed something).
+  const draftJson = JSON.stringify(draftData);
+  useEffect(() => {
+    if (!draftChecked || createdSiteId) return;
+    if (!form.businessName.trim() && !form.email.trim()) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          AUTOSAVE_KEY,
+          JSON.stringify({ savedAt: Date.now(), industry: industrySlug, token: draftToken, data: JSON.parse(draftJson) })
+        );
+      } catch {
+        // storage full or blocked
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftJson, draftChecked, draftToken, createdSiteId]);
+
+  async function saveForLater() {
+    setSavingDraft(true);
+    setDraftMessage(null);
+    try {
+      const res = await fetch("/api/setup-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: draftToken, email: form.email.trim(), step, industry: industrySlug, data: draftData }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.token) {
+        setDraftMessage({ tone: "error", text: json?.error || "Couldn't save. Please try again.", atButton: true });
+        return;
+      }
+      setDraftToken(json.token);
+      setDraftMessage({
+        tone: "ok",
+        text: json.emailed
+          ? `Saved! We emailed a link to ${form.email.trim()}. Open it any time to finish where you left off. You can close this page.`
+          : "Saved! Use the link we already emailed you to come back.",
+        atButton: true,
+      });
+    } catch {
+      setDraftMessage({ tone: "error", text: "Couldn't save. Please check your connection and try again.", atButton: true });
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
   /* ---------------- RESET ON TEMPLATE CHANGE ---------------- */
 
 useEffect(() => {
+  // Restored from a saved setup: keep its services and texts.
+  if (skipTemplateReset.current === templateId) {
+    skipTemplateReset.current = null;
+    return;
+  }
   setLanding(template.defaultData.landing);
 
   setHeroImage(template.defaultData.heroImage);
@@ -990,6 +1142,20 @@ const activationUrl =
 */
 
 
+// Site created: close the saved setup (cancels tomorrow's reminder).
+try {
+  localStorage.removeItem(AUTOSAVE_KEY);
+} catch {
+  // storage blocked
+}
+if (draftToken) {
+  fetch("/api/setup-draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "complete", token: draftToken }),
+  }).catch(() => {});
+}
+
 try {
   const emailRes = await fetch("/api/send-website-links", {
     method: "POST",
@@ -1272,6 +1438,56 @@ if (createdSiteId && createdSubdomain) {
       <StepIndicator />
 
       {/* BASIC */}
+      {localOffer && (
+        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <p className="font-medium">
+            You have an unfinished setup
+            {localOffer.data.form?.businessName ? ` for ${localOffer.data.form.businessName}` : ""} from{" "}
+            {new Date(localOffer.savedAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={`${accent.bg} rounded-md px-4 py-2 text-white`}
+              onClick={() => {
+                applyDraft(localOffer.data);
+                if (localOffer.token) setDraftToken(localOffer.token);
+                setLocalOffer(null);
+                setDraftChecked(true);
+              }}
+            >
+              Continue where I left off
+            </button>
+            <button
+              type="button"
+              className="rounded-md border border-emerald-300 bg-white px-4 py-2"
+              onClick={() => {
+                try {
+                  localStorage.removeItem(AUTOSAVE_KEY);
+                } catch {
+                  // storage blocked
+                }
+                setLocalOffer(null);
+                setDraftChecked(true);
+              }}
+            >
+              Start over
+            </button>
+          </div>
+        </div>
+      )}
+
+      {draftMessage && !draftMessage.atButton && (
+        <div
+          role="status"
+          className={`mb-6 rounded-xl border p-4 text-sm ${
+            draftMessage.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          {draftMessage.text}
+        </div>
+      )}
+
       {step === "basic" && (
         <section className="space-y-6">
           <h2 className="text-xl font-semibold">Basic information</h2>
@@ -2525,6 +2741,32 @@ if (createdSiteId && createdSubdomain) {
           </button>
         )}
       </div>
+
+      {/* Past the first step with an email: save and get a link to finish later */}
+      {step !== "basic" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && (
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            onClick={saveForLater}
+            disabled={savingDraft}
+            className="rounded-md border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+          >
+            {savingDraft ? "Saving…" : "💾 Save and finish later"}
+          </button>
+          {draftMessage?.atButton ? (
+            <p
+              role="status"
+              className={`mx-auto mt-3 max-w-md rounded-lg border p-3 text-sm ${
+                draftMessage.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"
+              }`}
+            >
+              {draftMessage.text}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-gray-500">We&apos;ll email you a link to pick up right here.</p>
+          )}
+        </div>
+      )}
       </div>
     </>
   );

@@ -3,6 +3,7 @@ import { supabaseServer } from "@/app/lib/supabase.server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { generateEditToken } from "@/app/lib/siteAccess";
 import { resolveBase } from "@/app/lib/mobileTravel";
+import { completeDrafts } from "@/app/lib/setupDrafts";
 
 function sanitizeSubdomain(value: string) {
   return value
@@ -89,6 +90,12 @@ const site = (await req.json()) as CustomerConfig;
     if (site.mobile?.enabled && site.mobile.baseAddress?.trim()) {
       await resolveBase(site.siteId, site).catch((e) => console.error("Base lookup failed:", e));
     }
+
+    // "Save and finish later": close their saved setups and cancel the
+    // next-day reminder (best-effort; the page also closes it by link).
+    await completeDrafts({ email: site.email?.bookingNotifications }).catch((e) =>
+      console.error("Closing setup drafts failed:", e)
+    );
 
     return NextResponse.json({ siteId: site.siteId, editToken });
   } catch (err) {
