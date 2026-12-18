@@ -21,6 +21,7 @@ import { isMobileService } from "@/app/lib/mobileService";
 import { joinCombo, selectedFromParam } from "@/app/lib/serviceCombo";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice } from "@/app/lib/servicePrice";
+import { smsPlatformOn } from "@/components/pet/SmsSettings";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -213,6 +214,9 @@ appointment_at: appointmentAt,
 
   customer_phone:
     formData.get("customer_phone"),
+
+  // "Text me a reminder" (only shown when the site sends texts).
+  sms_consent: formData.get("sms_consent") === "on",
 
   // Grooming policy (when the groomer has one)
   agreement: formData.get("agreement"),
@@ -683,6 +687,20 @@ appointment_at: appointmentAt,
               className="w-full border rounded-xl p-3"
             />
           )}
+
+          {/* Automatic text reminder (Pro sites that switched it on) */}
+          {customerConfig.templateId === "pet" &&
+            customerConfig.sms?.autoReminders === true &&
+            customerConfig.entitlements?.autoTexts === true &&
+            smsPlatformOn() && (
+              <label className="-mt-1 flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" name="sms_consent" defaultChecked className="mt-1" />
+                <span>
+                  Text me a reminder the day before{" "}
+                  <span className="text-gray-500">(add your mobile number above; reply STOP anytime)</span>
+                </span>
+              </label>
+            )}
 
           {/* Grooming policy: "I agree" (when the groomer has one) */}
           <AgreementCheckbox customer={customerConfig} />

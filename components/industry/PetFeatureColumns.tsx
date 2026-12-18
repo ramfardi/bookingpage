@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PET_FEATURES, PET_PLANS, formatPlanPrice, type FeatureAudience } from "@/app/lib/petPlans";
+import { PET_PLANS, formatPlanPrice, visibleFeatures, type FeatureAudience } from "@/app/lib/petPlans";
 
 /*
  * /pet-grooming landing page: every feature, split into "for mobile
@@ -54,7 +54,7 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
                 <p className="mt-1 text-base text-slate-600">{col.intro}</p>
               </div>
               <ul className="flex flex-col gap-4">
-                {PET_FEATURES.filter((f) => f.audience === col.audience).map((f) => (
+                {visibleFeatures().filter((f) => f.audience === col.audience).map((f) => (
                   <li key={f.title} className="flex gap-3">
                     <span aria-hidden="true" className="mt-0.5 font-bold text-teal-700">
                       ✓
@@ -63,6 +63,7 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
                       <p className="font-semibold text-slate-900">
                         {f.title}
                         {f.plan === "pro" && <ProBadge />}
+                        {f.plan === "proplus" && <ProBadge label="Pro Plus" />}
                         {f.isNew && (
                           <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide text-amber-800">
                             New
@@ -88,10 +89,10 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
   );
 }
 
-function ProBadge() {
+function ProBadge({ label = "Pro" }: { label?: string }) {
   return (
     <span className="ml-1.5 rounded-full bg-teal-700 px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide text-white">
-      Pro
+      {label}
     </span>
   );
 }

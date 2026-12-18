@@ -6,7 +6,7 @@ import { getSupabase } from "@/app/lib/supabase";
 import { PET_PLANS, isPetPlanKey, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
- * Stripe subscriptions for pet grooming sites (Basic / Pro).
+ * Stripe subscriptions for pet grooming sites (Basic / Pro / Pro Plus).
  *
  * - Checkout: /api/billing/checkout creates a subscription Checkout
  *   session tagged with the site (metadata + client_reference_id), with
@@ -32,7 +32,7 @@ export function priceIdFor(plan: PetPlanKey): string | null {
 
 export function planForPriceId(priceId?: string | null): PetPlanKey | null {
   if (!priceId) return null;
-  for (const key of ["basic", "pro"] as const) {
+  for (const key of ["basic", "pro", "proplus"] as const) {
     if (priceIdFor(key) === priceId) return key;
   }
   return null;

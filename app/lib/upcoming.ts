@@ -8,6 +8,7 @@ import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { normalizeEmail } from "@/app/lib/clients";
 import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
+import { vaccineAlert } from "@/app/lib/vaccines";
 
 /*
  * Upcoming tab in the editor: confirmed appointments that haven't
@@ -41,6 +42,8 @@ export type UpcomingAppointment = {
   depositPaid: boolean;
   seriesId: string | null; // repeats (recurring appointments)
   recurrenceWeeks: number | null;
+  // Vaccination expired by the visit day / expiring soon (client profile).
+  vaccineAlert: { level: "expired" | "soon"; text: string } | null;
 };
 
 export type UpcomingList = {
@@ -148,6 +151,7 @@ export async function getUpcoming(
       depositPaid: Boolean(r.deposit_paid),
       seriesId: (r.series_id as string | null) ?? null,
       recurrenceWeeks: r.recurrence_weeks == null ? null : Number(r.recurrence_weeks),
+      vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, timeZone ? start.date : String(r.appointment_date ?? start.date)),
     });
   }
 

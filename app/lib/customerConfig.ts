@@ -157,6 +157,8 @@ instantQuote?: {
     invoiceEmail?: boolean;
     invoiceLink?: string;
     payInstructions?: string; // e.g. "Interac e-Transfer to pay@happypaws.ca"
+    // Sales taxes added to invoices, e.g. [{ name: "GST", rate: 5 }] (app/lib/taxes.ts).
+    taxes?: { name: string; rate: number }[];
   };
 
   // Digital agreement (grooming policy) clients accept when booking (app/lib/agreement.ts).
@@ -194,6 +196,12 @@ contact?: {
   // Keep the street address private: no map, no address on the site,
   // and it's left out of the public config (app/lib/siteAccess.ts).
   hideAddress?: boolean;
+};
+
+// Text reminders (app/lib/sms.ts). Off: one-tap texts from the groomer's
+// own phone. On (Pro): automatic reminder text the day before.
+sms?: {
+  autoReminders?: boolean;
 };
 
 // Homepage sections the owner can switch off.

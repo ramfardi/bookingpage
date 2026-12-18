@@ -107,7 +107,7 @@ async function sendAdminAlert(a: {
   plan: ReturnType<typeof computeEntitlements>;
 }) {
   const planName =
-    a.plan.source === "trial" ? "Free trial (Pro cap)" : a.plan.plan === "pro" ? "Pro" : a.plan.plan === "basic" ? "Basic" : "No plan";
+    a.plan.source === "trial" ? "Free trial (Pro cap)" : a.plan.plan === "proplus" ? "Pro Plus" : a.plan.plan === "pro" ? "Pro" : a.plan.plan === "basic" ? "Basic" : "No plan";
   const text = [
     `${a.business} has used ${a.count} of ${a.cap} emails this month (${Math.round((a.count / a.cap) * 100)}%, ${a.month}).`,
     "",

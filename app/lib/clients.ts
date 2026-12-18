@@ -3,6 +3,8 @@ import "server-only";
 import { getSupabase } from "@/app/lib/supabase";
 import { cleanPetType, type PetType } from "@/app/lib/petType";
 import { cleanPhone } from "@/app/lib/phone";
+import { cleanVaccines, earliestExpiry } from "@/app/lib/vaccines";
+import { NO_EMAIL_DOMAIN, type ImportClient } from "@/app/lib/csvImport";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -42,7 +44,8 @@ export type ClientPet = {
   temperament: string | null;
   allergies: string | null;
   preferred_cut: string | null;
-  vaccination_expiry: string | null; // YYYY-MM-DD
+  vaccination_expiry: string | null; // YYYY-MM-DD (earliest of vaccines)
+  vaccines?: { name: string; expires: string }[]; // supabase/sms_vaccines.sql
   notes: string | null;
   species?: string | null; // dog / cat / other (supabase/route_map.sql)
 };
@@ -217,7 +220,10 @@ export async function savePet(siteId: string, email: string, pet: Record<string,
   const name = text(pet.name, 60);
   if (!name) throw new Error("Pet name is required.");
 
-  const expiry = String(pet.vaccination_expiry ?? "").trim();
+  // Vaccination records; the earliest date also goes in vaccination_expiry.
+  const vaccines = cleanVaccines(pet.vaccines);
+  const legacyExpiry = String(pet.vaccination_expiry ?? "").trim();
+  const expiry = vaccines.length ? earliestExpiry(vaccines)! : legacyExpiry;
   const fields = {
     name,
     breed: text(pet.breed, 80),
@@ -238,9 +244,14 @@ export async function savePet(siteId: string, email: string, pet: Record<string,
       ? supabase.from("client_pets").update({ ...fields, ...extra }).eq("id", id).eq("site_id", siteId)
       : supabase.from("client_pets").insert({ ...fields, ...extra, site_id: siteId, client_email: normalizeEmail(email) });
 
-  let result = await write(species ? { species } : {});
-  // species column not added yet (supabase/route_map.sql): save the rest.
-  if (result.error && species && /species/i.test(result.error.message)) result = await write({});
+  const extra: Record<string, unknown> = { ...(species ? { species } : {}), ...(Array.isArray(pet.vaccines) ? { vaccines } : {}) };
+  let result = await write(extra);
+  // Columns not added yet (supabase/route_map.sql, sms_vaccines.sql): save the rest.
+  if (result.error && /species|vaccines/i.test(result.error.message)) {
+    if (/vaccines/i.test(result.error.message)) delete extra.vaccines;
+    if (/species/i.test(result.error.message)) delete extra.species;
+    result = await write(extra);
+  }
   check(result, id ? "update pet" : "add pet");
 }
 
@@ -279,16 +290,24 @@ export async function recordClientPhone(input: {
   clientEmail: string;
   clientName?: string | null;
   phone: unknown;
+  smsConsent?: boolean; // ticked "Text me a reminder" (supabase/sms_vaccines.sql)
 }) {
   const phone = cleanPhone(input.phone);
   if (!phone) return;
-  await supabase
+  const { error: phoneError } = await supabase
     .from("booking_appointments")
-    .update({ customer_phone: phone })
+    .update({ customer_phone: phone, ...(input.smsConsent ? { sms_consent: true } : {}) })
     .eq("event_uid", input.eventUID)
     .eq("site_id", input.siteId);
+  // sms_consent column not added yet: save the phone anyway.
+  if (phoneError && input.smsConsent && /sms_consent/i.test(phoneError.message)) {
+    await supabase.from("booking_appointments").update({ customer_phone: phone }).eq("event_uid", input.eventUID).eq("site_id", input.siteId);
+  }
 
   const email = normalizeEmail(input.clientEmail);
+  await adoptPhoneOnlyClient(input.siteId, email, phone).catch((error) =>
+    console.error("Merging imported phone-only client failed:", error)
+  );
   const { data: profile } = await supabase
     .from("client_profiles")
     .select("phone")
@@ -372,4 +391,149 @@ export async function recordAppointmentPet(input: {
   } else if (input.petType && "species" in existing[0] && !existing[0].species) {
     await supabase.from("client_pets").update({ species: input.petType }).eq("id", existing[0].id);
   }
+}
+
+/* =====================================================
+   Import from CSV (Clients tab -> Import)
+===================================================== */
+
+const MAX_IMPORT = 500; // per request; the browser sends batches
+
+/*
+ * Merge imported clients into the groomer's profiles. Never overwrites
+ * what's already there: fills empty name / phone, adds new notes, adds
+ * pets that aren't on the profile yet (and vaccines to pets without any).
+ */
+export async function importClients(siteId: string, input: unknown) {
+  const list = (Array.isArray(input) ? input : []).slice(0, MAX_IMPORT) as ImportClient[];
+  const clients = list
+    .map((c) => ({
+      email: normalizeEmail(String(c?.email ?? "")).slice(0, 200),
+      name: text(c?.name, 100),
+      phone: cleanPhone(c?.phone),
+      notes: text(c?.notes, 4000),
+      pets: (Array.isArray(c?.pets) ? c.pets : []).slice(0, 10).map((p) => ({
+        name: text(p?.name, 60),
+        species: ["dog", "cat", "other"].includes(String(p?.species)) ? String(p.species) : null,
+        breed: text(p?.breed, 80),
+        vaccines: cleanVaccines(p?.vaccines),
+      })),
+    }))
+    .filter((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email));
+  if (!clients.length) return { clients: 0, newClients: 0, pets: 0 };
+
+  const emails = clients.map((c) => c.email);
+  const [profiles, pets] = await Promise.all([
+    supabase.from("client_profiles").select("client_email, client_name, phone, notes").eq("site_id", siteId).in("client_email", emails),
+    supabase.from("client_pets").select("*").eq("site_id", siteId).in("client_email", emails),
+  ]);
+  const profileBy = new Map((check(profiles, "profiles") ?? []).map((p) => [p.client_email as string, p]));
+  const existingPets = (check(pets, "pets") ?? []) as (ClientPet & { client_email: string })[];
+
+  const now = new Date().toISOString();
+  const upserts = clients.map((c) => {
+    const old = profileBy.get(c.email);
+    const notes = old?.notes
+      ? c.notes && !String(old.notes).includes(c.notes)
+        ? `${old.notes}\n${c.notes}`.slice(0, 4000)
+        : old.notes
+      : c.notes;
+    return {
+      site_id: siteId,
+      client_email: c.email,
+      client_name: old?.client_name || c.name,
+      phone: old?.phone || c.phone,
+      notes,
+      updated_at: now,
+    };
+  });
+  check(await supabase.from("client_profiles").upsert(upserts, { onConflict: "site_id,client_email" }), "import profiles");
+
+  const newPets: Record<string, unknown>[] = [];
+  const vaccineUpdates: { id: string; vaccines: { name: string; expires: string }[] }[] = [];
+  for (const c of clients) {
+    for (const p of c.pets) {
+      if (!p.name) continue;
+      const same = existingPets.find((e) => e.client_email === c.email && e.name.toLowerCase() === p.name!.toLowerCase());
+      if (same) {
+        if (p.vaccines.length && !cleanVaccines(same.vaccines).length && !same.vaccination_expiry) {
+          vaccineUpdates.push({ id: same.id, vaccines: p.vaccines });
+        }
+        continue;
+      }
+      if (newPets.some((n) => n.client_email === c.email && String(n.name).toLowerCase() === p.name!.toLowerCase())) continue;
+      newPets.push({
+        site_id: siteId,
+        client_email: c.email,
+        name: p.name,
+        breed: p.breed,
+        vaccination_expiry: earliestExpiry(p.vaccines),
+        ...(p.species ? { species: p.species } : {}),
+        ...(p.vaccines.length ? { vaccines: p.vaccines } : {}),
+      });
+    }
+  }
+
+  if (newPets.length) {
+    let result = await supabase.from("client_pets").insert(newPets);
+    // Optional columns not added yet: insert without them.
+    if (result.error && /species|vaccines/i.test(result.error.message)) {
+      result = await supabase.from("client_pets").insert(
+        newPets.map(({ species, vaccines, ...rest }) => (void species, void vaccines, rest))
+      );
+    }
+    check(result, "import pets");
+  }
+  for (const u of vaccineUpdates) {
+    await supabase
+      .from("client_pets")
+      .update({ vaccines: u.vaccines, vaccination_expiry: earliestExpiry(u.vaccines) })
+      .eq("id", u.id)
+      .eq("site_id", siteId);
+  }
+
+  return {
+    clients: clients.length,
+    newClients: clients.filter((c) => !profileBy.has(c.email)).length,
+    pets: newPets.length,
+  };
+}
+
+/*
+ * A client imported with only a phone number books with their email:
+ * move their imported profile (notes, pets) to the real email.
+ */
+async function adoptPhoneOnlyClient(siteId: string, email: string, phone: string) {
+  if (email.endsWith(NO_EMAIL_DOMAIN)) return;
+  const standIn = `phone-${phone.replace(/\D/g, "")}${NO_EMAIL_DOMAIN}`;
+  const { data: old } = await supabase
+    .from("client_profiles")
+    .select("client_name, phone, notes")
+    .eq("site_id", siteId)
+    .eq("client_email", standIn)
+    .maybeSingle();
+  if (!old) return;
+
+  const { data: real } = await supabase
+    .from("client_profiles")
+    .select("client_name, phone, notes")
+    .eq("site_id", siteId)
+    .eq("client_email", email)
+    .maybeSingle();
+
+  if (real) {
+    await supabase
+      .from("client_profiles")
+      .update({
+        client_name: real.client_name || old.client_name,
+        phone: real.phone || old.phone,
+        notes: [real.notes, old.notes].filter(Boolean).join("\n").slice(0, 4000) || null,
+      })
+      .eq("site_id", siteId)
+      .eq("client_email", email);
+    await supabase.from("client_profiles").delete().eq("site_id", siteId).eq("client_email", standIn);
+  } else {
+    await supabase.from("client_profiles").update({ client_email: email }).eq("site_id", siteId).eq("client_email", standIn);
+  }
+  await supabase.from("client_pets").update({ client_email: email }).eq("site_id", siteId).eq("client_email", standIn);
 }

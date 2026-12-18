@@ -31,6 +31,7 @@ type Appointment = {
   clientEmail: string;
   phone: string | null;
   petName: string | null;
+  vaccineAlert?: { level: "expired" | "soon"; text: string } | null;
   petType: PetType;
   location: string | null;
   servicePrice: number | null;
@@ -236,6 +237,11 @@ export default function UpcomingPanel({
                                 )}
                               </p>
                               {a.location && <p className="mt-0.5 truncate text-xs text-gray-500">📍 {a.location}</p>}
+                              {a.vaccineAlert && (
+                                <p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${a.vaccineAlert.level === "expired" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
+                                  💉 {a.vaccineAlert.text}
+                                </p>
+                              )}
                             </div>
 
                             <div className="text-right text-sm">

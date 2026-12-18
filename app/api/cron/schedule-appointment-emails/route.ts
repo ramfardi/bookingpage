@@ -8,6 +8,7 @@ import { scheduleDueRebookReminders } from "@/app/lib/rebookReminders";
 import { sendTrialEmails } from "@/app/lib/trialEmails";
 import { extendAllSeries } from "@/app/lib/recurring";
 import { getSupabase } from "@/app/lib/supabase";
+import { scheduleDueSmsReminders } from "@/app/lib/sms";
 
 const supabase = getSupabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -182,8 +183,22 @@ export async function GET(request: Request) {
     recurring = { error: error instanceof Error ? error.message : String(error) };
   }
 
+  /*
+   * Automatic text reminders that came within Twilio's scheduling window.
+   * Isolated like the others; does nothing until Twilio is set up.
+   */
+  let sms: Awaited<ReturnType<typeof scheduleDueSmsReminders>> | { error: string } = { error: "not run" };
+
+  try {
+    sms = await scheduleDueSmsReminders();
+  } catch (error) {
+    console.error("Daily text reminder error:", error);
+    sms = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
+    sms,
     trial,
     recurring,
     checkedAt: now.toISOString(),

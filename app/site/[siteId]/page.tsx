@@ -11,6 +11,7 @@ import { generateSeo } from "@/app/lib/generateSeo";
 import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
+import SmsSettings from "@/components/pet/SmsSettings";
 import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
@@ -1511,6 +1512,11 @@ const galleryImages = (
       <AgreementSettings
         agreement={customer.agreement}
         onChange={(agreement) => setCustomer({ ...customer, agreement })}
+      />
+      <SmsSettings
+        sms={customer.sms}
+        hasProPlus={customer.entitlements?.autoTexts === true}
+        onChange={(sms) => setCustomer({ ...customer, sms })}
       />
     </div>
     {siteId && editToken && (

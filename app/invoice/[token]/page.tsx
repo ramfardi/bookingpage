@@ -33,7 +33,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ token:
     );
   }
 
-  const { customer, row, invoice, items, stripe, currency, ownLink, instructions } = data;
+  const { customer, row, invoice, items, stripe, currency, ownLink, instructions, taxes } = data;
   const when = new Date(String(row.appointment_at)).toLocaleString("en-US", {
     weekday: "short",
     month: "short",
@@ -56,6 +56,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ token:
         <InvoiceEditor
           token={token}
           initialItems={items}
+          taxes={taxes}
           initialNote={invoice?.note ?? ""}
           status={invoice?.status ?? "draft"}
           currency={currency}

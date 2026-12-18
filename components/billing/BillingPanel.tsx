@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
-import type { Entitlements, PetPlanKey } from "@/app/lib/petPlans";
+import { PET_PLANS, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
  * Billing in the website editor (pet grooming): current plan / trial,
@@ -92,13 +92,13 @@ export default function BillingPanel({
   if (ent) {
     if (subscribed && ent.status === "past_due") {
       status = {
-        title: `${ent.plan === "pro" ? "Pro" : "Basic"} plan · payment failed`,
+        title: `${PET_PLANS[ent.plan ?? "basic"].name} plan · payment failed`,
         body: "Stripe is retrying your card. Please update it in Manage subscription to keep your plan.",
         tone: "border-amber-300 bg-amber-50 text-amber-900",
       };
     } else if (subscribed) {
       status = {
-        title: `${ent.plan === "pro" ? "Pro" : "Basic"} plan`,
+        title: `${PET_PLANS[ent.plan ?? "basic"].name} plan`,
         body: ent.cancelAtPeriodEnd
           ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
           : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime in Manage subscription.`,
@@ -168,7 +168,7 @@ export default function BillingPanel({
                       onClick={openPortal}
                       className="block w-full rounded-xl border border-teal-700 px-5 py-3 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50"
                     >
-                      Switch to {plan === "pro" ? "Pro" : "Basic"}
+                      Switch to {PET_PLANS[plan].name}
                     </button>
                   )
                 ) : (
@@ -182,7 +182,7 @@ export default function BillingPanel({
                         : "border border-teal-700 text-teal-800 hover:bg-teal-50"
                     }`}
                   >
-                    Choose {plan === "pro" ? "Pro" : "Basic"}
+                    Choose {PET_PLANS[plan].name}
                   </a>
                 )
               }

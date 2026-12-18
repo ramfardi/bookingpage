@@ -1,0 +1,97 @@
+PRO PLUS + AUTOMATIC TEXT REMINDERS: SETUP CHECKLIST
+=====================================================
+
+What it is
+----------
+- Pro Plus = everything in Pro + an automatic reminder text the day before
+  each visit (to clients who tick "Text me a reminder" when booking).
+- Pro keeps the free one-tap texts from the groomer's own phone.
+- Until you do the steps below, NOTHING changes on the live site:
+  Pro Plus is hidden everywhere, and no texts are sent.
+
+You can do part A any time. Parts B-E only when you're ready to sell Pro Plus.
+
+
+A. SUPABASE (run once, SQL Editor -> New query -> paste -> Run)
+---------------------------------------------------------------
+1. supabase/sms_vaccines.sql   (if not run already: text-reminder columns,
+                                text log, vaccine records)
+2. supabase/pro_plus.sql       (lets a site's plan be "proplus")
+
+
+B. TWILIO (sends the texts)
+---------------------------
+1. Sign up at twilio.com, then Upgrade the account (add a prepaid balance,
+   e.g. $20 USD). Trial accounts can only text verified numbers.
+2. Phone Numbers -> Buy a number -> Country: Canada -> tick "SMS"
+   -> pick a local number (about $1.15 USD / month).
+   (A TextNow number can't be used.)
+3. Messaging -> Services -> Create Messaging Service
+   - Name: SimpleBookMe reminders
+   - Use case: "Notify my users"
+   - Sender Pool -> Add Senders -> Phone Number -> the number from step 2
+   - Leave "Opt-Out Management" on (handles STOP / START replies)
+4. Copy these three values:
+   - Account SID          (Console home page, starts with AC...)
+   - Auth Token           (Console home page, click "show")
+   - Messaging Service SID (Messaging -> Services, starts with MG...)
+
+
+C. STRIPE (the Pro Plus price)
+------------------------------
+1. Products -> Add product: "SimpleBookMe Pro Plus"
+2. Recurring, monthly, USD, your price (e.g. 15.99 or 19.99).
+   Add a CAD currency option with the same number, like your Pro price.
+3. Copy the Price ID (starts with price_...).
+   Nothing else to change in Stripe: the existing webhook already handles it.
+
+
+D. VERCEL (Project -> Settings -> Environment Variables, Production)
+--------------------------------------------------------------------
+Texts (Twilio):
+  TWILIO_ACCOUNT_SID            = AC...            (from B4)
+  TWILIO_AUTH_TOKEN             = ...              (from B4, keep secret)
+  TWILIO_MESSAGING_SERVICE_SID  = MG...            (from B4)
+  NEXT_PUBLIC_SMS_REMINDERS     = on               (shows the text options)
+  SMS_MONTHLY_CAP               = 150              (optional; texts per site per month)
+
+Pro Plus plan:
+  STRIPE_PRICE_PET_PRO_PLUS     = price_...        (from C3)
+  NEXT_PUBLIC_PRO_PLUS_PRICE    = 15.99            (the price shown; must match Stripe)
+  NEXT_PUBLIC_PRO_PLUS          = on               (shows Pro Plus on Billing / pricing)
+
+Then REDEPLOY (Deployments -> ... -> Redeploy). The NEXT_PUBLIC_ values
+only take effect after a new build.
+
+
+E. TEST WITH YOUR OWN PHONE
+---------------------------
+1. On a test pet-grooming site, open Billing -> Choose / Switch to Pro Plus
+   (use a Stripe test card or a 100% promo code).
+2. Editor -> Text reminders -> "Automatic reminder the day before" -> Save.
+3. Book an appointment on that site 2+ days ahead with YOUR mobile number,
+   keep "Text me a reminder" ticked, and confirm it from the email.
+4. Twilio -> Monitor -> Logs -> Messaging: you should see it "Scheduled"
+   for 24 hours before the appointment.
+   (Booked for tomorrow? It's sent right away instead.)
+5. Cancel the appointment: the scheduled text should show "Canceled".
+
+
+Switches
+--------
+- Stop ALL new texts:                SMS_REMINDERS = off   (redeploy; texts already scheduled
+                                     in Twilio still go out unless you cancel them there)
+- Hide the text options again:       NEXT_PUBLIC_SMS_REMINDERS = off  (redeploy)
+- Hide Pro Plus from sale again:     NEXT_PUBLIC_PRO_PLUS = off       (redeploy;
+                                     existing Pro Plus customers still see their plan)
+- Change the price later:            new Stripe price -> update STRIPE_PRICE_PET_PRO_PLUS
+                                     and NEXT_PUBLIC_PRO_PLUS_PRICE -> redeploy.
+                                     Existing subscribers stay on their old Stripe price
+                                     unless you move them in Stripe.
+
+
+Costs to expect (Canada, check twilio.com/en-us/sms/pricing/ca)
+---------------------------------------------------------------
+- Number: about $1.15 USD / month (one number for all groomers)
+- Each text: about 2-4.5 cents USD (Twilio fee + carrier fee)
+- A busy groomer (100-150 texts / month): about $2-7 USD / month

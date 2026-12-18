@@ -1,0 +1,73 @@
+"use client";
+
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { proPlusOffered } from "@/app/lib/petPlans";
+
+/*
+ * Editor: how clients get text reminders. Switch any time.
+ * - One-tap texts from your own phone (free, every plan): the "💬 Text"
+ *   buttons in Upcoming, Route and Clients.
+ * - Automatic (Pro Plus): a reminder text the day before, sent for you, to
+ *   clients who tick "Text me a reminder" when booking.
+ * The automatic option only shows once the platform's Twilio account is
+ * set up (NEXT_PUBLIC_SMS_REMINDERS=on).
+ */
+
+export const smsPlatformOn = () => process.env.NEXT_PUBLIC_SMS_REMINDERS === "on";
+
+const CHECKOUT_HINT = "Upgrade in Billing to turn it on.";
+
+export default function SmsSettings({
+  sms,
+  hasProPlus,
+  onChange,
+}: {
+  sms: CustomerConfig["sms"];
+  hasProPlus: boolean; // entitlements.autoTexts
+  onChange: (next: NonNullable<CustomerConfig["sms"]>) => void;
+}) {
+  // Nothing to choose until Twilio is set up, and (while Pro Plus isn't
+  // offered yet) unless this site already has Pro Plus.
+  if (!smsPlatformOn() || (!hasProPlus && !proPlusOffered())) return null;
+  const auto = sms?.autoReminders === true && hasProPlus;
+
+  const option = (on: boolean, title: string, text: string, disabled = false) => (
+    <label
+      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+        auto === on ? "border-teal-600 bg-teal-50" : "border-gray-200 bg-white"
+      } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
+    >
+      <input
+        type="radio"
+        name="sms-mode"
+        className="mt-1"
+        checked={auto === on}
+        disabled={disabled}
+        onChange={() => onChange({ ...(sms || {}), autoReminders: on })}
+      />
+      <span>
+        <span className="block font-semibold text-gray-900">{title}</span>
+        <span className="text-gray-600">{text}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <div className="mt-6 rounded-2xl border bg-white p-4">
+      <h3 className="font-medium text-gray-900">Text reminders</h3>
+      <div className="mt-3 space-y-2">
+        {option(
+          false,
+          "One-tap texts from my phone",
+          "Use the 💬 Text buttons in Upcoming, Route and Clients. Sent from your own number, free."
+        )}
+        {option(
+          true,
+          `Automatic reminder the day before${hasProPlus ? "" : " (Pro Plus)"}`,
+          `We text clients who tick "Text me a reminder" when booking, at the same time as the reminder email. Replies go to your phone number in the text. Your 💬 Text buttons keep working.${hasProPlus ? "" : ` ${CHECKOUT_HINT}`}`,
+          !hasProPlus
+        )}
+      </div>
+    </div>
+  );
+}

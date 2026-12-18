@@ -6,6 +6,7 @@ import { verifyToken } from "@/app/lib/bookingTokens";
 import { getSupabase } from "@/app/lib/supabase";
 import { loadBusiness } from "@/app/lib/appointmentEmailScheduler";
 import { notifyWaitlist } from "@/app/lib/waitlist";
+import { cancelSmsReminder } from "@/app/lib/sms";
 
 /*
  * Owner cancels a confirmed appointment from the link in their
@@ -135,6 +136,7 @@ export async function POST(req: Request) {
   await cancelScheduledEmail(appointment.reminder_resend_id);
   await cancelScheduledEmail(appointment.review_resend_id);
   await cancelScheduledEmail(appointment.leave_resend_id ?? null); // mobile "time to leave"
+  await cancelSmsReminder(appointment).catch((e) => console.error("Cancelling text reminder failed:", e));
 
   // Pet grooming rebook reminder, if any (table may not exist on every setup).
   const { data: rebook } = await supabase

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { TAX_PRESETS } from "@/app/lib/taxes";
 
 /*
  * Editor (Pro): card payments through the groomer's own Stripe account
@@ -191,6 +192,57 @@ export default function PaymentSettings({
                 onChange={(e) => onChange({ ...p, payInstructions: e.target.value })}
               />
             </div>
+          </div>
+          {/* Sales taxes added to invoices */}
+          <div className="space-y-2 rounded-xl border p-3">
+            <p className="text-sm font-semibold text-gray-900">Taxes on invoices</p>
+            <p className="text-xs text-gray-500">
+              Only if you&apos;re registered to collect them. Added to each invoice from your prices and fees.
+            </p>
+            {(p.taxes ?? []).map((t, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  className={`${input.replace("w-full ", "")} min-w-0 flex-1`}
+                  placeholder="GST"
+                  maxLength={20}
+                  value={t.name}
+                  onChange={(e) => onChange({ ...p, taxes: (p.taxes ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })}
+                />
+                <input
+                  className={`${input.replace("w-full ", "")} w-24 shrink-0 text-right`}
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  max="30"
+                  aria-label="Rate in percent"
+                  value={Number.isFinite(t.rate) ? t.rate : ""}
+                  onChange={(e) => onChange({ ...p, taxes: (p.taxes ?? []).map((x, j) => (j === i ? { ...x, rate: Number(e.target.value) } : x)) })}
+                />
+                <span className="text-sm text-gray-500">%</span>
+                <button
+                  type="button"
+                  aria-label="Remove tax"
+                  className="px-1 text-lg text-gray-400 hover:text-red-600"
+                  onClick={() => onChange({ ...p, taxes: (p.taxes ?? []).filter((_, j) => j !== i) })}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {(p.taxes ?? []).length < 3 && (
+              <div className="flex flex-wrap gap-1.5">
+                {TAX_PRESETS.filter((t) => !(p.taxes ?? []).some((x) => x.name === t.name)).map((t) => (
+                  <button
+                    key={t.name}
+                    type="button"
+                    className="rounded-full border border-teal-600 px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-50"
+                    onClick={() => onChange({ ...p, taxes: [...(p.taxes ?? []), t] })}
+                  >
+                    + {t.name} {t.rate}%
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </>

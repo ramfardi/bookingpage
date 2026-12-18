@@ -18,6 +18,7 @@ import {
 } from "@/app/lib/appointmentEmailScheduler";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
 import { recordAgreement, recordAppointmentPet, recordClientPhone } from "@/app/lib/clients";
+import { ensureSmsReminderFor } from "@/app/lib/sms";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
@@ -1300,10 +1301,17 @@ try {
     clientEmail: String(data.customer_email).trim(),
     clientName: String(data.customer_name || ""),
     phone: data.customer_phone,
+    smsConsent: data.sms_consent === true,
   });
 } catch (clientError) {
   console.error("Client profile update failed:", clientError);
 }
+
+// Automatic text reminder (Pro, when switched on): schedule, or move it
+// after a reschedule. Never blocks the confirmation.
+await ensureSmsReminderFor(String(data.siteId), String(data.eventUID)).catch((smsError) =>
+  console.error("Text reminder scheduling failed:", smsError)
+);
 
     return createMessageResponse({
       title:

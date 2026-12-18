@@ -11,6 +11,7 @@ import { splitCombo } from "@/app/lib/serviceCombo";
 import { activeDeposit, isHttpsUrl } from "@/app/lib/deposit";
 import { createPaymentRequest, getPayment, refreshAccount } from "@/app/lib/payments";
 import { invoiceEmail } from "@/app/lib/email/appointmentEmails";
+import { applyTaxes, cleanTaxes } from "@/app/lib/taxes";
 
 /*
  * Invoices after a visit (supabase/phase5.sql).
@@ -27,7 +28,9 @@ import { invoiceEmail } from "@/app/lib/email/appointmentEmails";
  *      the owner marks it paid.
  */
 
-export type InvoiceItem = { label: string; cents: number };
+// kind: "tax" lines are worked out from the owner's taxes; "payment" (a
+// deposit already paid) comes off after tax (app/lib/taxes.ts).
+export type InvoiceItem = { label: string; cents: number; kind?: "tax" | "payment" };
 
 export type Invoice = {
   id: string;
@@ -67,9 +70,12 @@ export function readInvoiceToken(token: string): { siteId: string; eventUID: str
 export function cleanItems(value: unknown): InvoiceItem[] {
   if (!Array.isArray(value)) return [];
   return value
+    // Tax lines are recalculated, never taken from the browser.
+    .filter((v) => (v as InvoiceItem)?.kind !== "tax")
     .map((v) => ({
       label: String((v as InvoiceItem)?.label ?? "").replace(/\s+/g, " ").trim().slice(0, 80),
       cents: Math.round(Number((v as InvoiceItem)?.cents)),
+      ...((v as InvoiceItem)?.kind === "payment" ? { kind: "payment" as const } : {}),
     }))
     .filter((i) => i.label && Number.isFinite(i.cents) && Math.abs(i.cents) <= 1_000_000)
     .slice(0, MAX_ITEMS);
@@ -90,8 +96,8 @@ export function defaultItems(customer: CustomerConfig, row: Record<string, unkno
   if (row.travel_fee != null && Number.isFinite(fee) && fee > 0) items.push({ label: "Travel fee", cents: Math.round(fee * 100) });
   const deposit = activeDeposit(customer);
   const depositAmount = deposit ? parsePrice(deposit.label) : null;
-  if (row.deposit_paid && depositAmount) items.push({ label: "Deposit already paid", cents: -Math.round(depositAmount * 100) });
-  return items;
+  if (row.deposit_paid && depositAmount) items.push({ label: "Deposit already paid", cents: -Math.round(depositAmount * 100), kind: "payment" });
+  return applyTaxes(items, cleanTaxes(customer.payments?.taxes)) as InvoiceItem[];
 }
 
 /* PayPal.me links can carry the amount; other links can't. */
@@ -148,6 +154,7 @@ export async function loadInvoicePage(token: string) {
     items: invoice?.items?.length ? invoice.items : defaultItems(customer, row),
     stripe: Boolean(account?.charges_enabled),
     currency: account?.currency ?? "usd",
+    taxes: cleanTaxes(customer.payments?.taxes),
     ownLink: ownerPaymentLink(customer),
     instructions: customer.payments?.payInstructions?.trim() || null,
   };
@@ -157,13 +164,14 @@ export async function loadInvoicePage(token: string) {
 export async function saveInvoice(token: string, input: { items: unknown; note: unknown; send: boolean }) {
   const t = readInvoiceToken(token);
   if (!t) throw new Error("This invoice link isn't valid.");
-  const items = cleanItems(input.items);
+  const { customer, row } = await loadVisit(t.siteId, t.eventUID);
+  // The owner's lines, plus tax worked out here (never trusted from the browser).
+  const items = applyTaxes(cleanItems(input.items), cleanTaxes(customer.payments?.taxes)) as InvoiceItem[];
   if (!items.length) throw new Error("Add at least one item.");
   const total = totalOf(items);
   if (total < 0) throw new Error("The total can't be negative.");
   const note = String(input.note ?? "").trim().slice(0, 1000) || null;
 
-  const { customer, row } = await loadVisit(t.siteId, t.eventUID);
   const existing = await getInvoice(t.siteId, t.eventUID);
   if (existing?.status === "paid") throw new Error("This invoice is already paid.");
   const account = await refreshAccount(t.siteId).catch(() => null);

@@ -205,6 +205,7 @@ const {
   pet_name,
   pet_type,
   customer_phone,
+  sms_consent,
   agreement,
   agreement_version,
   client_location,
@@ -688,6 +689,8 @@ const token = signToken({
 
   ...(cleanPetTypeValue ? { pet_type: cleanPetTypeValue } : {}),
   ...(cleanCustomerPhone ? { customer_phone: cleanCustomerPhone } : {}),
+  // Ticked "Text me a reminder" (only offered when the site sends texts).
+  ...(cleanCustomerPhone && sms_consent === true ? { sms_consent: true } : {}),
 
   // Grooming policy accepted (time + version).
   ...(agreedPolicy ? { agreement: agreedPolicy } : {}),

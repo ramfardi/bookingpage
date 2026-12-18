@@ -31,6 +31,7 @@ type Stop = {
   clientEmail: string;
   phone: string | null;
   petName: string | null;
+  vaccineAlert?: { level: "expired" | "soon"; text: string } | null;
   petType: PetType;
   petTypeGuessed: boolean;
   mobile: boolean;
@@ -434,6 +435,11 @@ export default function RoutePanel({
                             {stop.petName ? `${stop.petName} · ` : ""}
                             {stop.service}
                           </p>
+                          {stop.vaccineAlert && (
+                                <p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stop.vaccineAlert.level === "expired" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
+                                  💉 {stop.vaccineAlert.text}
+                                </p>
+                              )}
                           <p className="truncate text-xs text-gray-500">
                             {stop.mobile
                               ? onMap(stop)

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
-import { PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, type PetPlanKey } from "@/app/lib/petPlans";
+import { PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
- * Basic / Pro cards with what each includes. Used on /pet-grooming/pricing
+ * Basic / Pro (/ Pro Plus, when offered) cards with what each includes. Used on /pet-grooming/pricing
  * and in the editor's Billing panel; the caller supplies each card's button.
  */
 export default function PlanCards({
@@ -15,11 +15,13 @@ export default function PlanCards({
   current?: PetPlanKey | null;
   compact?: boolean;
 }) {
+  const keys = shownPlanKeys(current);
   return (
-    <div className="grid gap-5 md:grid-cols-2">
-      {(["basic", "pro"] as const).map((key) => {
+    <div className={`grid gap-5 ${keys.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+      {keys.map((key) => {
         const plan = PET_PLANS[key];
         const pro = key === "pro";
+        const plus = key === "proplus";
         return (
           <div
             key={key}
@@ -51,7 +53,8 @@ export default function PlanCards({
             <div className="mt-5">{action(key)}</div>
 
             {pro && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Basic, plus:</p>}
-            <ul className={`${pro ? "mt-2" : "mt-5"} flex flex-col gap-2.5`}>
+            {plus && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Pro, plus:</p>}
+            <ul className={`${pro || plus ? "mt-2" : "mt-5"} flex flex-col gap-2.5`}>
               {plan.features.map((f) => (
                 <li key={f} className="flex gap-2.5 text-[15px] text-slate-700">
                   <span aria-hidden="true" className="font-bold text-teal-700">

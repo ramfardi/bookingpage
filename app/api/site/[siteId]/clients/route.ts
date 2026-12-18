@@ -6,6 +6,7 @@ import { requirePro } from "@/app/lib/plan";
 import {
   deletePet,
   getClient,
+  importClients,
   listClients,
   savePet,
   saveProfile,
@@ -110,6 +111,8 @@ export async function POST(
       case "updateVisit":
         await updateVisit(siteId, String(body.eventUID ?? ""), body);
         break;
+      case "importClients":
+        return NextResponse.json({ ok: true, ...(await importClients(siteId, body.clients)) }, { headers: noStore });
       default:
         return NextResponse.json({ error: "Unknown action." }, { status: 400, headers: noStore });
     }

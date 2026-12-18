@@ -6,6 +6,9 @@ import ReportCardForm from "./ReportCardForm";
 import TextButtons from "./TextButtons";
 import { cleanPhone } from "@/app/lib/phone";
 import PaymentControl from "./PaymentControl";
+import ImportClients from "./ImportClients";
+import { hasRealEmail } from "@/app/lib/csvImport";
+import { CAT_VACCINES, DOG_VACCINES, petVaccines, shortDate, vaccineState, type Vaccine } from "@/app/lib/vaccines";
 
 /* What a visit needs to send report cards. */
 type Owner = { siteId: string; editToken: string; rebookWeeks: number; businessName: string };
@@ -38,6 +41,7 @@ type Pet = {
   allergies: string | null;
   preferred_cut: string | null;
   vaccination_expiry: string | null;
+  vaccines?: Vaccine[];
   notes: string | null;
   species?: string | null;
 };
@@ -118,14 +122,6 @@ function formatDay(iso: string | null, timeZone?: string) {
   }
 }
 
-/* Vaccination: expired / due within 30 days / ok */
-function vaccinationState(date: string | null): "expired" | "soon" | "ok" | null {
-  if (!date) return null;
-  const days = (new Date(`${date}T23:59:59`).getTime() - Date.now()) / 86400000;
-  if (days < 0) return "expired";
-  if (days <= 30) return "soon";
-  return "ok";
-}
 
 export default function ClientsPanel({
   siteId,
@@ -152,6 +148,7 @@ export default function ClientsPanel({
   const [selected, setSelected] = useState<string | null>(initialEmail);
   // Client details need an emailed code once per device (30 days).
   const [needsVerify, setNeedsVerify] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const api = useCallback(
     async (method: "GET" | "POST", params = "", body?: unknown) => {
@@ -252,8 +249,22 @@ export default function ClientsPanel({
               depositEnabled={depositEnabled}
               owner={{ siteId, editToken, rebookWeeks, businessName }}
             />
+          ) : importing ? (
+            <ImportClients
+              api={api}
+              onCancel={() => setImporting(false)}
+              onDone={() => {
+                setImporting(false);
+                loadList();
+              }}
+            />
           ) : (
             <>
+              <div className="mb-3 flex justify-end">
+                <button type="button" className={secondary} onClick={() => setImporting(true)}>
+                  ⬆ Import from CSV
+                </button>
+              </div>
               <p className="mb-4 text-sm text-gray-600">
                 Everyone with a confirmed appointment appears here. Click a client to add notes about
                 them and their pets, and to mark visits done or no-show. Only you can see this.
@@ -284,9 +295,9 @@ export default function ClientsPanel({
                       className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-left hover:border-teal-600"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-gray-900">{c.name || c.email}</p>
+                        <p className="font-semibold text-gray-900">{c.name || (hasRealEmail(c.email) ? c.email : c.phone || "No email")}</p>
                         <p className="truncate text-sm text-gray-500">
-                          {c.name ? c.email : ""}
+                          {c.name ? (hasRealEmail(c.email) ? c.email : c.phone ? `${c.phone} · no email` : "No email") : ""}
                           {c.pets.length > 0 && `${c.name ? " · " : ""}🐾 ${c.pets.join(", ")}`}
                         </p>
                       </div>
@@ -391,9 +402,13 @@ function ClientProfile({
           </div>
           <div className="sm:col-span-2">
             <label className={label}>Email</label>
-            <a className="text-sm font-medium text-teal-700 underline" href={`mailto:${client.email}`}>
-              {client.email}
-            </a>
+            {hasRealEmail(client.email) ? (
+              <a className="text-sm font-medium text-teal-700 underline" href={`mailto:${client.email}`}>
+                {client.email}
+              </a>
+            ) : (
+              <p className="text-sm text-gray-500">No email yet (imported by phone). Merged automatically when they book.</p>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className={label}>Notes about this client</label>
@@ -492,7 +507,8 @@ function PetCard({
   startEditing?: boolean;
 }) {
   const [editing, setEditing] = useState(startEditing);
-  const [form, setForm] = useState<Pet>(pet);
+  // Vaccination records (an older single date shows as one record).
+  const [form, setForm] = useState<Pet>({ ...pet, vaccines: petVaccines(pet) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -506,7 +522,9 @@ function PetCard({
     }
     setBusy(true);
     try {
-      await api("POST", "", { action: "savePet", email, pet: form });
+      // Keep only complete records (name + date).
+      const vaccines = (form.vaccines ?? []).filter((v) => v.name.trim() && v.expires);
+      await api("POST", "", { action: "savePet", email, pet: { ...form, vaccines } });
       setEditing(false);
       onChanged();
     } catch (e) {
@@ -528,7 +546,7 @@ function PetCard({
     }
   }
 
-  const vax = vaccinationState(pet.vaccination_expiry);
+  const records = petVaccines(pet);
 
   if (!editing) {
     const facts: [string, string | null][] = [
@@ -546,14 +564,22 @@ function PetCard({
             <p className="font-semibold">
               {pet.species === "cat" ? "🐱" : pet.species === "dog" ? "🐶" : "🐾"} {pet.name}
             </p>
-            {vax && (
-              <p
-                className={`mt-1 text-xs font-medium ${
-                  vax === "expired" ? "text-red-600" : vax === "soon" ? "text-amber-600" : "text-gray-500"
-                }`}
-              >
-                Vaccinations {vax === "expired" ? "expired" : "valid until"} {pet.vaccination_expiry}
-              </p>
+            {records.length > 0 && (
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {records.map((v) => {
+                  const state = vaccineState(v.expires);
+                  return (
+                    <li
+                      key={v.name + v.expires}
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        state === "expired" ? "bg-red-100 text-red-800" : state === "soon" ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      💉 {v.name.replace(/ (.*)$/, "")} {state === "expired" ? "expired" : "until"} {shortDate(v.expires)}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
           <button type="button" className="text-sm font-semibold text-teal-700" onClick={() => setEditing(true)}>
@@ -605,9 +631,62 @@ function PetCard({
         {field("temperament", "Temperament", "Nervous with dryer")}
         {field("allergies", "Allergies / health", "Oatmeal shampoo only")}
         {field("preferred_cut", "Preferred cut", "Teddy bear, #7 blade body")}
-        <div>
-          <label className={label}>Vaccinations valid until</label>
-          <input type="date" className={input} value={form.vaccination_expiry ?? ""} onChange={set("vaccination_expiry")} />
+        <div className="sm:col-span-2">
+          <label className={label}>Vaccinations (name and expiry date)</label>
+          <div className="space-y-2">
+            {(form.vaccines ?? []).map((v, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  className={`${input.replace("w-full ", "")} min-w-0 flex-1`}
+                  list="vaccine-names"
+                  placeholder="Rabies"
+                  value={v.name}
+                  onChange={(e) => setForm({ ...form, vaccines: (form.vaccines ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })}
+                />
+                <input
+                  type="date"
+                  className={`${input.replace("w-full ", "")} w-40 shrink-0`}
+                  aria-label="Expires"
+                  value={v.expires}
+                  onChange={(e) => setForm({ ...form, vaccines: (form.vaccines ?? []).map((x, j) => (j === i ? { ...x, expires: e.target.value } : x)) })}
+                />
+                <button
+                  type="button"
+                  aria-label="Remove vaccine"
+                  className="px-1 text-lg text-gray-400 hover:text-red-600"
+                  onClick={() => setForm({ ...form, vaccines: (form.vaccines ?? []).filter((_, j) => j !== i) })}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-1.5">
+              {(form.species === "cat" ? CAT_VACCINES : DOG_VACCINES)
+                .filter((n) => !(form.vaccines ?? []).some((v) => v.name === n))
+                .map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="rounded-full border border-teal-600 px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-50"
+                    onClick={() => setForm({ ...form, vaccines: [...(form.vaccines ?? []), { name: n, expires: "" }] })}
+                  >
+                    + {n}
+                  </button>
+                ))}
+              <button
+                type="button"
+                className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => setForm({ ...form, vaccines: [...(form.vaccines ?? []), { name: "", expires: "" }] })}
+              >
+                + Other
+              </button>
+            </div>
+            <datalist id="vaccine-names">
+              {[...new Set([...DOG_VACCINES, ...CAT_VACCINES])].map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+          </div>
         </div>
         <div className="sm:col-span-2">
           <label className={label}>Notes</label>

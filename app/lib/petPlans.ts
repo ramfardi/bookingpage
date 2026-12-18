@@ -9,7 +9,19 @@
 
 export const TRIAL_DAYS = 14;
 
-export type PetPlanKey = "basic" | "pro";
+export type PetPlanKey = "basic" | "pro" | "proplus";
+
+/*
+ * Pro Plus = everything in Pro + automatic text reminders (Twilio). It's
+ * hidden from pricing pages and Billing until NEXT_PUBLIC_PRO_PLUS=on, so
+ * only Basic and Pro are advertised. Subscribers to it count as Pro
+ * everywhere (tier "pro") and also get entitlements.autoTexts.
+ */
+export const proPlusOffered = () => process.env.NEXT_PUBLIC_PRO_PLUS === "on";
+
+/* Plans shown on pricing pages / Billing (Pro Plus only when offered). */
+export const shownPlanKeys = (current?: PetPlanKey | null): PetPlanKey[] =>
+  proPlusOffered() || current === "proplus" ? ["basic", "pro", "proplus"] : ["basic", "pro"];
 
 export type PetPlan = {
   key: PetPlanKey;
@@ -56,6 +68,9 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", title: "A photo on each service card", text: "Show what a teddy-bear cut or a spa bath looks like, right on your Services page.", isNew: true },
   { audience: "all", plan: "pro", title: "Descriptions under your gallery photos", text: "Tell the story of each groom: breed, cut and what made it special.", isNew: true },
   { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
+  { audience: "all", plan: "pro", title: "Vaccination records with expiry alerts", text: "Rabies, DHPP, Bordetella and more on each pet, with a warning on your schedule when one has expired.", isNew: true },
+  { audience: "all", plan: "pro", title: "Import your clients from MoeGo or a spreadsheet", text: "Upload a CSV and your clients, pets, phone numbers, notes and vaccine dates come with you.", isNew: true },
+  { audience: "all", plan: "pro", title: "GST / PST / HST on invoices", text: "Set your tax rates once and they're added to every invoice automatically.", isNew: true },
   { audience: "all", plan: "pro", title: "Text clients in one tap from your own phone", text: "On my way, running late, reminders, all done: the message is written for you; it sends from your number, so replies come straight back.", isNew: true },
   { audience: "all", plan: "pro", title: "Run your day from your phone", text: "Upcoming visits, route, clients, payments and invoices all work on your phone, right from the van.", isNew: true },
   { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email.", isNew: true },
@@ -76,6 +91,9 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "mobile", plan: "pro", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },
   { audience: "mobile", plan: "pro", title: "\"On my way\" and \"Running late\" emails in one tap", text: "From your route or upcoming list, tell the client when you'll arrive.", isNew: true },
   { audience: "mobile", plan: "pro", title: "Daily driving, shortest stop order and Google Maps navigation", text: "See how far you'll drive, whether a different order saves km, and open the whole route in Google Maps.", isNew: true },
+  /* ---- Pro Plus (shown only when offered) ---- */
+  { audience: "all", plan: "proplus", title: "Automatic text reminders the day before", text: "Clients who ask get a reminder text before each visit, sent for you, so fewer no-shows. Your one-tap texts keep working too.", isNew: true },
+
   { audience: "mobile", plan: "pro", title: "Monthly mileage and travel-fee report (CSV)", text: "Distance driven, travel fees and earnings per day, ready for your accountant.", isNew: true },
 ];
 
@@ -88,6 +106,11 @@ export const BASIC_FEATURES = titles("all", "basic");
 export const PRO_EXTRA_FEATURES = titles("all", "pro");
 /* Pro adds, for mobile groomers: */
 export const PRO_MOBILE_FEATURES = titles("mobile", "pro");
+/* Pro Plus adds: */
+export const PRO_PLUS_FEATURES = titles("all", "proplus");
+
+/* The feature list to show publicly: Pro Plus features only when it's offered. */
+export const visibleFeatures = () => PET_FEATURES.filter((f) => f.plan !== "proplus" || proPlusOffered());
 
 export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
   basic: {
@@ -106,9 +129,19 @@ export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
     tagline: "For busy and mobile groomers.",
     features: PRO_EXTRA_FEATURES,
   },
+  proplus: {
+    key: "proplus",
+    name: "Pro Plus",
+    // Shown price: NEXT_PUBLIC_PRO_PLUS_PRICE (e.g. 19.99), default 15.99.
+    // Must match the Stripe price in STRIPE_PRICE_PET_PRO_PLUS.
+    monthlyPrice: Number(process.env.NEXT_PUBLIC_PRO_PLUS_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_PRO_PLUS_PRICE) : 15.99,
+    priceEnv: "STRIPE_PRICE_PET_PRO_PLUS",
+    tagline: "Pro, plus reminder texts sent for you.",
+    features: PRO_PLUS_FEATURES,
+  },
 };
 
-export const isPetPlanKey = (v: unknown): v is PetPlanKey => v === "basic" || v === "pro";
+export const isPetPlanKey = (v: unknown): v is PetPlanKey => v === "basic" || v === "pro" || v === "proplus";
 
 export const formatPlanPrice = (plan: PetPlan) => `$${plan.monthlyPrice.toFixed(2)}`;
 
@@ -136,6 +169,7 @@ export type Entitlements = {
   route: boolean;
   upcoming: boolean;
   removeBranding: boolean;
+  autoTexts: boolean; // Pro Plus: automatic text reminders (app/lib/sms.ts)
   plan: PetPlanKey | null; // the paid plan, if any
   trialEndsAt: string | null;
   trialDaysLeft: number | null;
@@ -155,6 +189,7 @@ export const NOT_PET_ENTITLEMENTS: Entitlements = {
   route: true,
   upcoming: true,
   removeBranding: false,
+  autoTexts: false,
   plan: null,
   trialEndsAt: null,
   trialDaysLeft: null,
@@ -172,7 +207,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     Boolean(row?.status && ACTIVE_STATUSES.includes(row.status)) && isPetPlanKey(row?.plan);
   const inTrial = Number.isFinite(trialEnd) && trialEnd > now;
 
-  const tier: Entitlements["tier"] = subscribed ? (row!.plan as PetPlanKey) : inTrial ? "pro" : "none";
+  // Pro Plus is Pro with automatic texts on top.
+  const paidPlan = subscribed ? (row!.plan as PetPlanKey) : null;
+  const tier: Entitlements["tier"] = paidPlan ? (paidPlan === "basic" ? "basic" : "pro") : inTrial ? "pro" : "none";
   const pro = tier === "pro";
 
   return {
@@ -185,7 +222,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     upcoming: pro,
     // The trial includes every Pro feature, branding removal too.
     removeBranding: pro,
-    plan: subscribed ? (row!.plan as PetPlanKey) : null,
+    // The trial is Pro (one-tap texts); automatic texts need Pro Plus.
+    autoTexts: paidPlan === "proplus",
+    plan: paidPlan,
     trialEndsAt: row?.trial_ends_at ?? null,
     trialDaysLeft: inTrial ? Math.max(1, Math.ceil((trialEnd - now) / DAY)) : null,
     status: row?.status ?? null,
@@ -196,8 +235,10 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
 }
 
 /* What public pages may see (no Stripe details). */
-export type PublicEntitlements = Pick<Entitlements, "tier" | "bookingOpen" | "mobile" | "removeBranding">;
+export type PublicEntitlements = Pick<Entitlements, "tier" | "bookingOpen" | "mobile" | "removeBranding"> & {
+  autoTexts?: boolean;
+};
 
 export function toPublicEntitlements(e: Entitlements): PublicEntitlements {
-  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding };
+  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding, autoTexts: e.autoTexts };
 }

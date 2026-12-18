@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { applyTaxes, isPaymentItem, type Tax } from "@/app/lib/taxes";
 
 /* Owner's invoice editor: add / remove / adjust items, note, send, mark paid. */
 
-type Item = { label: string; cents: number };
-type Row = { label: string; amount: string };
+type Item = { label: string; cents: number; kind?: "tax" | "payment" };
+type Row = { label: string; amount: string; payment?: boolean };
 
 const QUICK = ["De-matting", "Nail trim", "Teeth brushing", "Flea treatment", "Discount"];
 
 export default function InvoiceEditor({
   token,
   initialItems,
+  taxes = [],
   initialNote,
   status: initialStatus,
   currency,
@@ -21,6 +23,7 @@ export default function InvoiceEditor({
 }: {
   token: string;
   initialItems: Item[];
+  taxes?: Tax[];
   initialNote: string;
   status: "draft" | "sent" | "paid";
   currency: string;
@@ -29,7 +32,12 @@ export default function InvoiceEditor({
   instructions: string | null;
 }) {
   const sym = currency === "eur" ? "€" : currency === "gbp" ? "£" : "$";
-  const [rows, setRows] = useState<Row[]>(initialItems.map((i) => ({ label: i.label, amount: (i.cents / 100).toFixed(2) })));
+  // Tax lines are worked out (below), not edited.
+  const [rows, setRows] = useState<Row[]>(
+    initialItems
+      .filter((i) => i.kind !== "tax")
+      .map((i) => ({ label: i.label, amount: (i.cents / 100).toFixed(2), payment: isPaymentItem(i) }))
+  );
   const [note, setNote] = useState(initialNote);
   const [status, setStatus] = useState(initialStatus);
   const [busy, setBusy] = useState(false);
@@ -38,8 +46,11 @@ export default function InvoiceEditor({
 
   const items: Item[] = rows
     .filter((r) => r.label.trim() && r.amount.trim() !== "" && Number.isFinite(Number(r.amount)))
-    .map((r) => ({ label: r.label.trim(), cents: Math.round(Number(r.amount) * 100) }));
-  const total = items.reduce((s, i) => s + i.cents, 0);
+    .map((r) => ({ label: r.label.trim(), cents: Math.round(Number(r.amount) * 100), ...(r.payment ? { kind: "payment" as const } : {}) }));
+  // Same calculation as the server: charges, tax, then payments made.
+  const withTax = applyTaxes(items, taxes);
+  const taxLines = withTax.filter((i) => i.kind === "tax");
+  const total = withTax.reduce((s, i) => s + i.cents, 0);
   const fmt = (c: number) => `${c < 0 ? "−" : ""}${sym}${(Math.abs(c) / 100).toFixed(2)}`;
   const paid = status === "paid";
 
@@ -128,11 +139,25 @@ export default function InvoiceEditor({
           </div>
         )}
 
+        {taxLines.length > 0 && (
+          <div className="mt-3 space-y-1 border-t pt-3 text-sm text-gray-700">
+            {taxLines.map((t) => (
+              <div key={t.label} className="flex justify-between">
+                <span>{t.label}</span>
+                <span>{fmt(t.cents)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="mt-4 flex items-center justify-between border-t pt-3">
           <span className="font-semibold text-gray-900">Total</span>
           <span className="text-2xl font-bold text-gray-900">{fmt(total)}</span>
         </div>
-        <p className="mt-1 text-xs text-gray-500">Use a negative amount (e.g. −10) for a discount. Prices before tax, as on your price list.</p>
+        <p className="mt-1 text-xs text-gray-500">
+          Use a negative amount (e.g. −10) for a discount. Prices before tax, as on your price list.
+          {taxes.length > 0 ? " Tax is added automatically (set in Card payments)." : ""}
+        </p>
       </div>
 
       <textarea

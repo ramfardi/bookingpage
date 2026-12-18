@@ -4,12 +4,12 @@ import { NextResponse } from "next/server";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { isPetSite, loadSubscriptionRow } from "@/app/lib/plan";
-import { ACTIVE_STATUSES, isPetPlanKey } from "@/app/lib/petPlans";
+import { ACTIVE_STATUSES, PET_PLANS, isPetPlanKey } from "@/app/lib/petPlans";
 import { BASE_URL, BILLING_VERSION, priceIdFor, stripe } from "@/app/lib/petBilling";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
- * GET /api/billing/checkout?site={siteId}&plan=basic|pro
+ * GET /api/billing/checkout?site={siteId}&plan=basic|pro|proplus
  *
  * Starts a Stripe Checkout subscription for a pet grooming site and
  * redirects to it. Linked from the onboarding / trial emails and the
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
       line_items: [{ price, quantity: 1 }],
       client_reference_id: siteId,
       metadata: meta,
-      subscription_data: { metadata: meta, description: `SimpleBookMe ${plan === "pro" ? "Pro" : "Basic"} · ${(site.data as CustomerConfig).businessName ?? siteId}` },
+      subscription_data: { metadata: meta, description: `SimpleBookMe ${PET_PLANS[plan].name} · ${(site.data as CustomerConfig).businessName ?? siteId}` },
       ...(existingCustomer
         ? { customer: existingCustomer, customer_update: { address: "auto" as const, name: "auto" as const } }
         : { customer_email: ownerEmail }),

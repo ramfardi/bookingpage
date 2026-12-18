@@ -15,6 +15,7 @@ import {
   type AppointmentAutomationRow,
 } from "@/app/lib/appointmentEmailScheduler";
 import { recurringBookedEmail } from "@/app/lib/email/appointmentEmails";
+import { cancelSmsReminder, ensureSmsReminderFor } from "@/app/lib/sms";
 
 /*
  * Recurring appointments ("every 6 weeks, same day and time").
@@ -138,6 +139,11 @@ export async function extendSeries(series: Series, customer: CustomerConfig, now
       })
       .eq("event_uid", eventUID)
       .eq("site_id", series.site_id);
+    // Text reminder consent carries over to repeat visits (column may not exist yet).
+    if ((source as { sms_consent?: boolean }).sms_consent) {
+      await supabase().from("booking_appointments").update({ sms_consent: true }).eq("event_uid", eventUID).eq("site_id", series.site_id);
+      await ensureSmsReminderFor(series.site_id, eventUID, customer).catch((e) => console.error("Text reminder failed:", e));
+    }
     result.created.push({ date: dateText, time });
   }
 
@@ -234,6 +240,7 @@ export async function startSeries(siteId: string, customer: CustomerConfig, even
 
 /* Cancel one booked visit: its scheduled emails, then the row. */
 async function removeVisit(row: Row) {
+  await cancelSmsReminder(row as unknown as Record<string, unknown>).catch((e) => console.error("Cancelling text reminder failed:", e));
   for (const id of [row.reminder_resend_id, row.review_resend_id, row.leave_resend_id]) {
     if (id) {
       const { error } = await resend().emails.cancel(id);

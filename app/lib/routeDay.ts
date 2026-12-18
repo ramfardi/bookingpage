@@ -10,6 +10,7 @@ import { isMobileService } from "@/app/lib/mobileService";
 import { resolveBase } from "@/app/lib/mobileTravel";
 import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { normalizeEmail } from "@/app/lib/clients";
+import { vaccineAlert } from "@/app/lib/vaccines";
 
 /*
  * One day of appointments for the editor's Route map (mobile groomers).
@@ -41,6 +42,7 @@ export type RouteStop = {
   status: string;
   note: string | null;
   depositPaid: boolean;
+  vaccineAlert: { level: "expired" | "soon"; text: string } | null;
 };
 
 export type RouteDay = {
@@ -160,6 +162,7 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       status: String(r.status ?? "confirmed"),
       note: (r.visit_note as string | null) || null,
       depositPaid: Boolean(r.deposit_paid),
+      vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, date),
     };
   });
 
