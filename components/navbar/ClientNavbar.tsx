@@ -45,6 +45,8 @@ export default function ClientNavbar({
   // Pet grooming sites call the portfolio "Gallery".
   const [isPetSite, setIsPetSite] = useState(false);
   const galleryLabel = isPetSite ? "Gallery" : "Portfolio";
+  // Pet grooming: the price list is the "Services" page, and bookings start there.
+  const pricingLabel = isPetSite ? "Services" : "Pricing";
   const [bookingLink, setBookingLink] = useState<string | null>(
     initialCustomer?.booking?.bookingLink || null
   );
@@ -85,7 +87,7 @@ export default function ClientNavbar({
   // A real link (crawlable, opens in a new tab on middle-click):
   // the business's external booking page, or this site's /booking.
   const bookingHref =
-    isExternalBooking && bookingLink ? bookingLink : `${base}/booking`;
+    isExternalBooking && bookingLink ? bookingLink : isPetSite ? `${base}/pricing` : `${base}/booking`;
 
   return (
     <>
@@ -167,7 +169,7 @@ export default function ClientNavbar({
               href={`${base}/pricing`}
               className="py-3 text-base font-medium"
             >
-              Pricing
+              {pricingLabel}
             </Link>
 
             <Link
@@ -234,7 +236,7 @@ export default function ClientNavbar({
               className="py-3 text-base font-medium"
               onClick={() => setOpen(false)}
             >
-              Pricing
+              {pricingLabel}
             </Link>
 
             <Link

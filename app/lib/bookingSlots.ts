@@ -3,6 +3,7 @@ import type {
   ScheduleConfig,
   ScheduleDay,
 } from "./customerConfig";
+import { splitCombo } from "./serviceCombo";
 
 /*
  * Booking times: service durations and the start times a customer can
@@ -43,6 +44,18 @@ export function getServiceDuration(
 ): number {
   if (!config || !service) return DEFAULT_DURATION_MINUTES;
 
+  // Several services booked together: their times add up.
+  const parts = splitCombo(config, service);
+  if (parts.length > 1) {
+    return Math.min(24 * 60, parts.reduce((sum, part) => sum + singleDuration(config, part), 0));
+  }
+  return singleDuration(config, service);
+}
+
+function singleDuration(
+  config: Pick<CustomerConfig, "serviceDurations" | "pricing">,
+  service: string
+): number {
   const map = config.serviceDurations ?? {};
   for (const [name, minutes] of Object.entries(map)) {
     if (sameName(name, service)) {

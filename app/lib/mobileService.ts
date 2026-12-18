@@ -1,4 +1,5 @@
 import type { CustomerConfig, MobileZone, ScheduleDay } from "./customerConfig";
+import { splitCombo } from "./serviceCombo";
 
 /*
  * Mobile services (mainly mobile groomers).
@@ -66,7 +67,11 @@ export function isMobileService(
 ): boolean {
   if (!mobileEnabled(config) || !service?.trim()) return false;
   if (allServicesMobile(config)) return true;
-  return config!.mobile!.services.some((s) => sameName(s, service));
+  const mobile = config!.mobile!.services;
+  if (mobile.some((s) => sameName(s, service))) return true;
+  // Several services booked together: mobile if any of them is.
+  const parts = splitCombo(config as Pick<CustomerConfig, "pricing">, service);
+  return parts.length > 1 && parts.some((part) => mobile.some((s) => sameName(s, part)));
 }
 
 export function unitOf(config?: Pick<CustomerConfig, "mobile"> | null): DistanceUnit {

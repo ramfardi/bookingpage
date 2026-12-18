@@ -45,6 +45,8 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Instant price estimate and \"Ask the groomer\" messages", text: "Owners pick size, coat and add-ons to see a price before they message you." },
   { audience: "all", plan: "basic", title: "Deposits with your own Stripe, Square or PayPal link", text: "Ask for a deposit to cut no-shows; it goes straight to your account." },
   { audience: "all", plan: "basic", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
+  { audience: "all", plan: "basic", title: "Services page: clients add several services and book them together", text: "Each service is a card with its time and price; clients tap Add on what they want and see only times long enough for all of it.", isNew: true },
+  { audience: "all", plan: "basic", title: "Packages: bundle services at your own price", text: "Bath, nails and teeth as one \"Spa package\": pick the services, set the price, and clients see how much they save.", isNew: true },
   { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record.", isNew: true },
 
   /* ---- every groomer, Pro ---- */

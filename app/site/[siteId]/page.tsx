@@ -23,6 +23,7 @@ import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
+import { servicePrice } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -461,12 +462,21 @@ if (cleanedTimeZone) {
       ...customer.pricing,
       title: customer.pricing?.title || "Pricing",
 
-      items: cleanedItems.map((item: any) => ({
-        label: item.label,
-        description: item.description || "",
-        price: item.price || "",
-        durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
-      })),
+      items: cleanedItems.map((item: any) => {
+        // Packages keep the services they bundle (those still on the list).
+        const includes = Array.isArray(item.includes)
+          ? item.includes.filter((name: string) =>
+              cleanedItems.some((other: any) => !Array.isArray(other.includes) && other.label === name)
+            )
+          : null;
+        return {
+          label: item.label,
+          description: item.description || "",
+          price: item.price || "",
+          durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
+          ...(includes?.length ? { includes } : {}),
+        };
+      }),
 
       rows: cleanedItems.map((item: any) => ({
         id: crypto.randomUUID(),
@@ -1097,6 +1107,73 @@ const galleryImages = (
                   }}
                 />
 
+                {/* Package: pick the services it bundles */}
+                {Array.isArray(item.includes) && (() => {
+                  const singles = normalizedItems.filter(
+                    (other: any, i: number) => i !== index && !Array.isArray(other.includes) && other.label?.trim()
+                  );
+                  const separately = item.includes.length
+                    ? servicePrice(customer, item.includes.join(" + "))
+                    : null;
+                  return (
+                    <div className="rounded-md bg-amber-50 border border-amber-200 p-2">
+                      <p className="text-xs font-semibold text-amber-900 mb-1">
+                        📦 Package: tick the services it includes
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {singles.map((other: any) => {
+                          const on = item.includes.includes(other.label);
+                          return (
+                            <label
+                              key={other.label}
+                              className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs ${
+                                on ? "bg-amber-600 border-amber-600 text-white" : "bg-white border-amber-300 text-amber-900"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                className="sr-only"
+                                checked={on}
+                                onChange={() => {
+                                  const includes: string[] = on
+                                    ? item.includes.filter((n: string) => n !== other.label)
+                                    : [...item.includes, other.label];
+                                  const items: any[] = [...normalizedItems];
+                                  items[index] = {
+                                    ...items[index],
+                                    includes,
+                                    // Time: the bundled services added up.
+                                    durationMinutes: includes.length
+                                      ? Math.min(
+                                          24 * 60,
+                                          includes.reduce((sum: number, name: string) => {
+                                            const s: any = normalizedItems.find((o: any) => o.label === name);
+                                            return sum + Number(s?.durationMinutes ?? getServiceDuration(customer, name));
+                                          }, 0)
+                                        )
+                                      : (items[index] as any).durationMinutes,
+                                  };
+                                  setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
+                                }}
+                              />
+                              {on ? "✓ " : "+ "}
+                              {other.label}
+                            </label>
+                          );
+                        })}
+                        {singles.length === 0 && (
+                          <span className="text-xs text-amber-800">Add some services first.</span>
+                        )}
+                      </div>
+                      {separately?.text && (
+                        <p className="mt-1.5 text-xs text-amber-900">
+                          Booked separately: {separately.text}. Set your package price below.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Description */}
                 <textarea
                   className="w-full border rounded-md p-2 text-sm"
@@ -1167,11 +1244,18 @@ const galleryImages = (
                       });
                     }}
                   >
-                    {DURATION_OPTIONS.map((m) => (
-                      <option key={m} value={m}>
-                        {formatDuration(m)}
-                      </option>
-                    ))}
+                    {Array.from(
+                      new Set([
+                        ...DURATION_OPTIONS,
+                        Number(item.durationMinutes ?? getServiceDuration(customer, item.label)),
+                      ])
+                    )
+                      .sort((a, b) => a - b)
+                      .map((m) => (
+                        <option key={m} value={m}>
+                          {formatDuration(m)}
+                        </option>
+                      ))}
                   </select>
 
                   <button
@@ -1220,6 +1304,38 @@ const galleryImages = (
             >
               + Add service
             </button>
+
+            {customer.templateId === "pet" && (
+              <button
+                type="button"
+                className="ml-4 text-sm text-amber-700 font-medium"
+                onClick={() =>
+                  setCustomer({
+                    ...customer,
+                    pricing: {
+                      ...customer.pricing,
+                      items: [
+                        ...normalizedItems,
+                        {
+                          label: "New package",
+                          description: "",
+                          price: "",
+                          includes: [],
+                        },
+                      ],
+                    },
+                  })
+                }
+              >
+                📦 + Create a package
+              </button>
+            )}
+            {customer.templateId === "pet" && (
+              <p className="mt-2 text-xs text-gray-500">
+                Clients see these on your Services page, add any number of them and book them together.
+                A package bundles services at your own price.
+              </p>
+            )}
           </section>
 {/* -------- INSTANT QUOTE -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">

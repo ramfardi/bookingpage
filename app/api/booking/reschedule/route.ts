@@ -782,7 +782,7 @@ if (
     const cleanService =
       String(data.service ?? "")
         .trim()
-        .slice(0, 200);
+        .slice(0, 600);
 
     const originalDate =
       String(data.preferred_date ?? "").trim();

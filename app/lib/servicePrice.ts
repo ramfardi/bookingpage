@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "./customerConfig";
+import { splitCombo } from "./serviceCombo";
 
 /*
  * A service's price as a number, from the owner's price list
@@ -17,10 +18,32 @@ export function parsePrice(text?: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+type Price = { amount: number | null; text: string | null; approximate: boolean };
+
 export function servicePrice(
   config: Pick<CustomerConfig, "pricing"> | null | undefined,
   service: string | null | undefined
-): { amount: number | null; text: string | null; approximate: boolean } {
+): Price {
+  // Several services booked together: their prices add up. A part
+  // without a price makes the total approximate.
+  const parts = splitCombo(config, service);
+  if (parts.length > 1) {
+    const prices = parts.map((p) => singlePrice(config, p));
+    const known = prices.filter((p) => p.amount !== null);
+    if (!known.length) return { amount: null, text: null, approximate: false };
+    const amount = Math.round(known.reduce((s, p) => s + (p.amount ?? 0), 0) * 100) / 100;
+    const approximate = known.length < prices.length || prices.some((p) => p.approximate);
+    const sym = currencySymbol(config as Pick<CustomerConfig, "pricing" | "mobile">);
+    const shown = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+    return { amount, text: `${approximate ? "From " : ""}${sym}${shown}`, approximate };
+  }
+  return singlePrice(config, service);
+}
+
+function singlePrice(
+  config: Pick<CustomerConfig, "pricing"> | null | undefined,
+  service: string | null | undefined
+): Price {
   const item = config?.pricing?.items?.find((i) => sameName(i.label, service));
   const row = item ? null : config?.pricing?.rows?.find((r) => sameName(r.name, service));
   const text = (item?.price ?? row?.price ?? "").trim() || null;

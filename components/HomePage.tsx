@@ -27,6 +27,7 @@ import { FaXTwitter } from "react-icons/fa6";
 
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
+import PriceList from "@/components/pet/PriceList";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -277,7 +278,8 @@ function handleBookAppointment() {
       window.location.href = booking.bookingLink;
       return;
     }
-	router.push("/booking");
+	// Pet grooming: bookings start on the Services page (pick services first).
+	router.push(customerConfig.templateId === "pet" ? "/pricing" : "/booking");
   }
   
   async function handleInstantQuoteSubmit(
@@ -657,6 +659,10 @@ return (
 
         <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white to-transparent" />
       </section>
+
+{/* Pet grooming: price list; Select opens the Services page */}
+{mode === "client" && isPetSite && customerConfig && <PriceList customer={customerConfig} />}
+
 {mode === "client" &&
   (customer as CustomerConfig).testimonials?.enabled && (
     <section className="bg-white px-6 py-20 border-t">

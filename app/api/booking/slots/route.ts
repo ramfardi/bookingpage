@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const siteId = (url.searchParams.get("siteId") ?? "").trim().slice(0, 100);
   const date = (url.searchParams.get("date") ?? "").trim();
-  const service = (url.searchParams.get("service") ?? "").trim().slice(0, 200);
+  const service = (url.searchParams.get("service") ?? "").trim().slice(0, 600);
   const travel = Math.max(0, Math.min(240, Math.round(Number(url.searchParams.get("travel")) || 0)));
   // Client's approximate location (mobile): marks "we're nearby" times.
   const lat = Number(url.searchParams.get("lat"));

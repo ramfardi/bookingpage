@@ -1,0 +1,204 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
+import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
+import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
+import { joinCombo, selectedFromParam, isPackage } from "@/app/lib/serviceCombo";
+
+/*
+ * Pet grooming "Services" page: every service (and package) as a card
+ * with an Add button. Clients add any number of them; a large Book now
+ * bar shows the total time and price and opens the booking page with
+ * just those services (the booking page has no service drop-down).
+ * Every plan, Basic included.
+ */
+
+export type MenuItem = {
+  label: string;
+  description: string;
+  price: string;
+  minutes: number;
+  includes: string[];
+};
+
+/* The price list, whichever format the site was saved in. */
+export function menuItems(config: CustomerConfig): MenuItem[] {
+  const pricing = config.pricing;
+  const raw: PricingItem[] = pricing?.items?.length
+    ? pricing.items
+    : pricing?.rows?.length
+    ? pricing.rows.map((r) => ({ label: r.name, description: r.includes, price: r.price, durationMinutes: r.durationMinutes }))
+    : (config.services ?? []).map((s) => ({ label: s }));
+  return raw
+    .filter((i) => i.label?.trim())
+    .map((i) => ({
+      label: i.label.trim(),
+      description: i.description?.trim() ?? "",
+      price: i.price?.trim() ?? "",
+      minutes: getServiceDuration(config, i.label),
+      includes: i.includes ?? [],
+    }));
+}
+
+const STORE = "sbm-selected-services";
+
+export function bookingUrl(services: string[]) {
+  return `/booking?service=${encodeURIComponent(joinCombo(services))}`;
+}
+
+export default function ServicesMenu({ customer }: { customer: CustomerConfig }) {
+  const router = useRouter();
+  const items = useMemo(() => menuItems(customer), [customer]);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  // Start with the services in the link (?service=...), else the last choice.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("service");
+    let start = selectedFromParam(customer, fromUrl);
+    if (!fromUrl) {
+      try {
+        start = selectedFromParam(customer, sessionStorage.getItem(STORE));
+      } catch {
+        // storage blocked
+      }
+    }
+    setSelected(start);
+  }, [customer]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORE, joinCombo(selected));
+    } catch {
+      // storage blocked
+    }
+  }, [selected]);
+
+  const toggle = (label: string) =>
+    setSelected((cur) => (cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]));
+
+  const combo = joinCombo(selected);
+  const totalMinutes = selected.length ? getServiceDuration(customer, combo) : 0;
+  const total = servicePrice(customer, combo);
+  const sym = currencySymbol(customer);
+
+  function bookNow() {
+    if (!selected.length) return;
+    if (customer.booking?.is_external && customer.booking.bookingLink) {
+      window.location.href = customer.booking.bookingLink;
+      return;
+    }
+    router.push(bookingUrl(selected));
+  }
+
+  const packages = items.filter((i) => isPackage(i));
+  const services = items.filter((i) => !isPackage(i));
+  const title = customer.pricing?.title && customer.pricing.title !== "Pricing" ? customer.pricing.title : "Services";
+
+  const card = (item: MenuItem) => {
+    const on = selected.includes(item.label);
+    // Packages: what the services would cost one by one.
+    const separately = item.includes.length ? servicePrice(customer, joinCombo(item.includes)).amount : null;
+    const own = servicePrice(customer, item.label).amount;
+    const saving = separately !== null && own !== null && separately - own >= 1 ? Math.round(separately - own) : 0;
+
+    return (
+      <article
+        key={item.label}
+        className={`relative flex flex-col rounded-3xl border bg-white p-6 shadow-sm transition sm:aspect-square ${
+          on ? "border-indigo-500 ring-2 ring-indigo-500" : "border-gray-200 hover:shadow-md"
+        }`}
+      >
+        {item.includes.length > 0 && (
+          <span className="mb-3 inline-flex w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
+            Package{saving ? ` · save ${sym}${saving}` : ""}
+          </span>
+        )}
+        <h2 className="text-xl font-bold text-gray-900">{item.label}</h2>
+        {item.description && (
+          <p className="mt-3 line-clamp-5 leading-7 text-gray-600">{item.description}</p>
+        )}
+        {item.includes.length > 0 && (
+          <p className="mt-3 text-sm text-gray-500">
+            <span className="font-semibold text-gray-700">Includes:</span> {item.includes.join(" · ")}
+          </p>
+        )}
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+          <div>
+            <p className="text-sm text-gray-500">⏱ {formatDuration(item.minutes)}</p>
+            {item.price && <p className="mt-1 text-2xl font-extrabold text-indigo-700">{item.price}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => toggle(item.label)}
+            aria-pressed={on}
+            aria-label={on ? `Remove ${item.label}` : `Add ${item.label}`}
+            className={`flex h-14 min-w-14 shrink-0 items-center justify-center gap-1 rounded-2xl px-4 text-lg font-bold transition ${
+              on ? "bg-gray-900 text-white hover:bg-gray-700" : "bg-indigo-600 text-white hover:bg-indigo-700"
+            }`}
+          >
+            <span className="text-2xl leading-none">{on ? "−" : "+"}</span>
+            <span className="text-base">{on ? "Remove" : "Add"}</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-5 pb-24 pt-24 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <div className="text-center">
+          <h1 className="text-4xl font-extrabold tracking-tight text-gray-950 sm:text-5xl">{title}</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-gray-600">
+            {customer.pricing?.subtitle || "Add the services you'd like, then book them together."}
+          </p>
+        </div>
+
+        {/* Book now: appears as soon as something is added */}
+        {selected.length > 0 && (
+          <div className="sticky top-20 z-30 mt-8">
+            <button
+              type="button"
+              onClick={bookNow}
+              className="flex w-full flex-col items-center justify-between gap-1 rounded-3xl bg-indigo-600 px-6 py-5 text-white shadow-xl transition hover:bg-indigo-700 sm:flex-row sm:px-8 sm:py-6"
+            >
+              <span className="text-left text-sm sm:text-base">
+                <span className="font-semibold">
+                  {selected.length} {selected.length === 1 ? "service" : "services"}
+                </span>
+                {" · "}
+                {formatDuration(totalMinutes)}
+                {total.text ? ` · ${total.text}` : ""}
+                <span className="block max-w-xl truncate text-indigo-100">{selected.join(", ")}</span>
+              </span>
+              <span className="text-2xl font-extrabold sm:text-3xl">Book now →</span>
+            </button>
+          </div>
+        )}
+
+        {packages.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-4 text-2xl font-bold text-gray-900">Packages</h2>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{packages.map(card)}</div>
+          </section>
+        )}
+
+        {services.length > 0 ? (
+          <section className="mt-10">
+            {packages.length > 0 && <h2 className="mb-4 text-2xl font-bold text-gray-900">Services</h2>}
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{services.map(card)}</div>
+          </section>
+        ) : (
+          !packages.length && (
+            <p className="mt-12 text-center text-gray-500">
+              Services will be listed here soon. Please contact the business directly.
+            </p>
+          )
+        )}
+      </div>
+    </main>
+  );
+}

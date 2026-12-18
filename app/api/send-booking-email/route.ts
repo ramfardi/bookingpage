@@ -256,7 +256,7 @@ const {
 
     const cleanService = String(service ?? "")
       .trim()
-      .slice(0, 200);
+      .slice(0, 600);
 
     const cleanDate = String(
       preferred_date ?? ""

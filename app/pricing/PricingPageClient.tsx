@@ -8,6 +8,7 @@ import {
   type HostConfigProps,
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import ServicesMenu from "@/components/pet/ServicesMenu";
 
 // The public product paths on simplebookme.com.
 const products = [
@@ -217,6 +218,11 @@ export default function PricingPage(props: HostConfigProps) {
 
   const customerConfig = customer as CustomerConfig;
   const pricing = customerConfig.pricing;
+
+  // Pet grooming: the "Services" page (add services, then Book now).
+  if (customerConfig.templateId === "pet") {
+    return <ServicesMenu customer={customerConfig} />;
+  }
 
 function handleSelectService(serviceName: string) {
   // If this business uses an external booking system,

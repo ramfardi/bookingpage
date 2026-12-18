@@ -16,6 +16,9 @@ export type PricingItem = {
   description?: string;
   price?: string;
   durationMinutes?: number; // how long the service takes (default 60)
+  // Packages: the services bundled in this one (names from the price
+  // list). A package has its own price and time (app/lib/serviceCombo.ts).
+  includes?: string[];
 };
 
 export type PricingSection = {

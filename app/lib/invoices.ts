@@ -7,6 +7,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
 import { servicePrice, parsePrice } from "@/app/lib/servicePrice";
+import { splitCombo } from "@/app/lib/serviceCombo";
 import { activeDeposit, isHttpsUrl } from "@/app/lib/deposit";
 import { createPaymentRequest, getPayment, refreshAccount } from "@/app/lib/payments";
 import { invoiceEmail } from "@/app/lib/email/appointmentEmails";
@@ -80,7 +81,11 @@ export const totalOf = (items: InvoiceItem[]) => items.reduce((s, i) => s + i.ce
 export function defaultItems(customer: CustomerConfig, row: Record<string, unknown>): InvoiceItem[] {
   const service = String(row.service ?? "Grooming");
   const pet = row.pet_name ? ` for ${row.pet_name}` : "";
-  const items: InvoiceItem[] = [{ label: `${service}${pet}`, cents: Math.round((servicePrice(customer, service).amount ?? 0) * 100) }];
+  // Several services booked together: one line each.
+  const parts = splitCombo(customer, service);
+  const items: InvoiceItem[] = parts.length > 1
+    ? parts.map((part, i) => ({ label: i === 0 ? `${part}${pet}` : part, cents: Math.round((servicePrice(customer, part).amount ?? 0) * 100) }))
+    : [{ label: `${service}${pet}`, cents: Math.round((servicePrice(customer, service).amount ?? 0) * 100) }];
   const fee = Number(row.travel_fee);
   if (row.travel_fee != null && Number.isFinite(fee) && fee > 0) items.push({ label: "Travel fee", cents: Math.round(fee * 100) });
   const deposit = activeDeposit(customer);

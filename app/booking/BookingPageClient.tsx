@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   useHostConfig,
   type HostConfigProps,
@@ -17,6 +18,9 @@ import MobileLocationField, {
   type ClientLocation,
 } from "@/components/booking/MobileLocationField";
 import { isMobileService } from "@/app/lib/mobileService";
+import { joinCombo, selectedFromParam } from "@/app/lib/serviceCombo";
+import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
+import { servicePrice } from "@/app/lib/servicePrice";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -29,6 +33,8 @@ export default function BookingPage(props: HostConfigProps) {
   // form is in the HTML. customerKey (needed to submit) still comes
   // from the browser lookup inside useHostConfig, as before.
   const { customer, mode, customerKey } = useHostConfig(props);
+  const router = useRouter();
+  const isPet = mode === "client" && (customer as CustomerConfig | null)?.templateId === "pet";
 
   const [submitted, setSubmitted] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
@@ -71,12 +77,21 @@ useEffect(() => {
   const serviceFromUrl =
     new URLSearchParams(window.location.search).get("service");
 
-  if (!serviceFromUrl) {
+  const customerConfig =
+    customer as CustomerConfig;
+
+  // Pet grooming: no service drop-down. The services come from the
+  // Services page (one or several, "A + B"); without any, go pick them.
+  if (customerConfig.templateId === "pet") {
+    const picked = selectedFromParam(customerConfig, serviceFromUrl);
+    if (picked.length) setSelectedService(joinCombo(picked));
+    else router.replace("/pricing");
     return;
   }
 
-  const customerConfig =
-    customer as CustomerConfig;
+  if (!serviceFromUrl) {
+    return;
+  }
 
   const services =
     customerConfig.services || [];
@@ -94,6 +109,11 @@ useEffect(() => {
 
     const customerConfig =
       customer as CustomerConfig;
+
+    // Pet grooming: the selection is checked when read from the link.
+    if (customerConfig.templateId === "pet") {
+      return;
+    }
 
     const services =
       customerConfig.services || [];
@@ -520,7 +540,39 @@ appointment_at: appointmentAt,
             className="hidden"
           />
 
-          {/* Service */}
+          {/* Pet grooming: the services picked on the Services page */}
+          {isPet ? (
+            selectedService ? (
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-semibold text-indigo-900">Your services</p>
+                  <a
+                    href={`/pricing?service=${encodeURIComponent(selectedService)}`}
+                    className="text-sm font-semibold text-indigo-700 hover:underline"
+                  >
+                    Change
+                  </a>
+                </div>
+                <ul className="mt-2 space-y-1 text-sm text-gray-800">
+                  {selectedFromParam(customerConfig, selectedService).map((s) => (
+                    <li key={s} className="flex justify-between gap-3">
+                      <span>{s}</span>
+                      <span className="shrink-0 text-gray-500">
+                        {formatDuration(getServiceDuration(customerConfig, s))}
+                        {servicePrice(customerConfig, s).text ? ` · ${servicePrice(customerConfig, s).text}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
+                  Total: {formatDuration(getServiceDuration(customerConfig, selectedService))}
+                  {servicePrice(customerConfig, selectedService).text ? ` · ${servicePrice(customerConfig, selectedService).text}` : ""}
+                </p>
+              </div>
+            ) : (
+              <p className="text-center text-gray-500">Loading your services…</p>
+            )
+          ) : (
           <select
             name="service"
             required
@@ -547,6 +599,7 @@ appointment_at: appointmentAt,
               </option>
             ))}
           </select>
+          )}
 			{customerConfig.timeZone?.trim() && (
 			  <p className="text-sm text-gray-600">
 				Appointment times are in{" "}

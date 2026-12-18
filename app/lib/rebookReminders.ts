@@ -238,7 +238,7 @@ export async function syncRebookReminder(input: RebookInput) {
     customer_email: email,
     customer_name: input.customerName?.trim() || null,
     pet_name: input.petName?.trim().slice(0, 50) || null,
-    service: input.service.slice(0, 200),
+    service: input.service.slice(0, 600),
     appointment_at: appointmentAt.toISOString(),
     send_at: sendAt.toISOString(),
     due_at: dueAt.toISOString(),
