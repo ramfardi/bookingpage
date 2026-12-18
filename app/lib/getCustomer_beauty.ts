@@ -2,7 +2,7 @@ import type { LandingConfig } from "./landingConfig";
 import type { CustomerConfig } from "./customerConfig";
 
 export const SALES_CONFIG: LandingConfig = {
-  heroImage: "/images/beauty.png",
+  heroImage: "/images/beauty.webp",
   landing: {
     header1: "Create a Beauty Salon Website",
     header2: "with Online Booking",

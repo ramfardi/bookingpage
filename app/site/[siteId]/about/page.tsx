@@ -66,7 +66,7 @@ export default function AboutPage() {
       <section
         className="relative min-h-[55vh] flex items-center justify-center text-center text-white"
         style={{
-          backgroundImage: `url(${heroImage || "/images/hero-default.png"})`,
+          backgroundImage: `url(${heroImage || "/images/hero-default.webp"})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}

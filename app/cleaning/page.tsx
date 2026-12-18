@@ -28,9 +28,9 @@ import {
  *   public/images/cleaning/customer-quote.webp
  *   public/images/cleaning/pricing-editor.webp
  */
-const DEMO_VIDEO = "/videos/cleaning-quote-demo.mp4";
+const DEMO_VIDEO = "/videos/cleaning-quote-demo-720p.mp4";
 const CUSTOMER_SCREENSHOT = "/images/cleaning/customer-quote.png";
-const EDITOR_SCREENSHOT = "/images/cleaning/pricing-editor.png";
+const EDITOR_SCREENSHOT = "/images/cleaning/pricing-editor.webp";
 
 const QUOTE_URL = "/cleaning/quote-gen";
 
@@ -237,7 +237,7 @@ export default function CleaningLandingPage() {
 <video
   className="aspect-video w-full object-cover bg-slate-950"
   src={DEMO_VIDEO}
-  poster="/images/cleaning/video-thumbnail.png"
+  poster="/images/cleaning/video-thumbnail.webp"
   controls
   playsInline
   preload="metadata"

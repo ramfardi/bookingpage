@@ -13,9 +13,9 @@ import { Playfair_Display, Inter } from "next/font/google";
 
 
 const images = [
-  "/cleaning_landing/image1.png",
-  "/cleaning_landing/image2.png",
-  "/cleaning_landing/image3.png",
+  "/cleaning_landing/image1.webp",
+  "/cleaning_landing/image2.webp",
+  "/cleaning_landing/image3.webp",
 ];
 
 const playfair = Playfair_Display({

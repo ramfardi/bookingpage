@@ -11,6 +11,29 @@ const nextConfig = {
     ];
   },
 
+  /*
+   * Bandwidth: the template hero photos used to be huge PNGs (pet.png was
+   * 32 MB). Sites created before the switch saved the old path in their
+   * config, so serve the small WebP for those paths too.
+   */
+  async rewrites() {
+    return {
+      beforeFiles: [
+        "pet",
+        "auto",
+        "accounting",
+        "beauty",
+        "fitness",
+        "home",
+        "photography",
+        "hero-default",
+      ].map((name) => ({
+        source: `/images/${name}.png`,
+        destination: `/images/${name}.webp`,
+      })),
+    };
+  },
+
   async headers() {
     return [
       /*

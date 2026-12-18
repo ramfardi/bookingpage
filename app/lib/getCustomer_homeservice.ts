@@ -2,7 +2,7 @@ import type { LandingConfig } from "./landingConfig";
 import type { CustomerConfig } from "./customerConfig";
 
 export const SALES_CONFIG: LandingConfig = {
-  heroImage: "/images/home.png",
+  heroImage: "/images/home.webp",
   landing: {
     header1: "Create a Home Services",
     header2: "Booking Website",

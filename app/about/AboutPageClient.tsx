@@ -232,7 +232,7 @@ function ClientAboutPage({ customer }: { customer: CustomerConfig }) {
         className="relative flex min-h-[55vh] items-center justify-center bg-cover bg-center px-6 text-center text-white"
         style={{
           backgroundImage: `url(${
-            heroImage || "/images/hero-default.png"
+            heroImage || "/images/hero-default.webp"
           })`,
         }}
       >

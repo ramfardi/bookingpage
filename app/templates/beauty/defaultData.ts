@@ -3,7 +3,7 @@
 export const defaultData = {
   businessName: "Beauty & Wellness Studio",
 
-  heroImage: "/images/beauty.png",
+  heroImage: "/images/beauty.webp",
 
   landing: {
     header1: "Beauty &",

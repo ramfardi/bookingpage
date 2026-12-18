@@ -3,7 +3,7 @@
 export const defaultData = {
   businessName: "Pet Care Services",
 
-  heroImage: "/images/pet.png",
+  heroImage: "/images/pet.webp",
 
   landing: {
     header1: "Trusted",

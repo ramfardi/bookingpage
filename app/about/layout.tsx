@@ -31,7 +31,7 @@ const marketingMetadata: Metadata = {
     siteName: "SimpleBookMe",
     images: [
       {
-        url: "/images/hero-default.png", // Make sure this exists in /public/images
+        url: "/images/hero-default.jpg", // Make sure this exists in /public/images
         width: 1200,
         height: 630,
         alt: "SimpleBookMe Booking Website Builder",
@@ -46,7 +46,7 @@ const marketingMetadata: Metadata = {
     title: "About SimpleBookMe",
     description:
       "Create a professional booking website for your small business in minutes.",
-    images: ["/images/hero-default.png"],
+    images: ["/images/hero-default.jpg"],
   },
 
   robots: {
