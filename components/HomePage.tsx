@@ -28,10 +28,10 @@ import { FaXTwitter } from "react-icons/fa6";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
-import RecentWork, { hasRecentWork } from "@/components/pet/RecentWork";
-import ContactRow, { hasContact } from "@/components/pet/ContactRow";
-import ServiceAreaSection, { showsServiceArea } from "@/components/pet/ServiceAreaSection";
-import { menuItems } from "@/components/pet/ServicesMenu";
+import RecentWork from "@/components/pet/RecentWork";
+import ContactRow from "@/components/pet/ContactRow";
+import ServiceAreaSection from "@/components/pet/ServiceAreaSection";
+import SectionTitle from "@/components/pet/SectionTitle";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -244,20 +244,6 @@ const instantQuoteEnabled =
 const isPetSite = customerConfig?.templateId === "pet";
 // Pet grooming: the subheader types itself out only if the owner turns it on.
 const typeSubheader = mode === "sales" || !isPetSite || customerConfig?.landing?.typeSubheader === true;
-// Pet grooming sections alternate background colours; the reviews section
-// continues the pattern after however many of them are shown.
-const petSectionsShown =
-  isPetSite && customerConfig
-    ? [
-        hasRecentWork(customerConfig),
-        customerConfig.homepage?.showPriceList !== false && menuItems(customerConfig).length > 0,
-        showsServiceArea(customerConfig),
-        hasContact(customerConfig),
-      ].filter(Boolean).length
-    : 0;
-const PET_BG_ODD = "bg-[#eef0fd]";
-const PET_BG_EVEN = "bg-[#fcfbff]";
-const petReviewsBg = petSectionsShown % 2 === 0 ? PET_BG_ODD : PET_BG_EVEN;
 // "Don't show my address": no street address or map (editor preview too).
 const shownAddress = customerConfig?.contact?.hideAddress ? "" : customerConfig?.contact?.address?.trim() || "";
 
@@ -716,101 +702,22 @@ return (
       </section>
 
 {/* Pet grooming, under the booking button: recent work, the price list
-    (Select opens the Services page; the owner can switch it off), then
-    contact details and social links in one section. */}
+    (Select opens the Services page; the owner can switch it off), the
+    service area, reviews, then contact details and social links last. */}
 {mode === "client" && isPetSite && customerConfig && (
   <div className="[&>section:nth-of-type(odd)]:bg-[#eef0fd] [&>section:nth-of-type(even)]:bg-[#fcfbff]">
     <RecentWork customer={customerConfig} />
     {customerConfig.homepage?.showPriceList !== false && <PriceList customer={customerConfig} />}
     {/* Pro, mobile groomers: service area + travel fee check (can be switched off) */}
     <ServiceAreaSection customer={customerConfig} />
+    <Testimonials config={customerConfig} pet />
     <ContactRow customer={customerConfig} />
   </div>
 )}
 
-{mode === "client" &&
-  (customer as CustomerConfig).testimonials?.enabled && (
-    <section className={isPetSite ? `px-6 py-20 ${petReviewsBg}` : "bg-white px-6 py-20 border-t"}>
-      <div className="max-w-6xl mx-auto">
-        {!isPetSite && <div className="h-px bg-gray-200 mb-14" />}
-
-{/*
-<div className="text-center mb-10">
-  <h2 className="text-4xl font-semibold italic text-gray-900 font-serif">
-    testimonials
-  </h2>
-</div>
-*/}
-
-        <div className="flex flex-wrap justify-center gap-6">
-          {(customer as CustomerConfig).testimonials?.reviews
-            .filter((r) => r.name || r.text)
-            .map((r, i) => (
-              <div
-                key={i}
-                className="w-full max-w-sm rounded-2xl bg-gray-50 border p-6 shadow-sm text-center"
-              >
-                <div className="text-yellow-400 text-lg">
-                  ★★★★★
-                </div>
-
-			<p className="mt-4 text-gray-700 text-lg italic font-medium leading-relaxed">
-			  “{r.text}”
-			</p>
-
-                <p className="mt-5 font-semibold text-gray-900">
-                  {r.name}
-                </p>
-              </div>
-            ))}
-        </div>
-
-		{(customer as CustomerConfig).testimonials?.googleReviewLink && (
-		  <div className="mt-12 flex flex-col items-center justify-center">
-			
-			{/* QR CODE */}
-			<div className="rounded-3xl bg-white border p-4 shadow-lg mb-5">
-			  <img
-				src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-				  (customer as CustomerConfig).testimonials
-					?.googleReviewLink || ""
-				)}`}
-				alt="Google review QR code"
-				className="w-40 h-40"
-			  />
-
-			  <p className="mt-3 text-sm text-gray-500 text-center">
-				Scan to leave a review
-			  </p>
-			</div>
-
-			{/* REVIEW BUTTON */}
-			<a
-			  href={(customer as CustomerConfig).testimonials?.googleReviewLink}
-			  target="_blank"
-			  rel="noopener noreferrer"
-			  className="inline-flex items-center gap-3 rounded-xl bg-indigo-600 text-white px-7 py-3 font-semibold hover:bg-indigo-700 transition shadow-md"
-			>
-<div className="bg-white rounded-full w-8 h-8 flex items-center justify-center shadow-sm">
-  <span
-    className="font-bold text-lg leading-none"
-    style={{
-      background:
-        "conic-gradient(#4285F4 0deg 90deg, #34A853 90deg 180deg, #FBBC05 180deg 270deg, #EA4335 270deg 360deg)",
-      WebkitBackgroundClip: "text",
-      color: "transparent",
-    }}
-  >
-    G
-  </span>
-</div>
-			  Leave Us a Review
-			</a>
-		  </div>
-		)}
-      </div>
-    </section>
-  )}
+{mode === "client" && !isPetSite && customerConfig && (
+  <Testimonials config={customerConfig} pet={false} />
+)}
   
   
   {mode === "client" && !isPetSite &&
@@ -2219,4 +2126,79 @@ Add optional instant quote button for better communication with the potential cl
     </main>
   </>
 );
+}
+
+
+/* Google's "G" logo (brand colours). */
+function GoogleG({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+/* Testimonials: one row of review cards (swipe on phones), with a small
+ * "Review us on Google" card (QR + button) at the end of the same row.
+ * Pet grooming: titled, background from the homepage's alternating sections. */
+function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean }) {
+  if (!config.testimonials?.enabled) return null;
+  const reviews = (config.testimonials.reviews || []).filter((r) => r.name?.trim() || r.text?.trim()).slice(0, 3);
+  const link = config.testimonials.googleReviewLink?.trim() || "";
+  if (!reviews.length && !link) return null;
+  const card = "w-[85%] shrink-0 snap-center sm:w-[60%] lg:w-auto lg:min-w-0 lg:flex-1 lg:shrink";
+
+  return (
+    <section className={pet ? "px-6 py-20" : "bg-white px-6 py-20 border-t"}>
+      <div className="mx-auto max-w-6xl">
+        {pet ? (
+          <div className="mb-12">
+            <SectionTitle>What Our Clients Say About Us</SectionTitle>
+          </div>
+        ) : (
+          <div className="mb-14 h-px bg-gray-200" />
+        )}
+
+        <div className="-mx-6 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-2 lg:mx-0 lg:overflow-visible lg:px-0">
+          {reviews.map((r, i) => (
+            <figure key={i} className={`${card} flex flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm`}>
+              <div className="text-lg tracking-wider text-amber-400" aria-label="5 stars">★★★★★</div>
+              <blockquote className="mt-3 flex-1 text-base font-medium italic leading-relaxed text-gray-700">
+                “{r.text}”
+              </blockquote>
+              {r.name && <figcaption className="mt-4 text-sm font-semibold text-gray-900">{r.name}</figcaption>}
+            </figure>
+          ))}
+
+          {link && (
+            <div className={`${card} flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm lg:max-w-[16rem]`}>
+              <GoogleG className="h-7 w-7" />
+              <p className="mt-2 text-sm font-semibold text-gray-900">Enjoyed your visit?</p>
+              <p className="text-xs text-gray-500">We&apos;d love to hear about it.</p>
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=0&data=${encodeURIComponent(link)}`}
+                alt="QR code to review us on Google"
+                width={96}
+                height={96}
+                loading="lazy"
+                className="mt-4 h-24 w-24"
+              />
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 shadow-sm transition hover:border-gray-400 hover:bg-gray-50"
+              >
+                <GoogleG className="h-4 w-4" />
+                Review us on Google
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }

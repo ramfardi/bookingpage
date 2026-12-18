@@ -66,9 +66,24 @@ export default function SitePage({
 
 	const [afterImage, setAfterImage] = useState<string | null>(null);
 
-	const [beforeAfterMode, setBeforeAfterMode] = useState<
-	  "story" | "square" | "slider"
-	>("story");
+	// Before + after picked: the slider goes straight into the gallery.
+	const [sliderAdded, setSliderAdded] = useState(false);
+	useEffect(() => {
+	  if (!beforeImage || !afterImage || beforeImage === afterImage) return;
+	  setCustomer((prev) => {
+	    if (!prev) return prev;
+	    const sliders = prev.beforeAfter || [];
+	    if (sliders.some((s) => s.beforeImage === beforeImage && s.afterImage === afterImage)) return prev;
+	    return {
+	      ...prev,
+	      beforeAfter: [...sliders, { id: crypto.randomUUID(), type: "slider", beforeImage, afterImage }],
+	    };
+	  });
+	  setBeforeImage(null);
+	  setAfterImage(null);
+	  setSliderAdded(true);
+	  // eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [beforeImage, afterImage]);
 	
 	const [scheduleOpen, setScheduleOpen] = useState(false);
 	
@@ -602,125 +617,6 @@ function handleBeforeAfterDrop(
 }
 
 
-
-function drawImageCover(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  x: number,
-  y: number,
-  width: number,
-  height: number
-) {
-  const imgRatio = img.width / img.height;
-  const boxRatio = width / height;
-
-  let sourceWidth = img.width;
-  let sourceHeight = img.height;
-  let sourceX = 0;
-  let sourceY = 0;
-
-  if (imgRatio > boxRatio) {
-    sourceWidth = img.height * boxRatio;
-    sourceX = (img.width - sourceWidth) / 2;
-  } else {
-    sourceHeight = img.width / boxRatio;
-    sourceY = (img.height - sourceHeight) / 2;
-  }
-
-  ctx.drawImage(
-    img,
-    sourceX,
-    sourceY,
-    sourceWidth,
-    sourceHeight,
-    x,
-    y,
-    width,
-    height
-  );
-}
-
-async function downloadBeforeAfterImage() {
-  if (!beforeImage || !afterImage) return;
-
-  const canvas = document.createElement("canvas");
-
-  if (beforeAfterMode === "story") {
-    canvas.width = 1080;
-    canvas.height = 1920;
-  } else {
-    canvas.width = 1080;
-    canvas.height = 1080;
-  }
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const before = new Image();
-  const after = new Image();
-
-  before.crossOrigin = "anonymous";
-  after.crossOrigin = "anonymous";
-
-  before.onload = () => {
-    after.onload = () => {
-      const halfWidth = canvas.width / 2;
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      drawImageCover(ctx, before, 0, 0, halfWidth, canvas.height);
-
-      drawImageCover(ctx, after, halfWidth, 0, halfWidth, canvas.height);
-
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.fillRect(0, 0, canvas.width, 90);
-
-      ctx.fillStyle = "white";
-      ctx.font = "bold 42px Arial";
-
-      ctx.fillText("BEFORE", 130, 60);
-      ctx.fillText("AFTER", halfWidth + 160, 60);
-
-      const link = document.createElement("a");
-      link.href = canvas.toDataURL("image/png");
-
-      link.download =
-        beforeAfterMode === "story"
-          ? "before-after-story.png"
-          : "before-after-square.png";
-
-      link.click();
-    };
-
-    after.src = afterImage;
-  };
-
-  before.src = beforeImage;
-}
-
-function saveSliderToPortfolio() {
-  if (!beforeImage || !afterImage) return;
-
-  setCustomer((prev) => {
-    if (!prev) return prev;
-
-    return {
-      ...prev,
-      beforeAfter: [
-        ...(prev.beforeAfter || []),
-        {
-          id: crypto.randomUUID(),
-          type: "slider",
-          beforeImage,
-          afterImage,
-        },
-      ],
-    };
-  });
-
-  alert("Slider added. Click Save changes to publish.");
-}
 
 // Pet grooming plan: Clients, Route, Upcoming and mobile are Pro (the APIs check too).
 const hasPro = !customer.entitlements || customer.entitlements.tier === "pro";
@@ -1753,7 +1649,8 @@ const galleryImages = (
 
       <p className="mt-2 text-xs leading-5 text-gray-500">
         Drag photos into the Before and After boxes, or use
-        the buttons below each photo.
+        the buttons below each photo. As soon as both are picked,
+        the before/after slider is added to your Gallery.
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -1870,51 +1767,6 @@ const galleryImages = (
             </p>
           )}
 
-          <select
-            value={beforeAfterMode}
-            onChange={(event) =>
-              setBeforeAfterMode(
-                event.target.value as
-                  | "story"
-                  | "square"
-                  | "slider"
-              )
-            }
-            className="w-full rounded-md border p-2 text-sm"
-          >
-            <option value="story">
-              Instagram Story Image
-            </option>
-
-            <option value="square">
-              Square Post Image
-            </option>
-
-            <option value="slider">
-              Interactive Website Slider
-            </option>
-          </select>
-
-          {beforeAfterMode !== "slider" ? (
-            <button
-              type="button"
-              onClick={downloadBeforeAfterImage}
-              disabled={beforeImage === afterImage}
-              className="w-full rounded-md bg-indigo-600 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Download Image
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={saveSliderToPortfolio}
-              disabled={beforeImage === afterImage}
-              className="w-full rounded-md bg-emerald-600 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Save Slider to Website
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => {
@@ -1928,6 +1780,12 @@ const galleryImages = (
         </div>
       )}
     </div>
+  )}
+
+  {sliderAdded && (
+    <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+      ✓ Slider added to your gallery. Click Save changes to publish it.
+    </p>
   )}
 
   {/* SAVED BEFORE / AFTER SLIDERS */}
