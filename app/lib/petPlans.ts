@@ -59,6 +59,9 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "mobile", plan: "pro", title: "Your service area on the booking page (optional)", text: "A map of roughly where you work and your zone days; never your exact address.", isNew: true },
   { audience: "mobile", plan: "pro", title: "\"Time to leave\" email before each visit", text: "We email you when it is time to head out, with directions." },
   { audience: "mobile", plan: "pro", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },
+  { audience: "mobile", plan: "pro", title: "\"On my way\" and \"Running late\" emails in one tap", text: "From your route or upcoming list, tell the client when you'll arrive.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "Daily driving, shortest stop order and Google Maps navigation", text: "See how far you'll drive, whether a different order saves km, and open the whole route in Google Maps.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "Monthly mileage and travel-fee report (CSV)", text: "Distance driven, travel fees and earnings per day, ready for your accountant.", isNew: true },
 ];
 
 const titles = (audience: FeatureAudience, plan: PetPlanKey) =>

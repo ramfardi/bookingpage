@@ -474,3 +474,65 @@ export function leaveReminderEmail(info: AppointmentInfo & { travel: BookingTrav
     }),
   };
 }
+
+/* =====================================================
+   8. On my way / running late -> client (mobile, sent by the groomer)
+===================================================== */
+
+export function onTheWayEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service: string;
+  time: string; // appointment, business-local HH:MM
+  kind: "on_my_way" | "late";
+  minutes: number;
+  etaTime?: string | null; // business-local HH:MM
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "Your groomer";
+  const pet = info.petName?.trim();
+  const onWay = info.kind === "on_my_way";
+  const eta = info.etaTime ? formatTime(info.etaTime) : null;
+
+  const e = new EmailBuilder(
+    themeFor(customer),
+    onWay
+      ? `${business} is on the way${eta ? `, arriving around ${eta}` : ""}.`
+      : `${business} is running about ${info.minutes} minutes late.`
+  );
+
+  if (onWay) {
+    e.heading("We're on our way");
+    if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+    e.paragraph(
+      bold(
+        `**${business}** is on the way${pet ? ` for ${pet}'s ${info.service}` : ` for your ${info.service}`} and should arrive in about **${info.minutes} minutes**${eta ? ` (around **${eta}**)` : ""}.`
+      )
+    );
+    e.callout(
+      pet
+        ? `Please have ${pet} ready, with access to water and a power outlet if we need one. Thank you!`
+        : "Please be ready for us, with access to water and a power outlet if we need one. Thank you!",
+      "info",
+      "Getting ready"
+    );
+  } else {
+    e.heading("Running a little late");
+    if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+    e.paragraph(
+      bold(
+        `Sorry, **${business}** is running about **${info.minutes} minutes** behind. Your ${info.service} at ${formatTime(info.time)} will start a little later${eta ? `, around **${eta}**` : ""}.`
+      )
+    );
+    e.paragraph("Thank you for your patience. Reply to this email if the new time doesn't work for you.");
+  }
+
+  const contact = contactRich(customer);
+  if (contact) e.small(join("Need to reach us? ", contact, "."));
+
+  return {
+    subject: clean(onWay ? `${business} is on the way${eta ? ` – arriving around ${eta}` : ""}` : `Running about ${info.minutes} minutes late – ${business}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you have an appointment with ${business} today.`) }),
+  };
+}

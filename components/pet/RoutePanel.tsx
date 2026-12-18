@@ -6,6 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
 import OwnerVerify from "./OwnerVerify";
+import NotifyButtons from "./NotifyButtons";
+import ReportPanel from "./ReportPanel";
+import { bestOrder, driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 
 /*
@@ -114,6 +117,7 @@ export default function RoutePanel({
   const [error, setError] = useState("");
   const [needsVerify, setNeedsVerify] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const mapBox = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
@@ -270,6 +274,17 @@ export default function RoutePanel({
   const current = numbered.find((x) => x.stop.eventUID === selected);
   const mappedCount = day?.stops.filter(onMap).length ?? 0;
 
+  /* The day's drive: base -> mobile stops (time order) -> base. */
+  const routeStops = numbered.filter(({ stop }) => onMap(stop) && stop.status !== "no_show");
+  const points = routeStops.map(({ stop }) => ({ lat: stop.lat!, lon: stop.lon! }));
+  const unit: "km" | "mi" = routeStops.find(({ stop }) => stop.unit === "mi") ? "mi" : "km";
+  const dayKm = routeKm(day?.base ?? null, points);
+  const order = bestOrder(day?.base ?? null, points);
+  const bestKm = routeKm(day?.base ?? null, order.map((i) => points[i]));
+  const savesKm = Math.round((dayKm - bestKm) * 10) / 10;
+  const mapsUrl = googleMapsRouteUrl(routeStops.map(({ stop }) => stop), day?.base ?? null);
+  const isToday = Boolean(date && today && date === today);
+
   return (
     <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Route map">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-3">
@@ -297,10 +312,19 @@ export default function RoutePanel({
             </>
           )}
         </div>
-        <button type="button" onClick={onClose} className={secondary}>
-          Close
-        </button>
+        <div className="flex items-center gap-2">
+          {!needsVerify && (
+            <button type="button" onClick={() => setReportOpen(true)} className={secondary}>
+              Monthly report
+            </button>
+          )}
+          <button type="button" onClick={onClose} className={secondary}>
+            Close
+          </button>
+        </div>
       </header>
+
+      {reportOpen && <ReportPanel siteId={siteId} editToken={editToken} onClose={() => setReportOpen(false)} />}
 
       {needsVerify ? (
         <div className="flex-1 overflow-y-auto">
@@ -325,6 +349,11 @@ export default function RoutePanel({
                 n={current.n}
                 onClose={() => setSelected(null)}
                 onOpenClient={onOpenClient}
+                notify={
+                  isToday && current.stop.mobile && current.stop.status !== "done" && current.stop.status !== "no_show"
+                    ? { siteId, editToken }
+                    : null
+                }
               />
             )}
           </div>
@@ -341,6 +370,32 @@ export default function RoutePanel({
               )}
               {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
               {loading && <p className="mt-3 text-sm text-gray-500">Loading…</p>}
+              {routeStops.length > 0 && (
+                <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
+                  <p>
+                    🚐 Driving{isToday ? " today" : ""}: <strong>about {toUnit(dayKm, unit)} {unit}</strong> · ~
+                    {driveMinutesForKm(dayKm)} min{day?.base ? " (from your base and back)" : ""}
+                  </p>
+                  {routeStops.length >= 3 && savesKm >= 1 && (
+                    <p className="mt-1.5">
+                      Shortest order: <strong>{order.map((i) => routeStops[i].n).join(" → ")}</strong> saves about{" "}
+                      {toUnit(savesKm, unit)} {unit}. Times are agreed with clients, so move any yourself if it&apos;s worth it.
+                    </p>
+                  )}
+                  {routeStops.length >= 3 && savesKm < 1 && <p className="mt-1.5">✓ Your stops are already in a good order.</p>}
+                  {mapsUrl && (
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-block rounded-lg bg-teal-700 px-3 py-1.5 font-semibold text-white hover:bg-teal-800"
+                    >
+                      Open full route in Google Maps
+                    </a>
+                  )}
+                </div>
+              )}
+
               {day && !day.base && (
                 <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
                   Add where you drive from in Pet grooming tools → Mobile services to see your base on the map.
@@ -401,11 +456,14 @@ function StopCard({
   n,
   onClose,
   onOpenClient,
+  notify,
 }: {
   stop: Stop;
   n: number;
   onClose: () => void;
   onOpenClient?: (email: string) => void;
+  /* Today's mobile stops: "On my way" / "Running late" emails. */
+  notify?: { siteId: string; editToken: string } | null;
 }) {
   const destination = stop.location || (onMap(stop) ? `${stop.lat},${stop.lon}` : null);
   const directions = destination
@@ -455,6 +513,17 @@ function StopCard({
           ))}
       </dl>
       {stop.note && <p className="mt-2 whitespace-pre-line rounded-lg bg-gray-50 p-2 text-sm text-gray-700">{stop.note}</p>}
+
+      {notify && (
+        <div className="mt-4">
+          <NotifyButtons
+            siteId={notify.siteId}
+            editToken={notify.editToken}
+            eventUID={stop.eventUID}
+            defaultMinutes={stop.driveMinutes}
+          />
+        </div>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {directions && stop.mobile && (

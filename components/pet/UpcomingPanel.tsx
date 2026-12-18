@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import OwnerVerify from "./OwnerVerify";
+import NotifyButtons from "./NotifyButtons";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
 
 /*
@@ -248,6 +249,13 @@ export default function UpcomingPanel({
                               {a.depositPaid && <p className="mt-1 text-xs font-medium text-emerald-700">Deposit paid</p>}
                             </div>
                           </div>
+
+                          {/* Today's mobile visits: tell the client you're on the way / late */}
+                          {a.location && a.date === today && (
+                            <div className="mt-3">
+                              <NotifyButtons siteId={siteId} editToken={editToken} eventUID={a.eventUID} compact />
+                            </div>
+                          )}
 
                           <div className="mt-3 flex flex-wrap gap-2 text-sm">
                             {a.location && (
