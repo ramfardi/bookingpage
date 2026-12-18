@@ -4,6 +4,8 @@ import { Resend } from "resend";
 
 import { verifyToken } from "@/app/lib/bookingTokens";
 import { getSupabase } from "@/app/lib/supabase";
+import { loadBusiness } from "@/app/lib/appointmentEmailScheduler";
+import { notifyWaitlist } from "@/app/lib/waitlist";
 
 /*
  * Owner cancels a confirmed appointment from the link in their
@@ -156,6 +158,23 @@ export async function POST(req: Request) {
     return page("Something went wrong", `<p style="color:#4b5563;">Please try again in a minute.</p>`, 500);
   }
 
+  // Fill the gap: email people on the waitlist for that day (best-effort).
+  let waitlistNotified = 0;
+  if (t.date && t.time) {
+    try {
+      const business = await loadBusiness(t.siteId);
+      if (business) {
+        waitlistNotified = await notifyWaitlist(t.siteId, business, {
+          date: String(t.date).slice(0, 10),
+          time: String(t.time).slice(0, 5),
+          service: t.service ?? null,
+        });
+      }
+    } catch (error) {
+      console.error("Waitlist notify failed:", error);
+    }
+  }
+
   const when = [t.date, t.time && `at ${t.time}`].filter(Boolean).join(" ");
   const mailto = t.customer_email
     ? `mailto:${encodeURIComponent(t.customer_email)}?subject=${encodeURIComponent(
@@ -169,6 +188,7 @@ export async function POST(req: Request) {
     "Appointment cancelled",
     `${summary(t)}
 <p style="color:#4b5563;line-height:1.6;">The time is open again on your booking page, and the client's scheduled reminder was stopped.</p>
+${waitlistNotified ? `<p style="color:#047857;line-height:1.6;">We emailed ${waitlistNotified} ${waitlistNotified === 1 ? "person" : "people"} on your waitlist about this time.</p>` : ""}
 ${
   mailto
     ? `<p style="margin-top:20px;"><a href="${escapeHtml(mailto)}" style="display:inline-block;padding:11px 18px;background:#111827;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Email the client</a></p>

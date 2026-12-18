@@ -137,6 +137,18 @@ instantQuote?: {
   enabled: boolean;
 };
 
+  // Card payments through the owner's own Stripe (app/lib/payments.ts).
+  payments?: {
+    cardOnFile?: boolean;
+    noShowFee?: number;
+    // Invoices (app/lib/invoices.ts): "review the invoice" email after each
+    // visit (default on), the owner's own payment link when Stripe isn't
+    // connected (defaults to the deposit link), and how else to pay.
+    invoiceEmail?: boolean;
+    invoiceLink?: string;
+    payInstructions?: string; // e.g. "Interac e-Transfer to pay@happypaws.ca"
+  };
+
   // Digital agreement (grooming policy) clients accept when booking (app/lib/agreement.ts).
   agreement?: { enabled: boolean; title?: string; text: string };
 

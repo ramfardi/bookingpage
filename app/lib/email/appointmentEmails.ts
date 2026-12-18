@@ -669,3 +669,150 @@ export function recurringBookedEmail(info: {
     ...e.build({ footer: clientFooter(customer, `You're receiving this because you have repeat appointments with ${business}.`) }),
   };
 }
+
+/* =====================================================
+   11. Waitlist: a time opened up -> client
+===================================================== */
+
+export function waitlistOpeningEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service?: string;
+  date: string;
+  time: string;
+  bookingUrl?: string | null;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "your groomer";
+  const pet = info.petName?.trim();
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `A time just opened up on ${shortDate(info.date, info.time)}. Book it before someone else does.`
+  );
+
+  e.heading("A time just opened up");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      `You're on the waitlist with **${business}**, and a spot just became free${pet ? ` for ${pet}` : ""}: **${formatDate(info.date)} at ${formatTime(info.time)}**${info.service ? ` (${info.service})` : ""}.`
+    )
+  );
+  e.paragraph("It goes to the first person who books it, so don't wait too long.");
+  if (info.bookingUrl) e.button("Book this time", info.bookingUrl);
+  e.small("Not a good time? You're still on the waitlist, and we'll email you if another spot opens up.");
+
+  return {
+    subject: clean(`A spot opened up: ${shortDate(info.date, info.time)} with ${business}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you joined ${business}'s waitlist.`) }),
+  };
+}
+
+/* =====================================================
+   12. Payment request -> client (pay link, tip on the pay page)
+===================================================== */
+
+export function paymentRequestEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service: string;
+  amountText: string; // "$91.30"
+  payUrl: string;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "your groomer";
+  const pet = info.petName?.trim();
+  const e = new EmailBuilder(themeFor(customer), `Pay ${info.amountText} for ${pet ? `${pet}'s ` : ""}${info.service} securely online.`);
+
+  e.heading("Your payment link");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(`Thank you for choosing **${business}**. You can pay **${info.amountText}** for ${pet ? `${pet}'s ` : "your "}${info.service} securely online, and add a tip if you'd like.`)
+  );
+  e.button(`Pay ${info.amountText}`, info.payUrl);
+  e.small("Payments are processed securely by Stripe and go directly to the business.");
+
+  return {
+    subject: clean(`Payment for ${info.service} – ${business}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   13. Invoice ready -> owner (after the visit), and invoice -> client
+===================================================== */
+
+const centsText = (cents: number, currency = "usd") =>
+  `${cents < 0 ? "−" : ""}${currency === "eur" ? "€" : currency === "gbp" ? "£" : "$"}${(Math.abs(cents) / 100).toFixed(2)}`;
+
+export function invoiceReadyEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  clientEmail: string;
+  petName?: string | null;
+  service: string;
+  date: string;
+  time: string;
+  items: { label: string; cents: number }[];
+  currency?: string;
+  reviewUrl: string;
+}): Email {
+  const who = info.clientName?.trim() || info.clientEmail;
+  const total = info.items.reduce((s, i) => s + i.cents, 0);
+  const e = new EmailBuilder(
+    themeFor(info.customer),
+    `${info.petName ? `${info.petName}'s` : "The"} ${info.service} is done. Review the invoice (${centsText(total, info.currency)}) and send it.`
+  );
+  e.heading("Review and send the invoice");
+  e.paragraph(
+    bold(`**${who}**${info.petName ? ` (${info.petName})` : ""} · ${info.service} · ${formatDate(info.date)} at ${formatTime(info.time)}.`)
+  );
+  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), ["Total", centsText(total, info.currency)]]);
+  e.button("Review & send", info.reviewUrl);
+  e.small("Add or remove items (de-matting, nail trim, discount...), adjust the price, then send it to the client with your payment link. Nothing is sent until you click Send.");
+  return {
+    subject: clean(`Invoice ready to review: ${info.service} – ${who}`),
+    ...e.build({ footer: ["You're receiving this because you had an appointment booked through SimpleBookMe.", POWERED_BY] }),
+  };
+}
+
+export function invoiceEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service: string;
+  items: { label: string; cents: number }[];
+  totalCents: number;
+  currency?: string;
+  note?: string | null;
+  payUrl?: string | null;
+  instructions?: string | null;
+  exactAmountInLink: boolean;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "Your groomer";
+  const total = centsText(info.totalCents, info.currency);
+  const e = new EmailBuilder(themeFor(customer), `Your invoice from ${business}: ${total}.`);
+
+  e.heading(`Invoice: ${total}`);
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(bold(`Thank you for choosing **${business}**. Here's your invoice for ${info.petName ? `${info.petName}'s ` : ""}${info.service}.`));
+  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), ["Total", total]]);
+  if (info.note) e.callout(info.note, "info", "Note");
+
+  if (info.totalCents > 0) {
+    if (info.payUrl) {
+      e.button(`Pay ${total}`, info.payUrl);
+      if (!info.exactAmountInLink) e.small(`If the payment page asks for an amount, please enter ${total}.`);
+    }
+    if (info.instructions) e.callout(info.instructions, "info", info.payUrl ? "Other ways to pay" : "How to pay");
+  }
+
+  const contact = contactRich(customer);
+  if (contact) e.small(join("Questions about this invoice? Reply to this email or contact ", contact, "."));
+  return {
+    subject: clean(`Invoice from ${business} – ${total}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+  };
+}

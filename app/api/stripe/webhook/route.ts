@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/app/lib/supabase";
 import { handleSubscriptionEvent } from "@/app/lib/petBilling";
+import { markPaidFromSession } from "@/app/lib/payments";
 import { Resend } from "resend";
 
 // New reusable billing imports
@@ -540,15 +541,39 @@ export async function POST(req: Request) {
       process.env.STRIPE_WEBHOOK_SECRET!
     );
   } catch (error) {
-    console.error(
-      "Webhook signature verification failed:",
-      error
-    );
+    // Events from groomers' connected accounts (Stripe Connect) come from
+    // a separate Connect webhook with its own signing secret.
+    const connectSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    try {
+      if (!connectSecret) throw error;
+      event = stripe.webhooks.constructEvent(body, signature, connectSecret);
+    } catch (connectError) {
+      console.error(
+        "Webhook signature verification failed:",
+        connectError
+      );
 
-    return new NextResponse(
-      "Webhook signature verification failed",
-      { status: 400 }
-    );
+      return new NextResponse(
+        "Webhook signature verification failed",
+        { status: 400 }
+      );
+    }
+  }
+
+  /*
+   * Connected-account events (groomers' own Stripe, app/lib/payments.ts):
+   * a client paid an appointment through a pay link. Never our own billing.
+   */
+  if (event.account) {
+    try {
+      if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+        await markPaidFromSession(event.data.object as Stripe.Checkout.Session);
+      }
+    } catch (error) {
+      console.error("Connected payment sync failed:", error);
+      return webhookError("Connected payment sync failed.");
+    }
+    return received();
   }
 
   /*

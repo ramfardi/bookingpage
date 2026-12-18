@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDuration, weekdayOf } from "@/app/lib/bookingSlots";
 import { daysText } from "@/app/lib/mobileService";
 import type { ScheduleDay } from "@/app/lib/customerConfig";
@@ -61,6 +61,19 @@ export default function TimePicker({
   const [data, setData] = useState<SlotsResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Links like ?date=2027-01-12&time=10:00 (waitlist "a time opened up"
+  // emails) open with that day and, if still free, that time chosen.
+  const pendingTime = useRef<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const d = q.get("date");
+    const t = q.get("time");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= todayLocal()) {
+      setDate(d);
+      if (t && /^\d{2}:\d{2}$/.test(t)) pendingTime.current = t;
+    }
+  }, []);
+
   const zoneDays = location?.zone?.days ?? null;
   const offZoneDay = Boolean(zoneDays && date && !zoneDays.includes(weekdayOf(date) as ScheduleDay));
   const point = location?.point ?? null;
@@ -80,7 +93,15 @@ export default function TimePicker({
       { signal: controller.signal, cache: "no-store" }
     )
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: SlotsResponse | null) => setData(json))
+      .then((json: SlotsResponse | null) => {
+        setData(json);
+        const wanted = pendingTime.current;
+        if (wanted && json) {
+          const free = json.mode === "free" || json.slots.some((s) => s.time === wanted && s.available);
+          if (free) setTime(wanted);
+          pendingTime.current = null;
+        }
+      })
       .catch(() => {
         // Network problem: fall back to a free time field.
       })

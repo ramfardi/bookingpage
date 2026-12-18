@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
 import ReportCardForm from "./ReportCardForm";
+import PaymentControl from "./PaymentControl";
 
 /* What a visit needs to send report cards. */
 type Owner = { siteId: string; editToken: string; rebookWeeks: number };
@@ -740,6 +741,10 @@ function VisitRow({
       />
       {note !== savedNote && <p className="mt-1 text-xs text-gray-400">Saves when you click outside the box.</p>}
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {/* Past visits: get paid (pay link / QR, tips) or charge a no-show fee */}
+      {owner && !upcoming && (
+        <PaymentControl siteId={owner.siteId} editToken={owner.editToken} eventUID={visit.eventUID} noShow={status === "no_show"} />
+      )}
       {/* Past visits: photos + notes + next groom, emailed to the owner */}
       {owner && !upcoming && status !== "no_show" && (
         <ReportCardForm

@@ -107,6 +107,27 @@ export async function GET(request: Request) {
     appointments.set(row.event_uid, row as AppointmentAutomationRow);
   }
 
+  /*
+   * Invoice review emails (owner, at the end of the visit) entering the window.
+   * (Errors only if supabase/phase5.sql hasn't been run.)
+   */
+  const { data: invoiceRows, error: invoiceError } = await supabase
+    .from("booking_appointments")
+    .select("*")
+    .is("invoice_resend_id", null)
+    .not("invoice_at", "is", null)
+    .gt("invoice_at", new Date(now.getTime() - DAY_MS).toISOString())
+    .lte("invoice_at", cutoff.toISOString())
+    .limit(100);
+
+  if (invoiceError) {
+    console.error("Daily invoice email lookup failed:", invoiceError);
+  }
+
+  for (const row of invoiceRows || []) {
+    appointments.set(row.event_uid, row as AppointmentAutomationRow);
+  }
+
   let processed = 0;
   let failed = 0;
 

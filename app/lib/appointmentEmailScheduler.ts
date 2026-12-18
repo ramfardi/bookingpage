@@ -4,10 +4,12 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 import { getSupabase } from "@/app/lib/supabase";
+import { defaultItems as defaultInvoiceItems, invoiceUrl as invoiceReviewUrl } from "@/app/lib/invoices";
 import { withEntitlements } from "@/app/lib/plan";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
 import {
+  invoiceReadyEmail,
   leaveReminderEmail,
   reminderEmail,
   reviewRequestEmail,
@@ -64,7 +66,8 @@ export type EmailKind =
   | "reminder"
   | "review"
   | "rebook" // pet grooming, see rebookReminders.ts
-  | "leave"; // mobile services: "time to leave" email to the business
+  | "leave" // mobile services: "time to leave" email to the business
+  | "invoice"; // "review and send the invoice" to the business, when the visit ends
 
 /*
  * The fields ensureOneEmail needs from an appointment-like row.
@@ -79,6 +82,7 @@ const EMAIL_TAGS: Record<EmailKind, string> = {
   review: "appointment_review",
   rebook: "appointment_rebook",
   leave: "appointment_leave",
+  invoice: "appointment_invoice",
 };
 
 /* Drive time when the client's location couldn't be placed on the map. */
@@ -151,6 +155,11 @@ export type AppointmentAutomationRow = {
   leave_at?: string | null;
   leave_resend_id?: string | null;
   leave_quota_counted?: boolean;
+
+  // Invoice review email to the owner at the end of the visit (supabase/phase5.sql).
+  invoice_at?: string | null;
+  invoice_resend_id?: string | null;
+  invoice_quota_counted?: boolean;
 
   created_at?: string;
 
@@ -1153,6 +1162,104 @@ export async function ensureAppointmentEmails(
   /* ---------------- TIME TO LEAVE (mobile) ---------------- */
 
   await ensureLeaveEmail(row, customer);
+
+
+  /* ---------------- INVOICE REVIEW (owner, at the end) ---------------- */
+
+  await ensureInvoiceEmail(row, customer);
+}
+
+
+/*
+ * When the visit ends: email the owner the invoice summary with a private
+ * "Review & send" link (app/lib/invoices.ts). Pro; owners can turn it off
+ * (payments.invoiceEmail = false).
+ */
+export async function ensureInvoiceEmail(
+  row: AppointmentAutomationRow,
+  customer: CustomerConfig
+) {
+  const businessEmail = customer.email?.bookingNotifications?.trim();
+  if (!row.invoice_at || !businessEmail) return;
+  if (customer.entitlements && customer.entitlements.tier !== "pro") return;
+  if (customer.payments?.invoiceEmail === false) return;
+
+  const result = await ensureOneEmail({
+    row,
+    customer,
+    kind: "invoice",
+    to: businessEmail,
+    replyTo: row.customer_email,
+    sendAt: new Date(row.invoice_at),
+    currentResendId: row.invoice_resend_id ?? null,
+    quotaCounted: Boolean(row.invoice_quota_counted),
+    buildEmail: () => {
+      const local = localParts(row, customer);
+      return invoiceReadyEmail({
+        customer,
+        clientName: row.customer_name,
+        clientEmail: row.customer_email,
+        petName: row.pet_name,
+        service: row.service,
+        date: local.date,
+        time: local.time,
+        items: defaultInvoiceItems(customer, row as unknown as Record<string, unknown>),
+        reviewUrl: invoiceReviewUrl(row.site_id, row.event_uid),
+      });
+    },
+  });
+
+  const { error } = await supabase
+    .from("booking_appointments")
+    .update({
+      invoice_resend_id: result.resendId,
+      invoice_quota_counted: result.quotaCounted,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("event_uid", row.event_uid);
+  if (error) console.error("Could not save invoice email state:", error);
+
+  row.invoice_resend_id = result.resendId;
+  row.invoice_quota_counted = result.quotaCounted;
+}
+
+
+/*
+ * invoice_at = the moment the visit ends. Rescheduling moves it (the old
+ * scheduled email is cancelled). Separate update: works before phase5.sql
+ * (the columns just aren't there yet).
+ */
+/* The invoice review email goes out exactly when the visit ends. */
+export function invoiceAtFor(appointmentAt: string, durationMinutes: number): string {
+  return new Date(new Date(appointmentAt).getTime() + durationMinutes * 60_000).toISOString();
+}
+
+async function syncInvoiceSchedule(
+  row: AppointmentAutomationRow,
+  existing: Partial<AppointmentAutomationRow> | null,
+  appointmentChanged: boolean,
+  durationMinutes: number
+) {
+  const invoiceAt = invoiceAtFor(row.appointment_at, durationMinutes);
+  let resendId = existing?.invoice_resend_id ?? null;
+  let counted = Boolean(existing?.invoice_quota_counted);
+
+  const moved = Boolean(existing?.invoice_at) && existing!.invoice_at !== invoiceAt;
+  if ((appointmentChanged || moved) && resendId) {
+    const old = await prepareOldEmailForReplacement({ resendId, quotaCounted: counted });
+    resendId = old.resendId;
+    counted = old.quotaCounted;
+  }
+
+  const { error } = await supabase
+    .from("booking_appointments")
+    .update({ invoice_at: invoiceAt, invoice_resend_id: resendId, invoice_quota_counted: counted })
+    .eq("event_uid", row.event_uid);
+  if (error) return; // supabase/phase5.sql not run yet
+
+  row.invoice_at = invoiceAt;
+  row.invoice_resend_id = resendId;
+  row.invoice_quota_counted = counted;
 }
 
 
@@ -1546,6 +1653,8 @@ export async function syncConfirmedAppointment(
     throw upsertError;
   }
 
+
+  await syncInvoiceSchedule(row, existing ?? null, Boolean(appointmentChanged), durationMinutes);
 
   /*
    * Schedule immediately if inside Resend's window.

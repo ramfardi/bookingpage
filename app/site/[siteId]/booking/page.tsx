@@ -7,6 +7,7 @@ import type { LandingConfig } from "@/app/lib/landingConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
 import AgreementCheckbox from "@/components/booking/AgreementCheckbox";
+import WaitlistForm from "@/components/booking/WaitlistForm";
 import MobileLocationField, {
   MobileBanner,
   serviceOptionLabel,
@@ -211,6 +212,9 @@ export default function BookingPage() {
             travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
             location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
           />
+
+          {/* Pro: no time that works? Join the waitlist */}
+          <WaitlistForm siteId={customerKey} customer={customerConfig} service={selectedService} />
 
           <input
             type="email"

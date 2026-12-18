@@ -18,6 +18,7 @@ import MobileSettings from "@/components/pet/MobileSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import AgreementSettings from "@/components/pet/AgreementSettings";
+import PaymentSettings from "@/components/pet/PaymentSettings";
 import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
@@ -1261,6 +1262,18 @@ const galleryImages = (
         onChange={(agreement) => setCustomer({ ...customer, agreement })}
       />
     </div>
+    {siteId && editToken && (
+      <div className="mt-6">
+        <PaymentSettings
+          siteId={siteId}
+          editToken={editToken}
+          payments={customer.payments}
+          onChange={(payments) => setCustomer({ ...customer, payments })}
+          locked={!hasPro}
+          onUpgrade={() => setBillingOpen(true)}
+        />
+      </div>
+    )}
     <div className="mt-6">
       <MobileSettings
         mobile={customer.mobile}

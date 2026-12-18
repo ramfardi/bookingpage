@@ -32,6 +32,16 @@ const MESSAGES: Record<string, { title: string; body: string; tone: "ok" | "info
     body: "To switch between Basic and Pro, open your editor and click Billing → Manage subscription. Your change applies straight away, with the price difference prorated.",
     tone: "info",
   },
+  connected: {
+    title: "Stripe is connected",
+    body: "You can now take card payments and tips. Go back to your editor tab: under Pet grooming tools → Card payments it shows \"Stripe connected\" (it may take a minute). You can close this tab.",
+    tone: "ok",
+  },
+  "connect-expired": {
+    title: "That Stripe link expired",
+    body: "No problem. Go back to your editor and click Connect Stripe (or Finish Stripe setup) under Pet grooming tools → Card payments to continue.",
+    tone: "info",
+  },
   cancelled: {
     title: "No charge was made",
     body: "You left checkout before subscribing. You can choose a plan any time from your editor's Billing button or your trial emails.",

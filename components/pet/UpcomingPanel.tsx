@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
 import NotifyButtons from "./NotifyButtons";
 import RepeatControl from "./RepeatControl";
+import WaitlistSection from "./WaitlistSection";
+import PaymentControl from "./PaymentControl";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
 
 /*
@@ -255,6 +257,11 @@ export default function UpcomingPanel({
                             </div>
                           </div>
 
+                          {/* Today: take payment (pay link / QR in the van, tips) */}
+                          {(a.inProgress || a.date === today) && (
+                            <PaymentControl siteId={siteId} editToken={editToken} eventUID={a.eventUID} />
+                          )}
+
                           {/* Repeat every N weeks (recurring appointments) */}
                           <RepeatControl
                             siteId={siteId}
@@ -308,6 +315,8 @@ export default function UpcomingPanel({
                   </section>
                 ))}
               </div>
+
+              {data && <WaitlistSection siteId={siteId} editToken={editToken} />}
 
               {data && list.length > 0 && (
                 <p className="mt-6 text-xs text-gray-500">

@@ -53,6 +53,10 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
   { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email.", isNew: true },
   { audience: "all", plan: "pro", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link.", isNew: true },
+  { audience: "all", plan: "pro", title: "Waitlist that fills cancellations automatically", text: "When you cancel, people waiting for that day get an email with a link straight to the free time.", isNew: true },
+  { audience: "all", plan: "pro", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with your payment link.", isNew: true },
+  { audience: "all", plan: "pro", title: "Card payments with tips (pay link or QR code)", text: "Clients pay and tip on their phone; the money goes straight to your own Stripe account, no cut taken.", isNew: true },
+  { audience: "all", plan: "pro", title: "Card on file and no-show fees", text: "Clients can save a card when booking, so you can charge your no-show fee in one tap.", isNew: true },
 
   /* ---- mobile groomers, Pro ---- */
   { audience: "mobile", plan: "pro", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },

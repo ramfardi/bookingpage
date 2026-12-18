@@ -9,6 +9,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
 import AgreementCheckbox from "@/components/booking/AgreementCheckbox";
+import WaitlistForm from "@/components/booking/WaitlistForm";
 import { activeDeposit } from "@/app/lib/deposit";
 import MobileLocationField, {
   MobileBanner,
@@ -30,6 +31,8 @@ export default function BookingPage(props: HostConfigProps) {
   const { customer, mode, customerKey } = useHostConfig(props);
 
   const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [savingCard, setSavingCard] = useState(false);
   const [loading, setLoading] = useState(false);
 
 
@@ -304,6 +307,7 @@ appointment_at: appointmentAt,
 
       // A deposit (if any) is paid after the business confirms: the
       // payment link is in the client's confirmation email.
+      setSubmittedEmail(String(formData.get("email") ?? ""));
       setSubmitted(true);
     } catch (error) {
       console.error(
@@ -347,6 +351,39 @@ appointment_at: appointmentAt,
   You will receive one after the business accepts your
   appointment.
 </div>
+
+{customerConfig.payments?.cardOnFile && customerConfig.entitlements?.tier === "pro" && submittedEmail && (
+  <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-left text-sm text-indigo-900">
+    <p className="font-semibold">Hold your spot with a card (optional)</p>
+    <p className="mt-1">
+      Save a card securely with Stripe.
+      {customerConfig.payments?.noShowFee ? ` It's only charged the $${customerConfig.payments.noShowFee} no-show fee if you miss the appointment without notice.` : " It's only charged under the business's no-show policy."}
+    </p>
+    <button
+      type="button"
+      disabled={savingCard}
+      onClick={async () => {
+        setSavingCard(true);
+        try {
+          const res = await fetch("/api/pay/save-card", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ siteId: customerKey, email: submittedEmail }),
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open the card form.");
+          window.location.href = json.url;
+        } catch (error) {
+          alert(error instanceof Error ? error.message : "Couldn't open the card form.");
+          setSavingCard(false);
+        }
+      }}
+      className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+    >
+      {savingCard ? "Opening secure form…" : "Save a card"}
+    </button>
+  </div>
+)}
 
 {activeDeposit(customerConfig) && (
   <p className="mt-4 text-sm text-gray-600">
@@ -531,6 +568,9 @@ appointment_at: appointmentAt,
             travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
             location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
           />
+
+          {/* Pro: no time that works? Join the waitlist */}
+          <WaitlistForm siteId={customerKey} customer={customerConfig} service={selectedService} />
 
           {/* Customer name */}
           <input
