@@ -1121,6 +1121,22 @@ const galleryImages = (
                 })
               }
             />
+
+            {customer.templateId === "pet" && (
+              <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={customer.landing?.typeSubheader === true}
+                  onChange={(e) =>
+                    setCustomer({
+                      ...customer,
+                      landing: { ...customer.landing, typeSubheader: e.target.checked },
+                    })
+                  }
+                />
+                Animate the subheader (types itself out when someone visits)
+              </label>
+            )}
           </section>
 
           {/* -------- SERVICES & PRICING -------- */}

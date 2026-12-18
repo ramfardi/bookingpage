@@ -120,8 +120,8 @@ export default function ClientNavbar({
 		{/* Logo / Brand */}
 		<div className="flex items-center min-w-0">
 		{clientLogoUrl ? (
-		  <Link href={base || "/"} className="flex items-center min-w-0">
-			<div className="rounded-xl bg-white/70 p-1.5 border border-gray-200 shadow-sm">
+		  <Link href={base || "/"} className="flex items-center gap-3 min-w-0">
+			<div className="shrink-0 rounded-xl bg-white/70 p-1.5 border border-gray-200 shadow-sm">
 			  <img
 				src={clientLogoUrl}
 				alt={
@@ -132,6 +132,12 @@ export default function ClientNavbar({
 				className="h-8 sm:h-9 w-auto max-w-[140px] sm:max-w-[200px] object-contain rounded-lg"
 			  />
 			</div>
+			{/* Business name next to the logo */}
+			{clientBusinessName && (
+			  <span className="truncate text-base sm:text-xl font-extrabold text-gray-900 max-w-[170px] sm:max-w-[280px]">
+				{clientBusinessName}
+			  </span>
+			)}
 		  </Link>
 		) : clientBusinessName ? (
 			<Link

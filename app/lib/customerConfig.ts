@@ -87,6 +87,8 @@ export type CustomerConfig = {
     header2: string;
     subheader1: string;
     subheader2: string;
+    // Pet grooming: type the subheader out letter by letter (default off).
+    typeSubheader?: boolean;
   };
 
   services: string[];

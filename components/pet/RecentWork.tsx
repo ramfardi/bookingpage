@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import SectionTitle, { captionClass } from "@/components/pet/SectionTitle";
 
 /*
  * Pet grooming homepage, under the booking button: up to four of the
@@ -9,6 +10,9 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
  */
 
 const isVideo = (url: string) => /\.(mp4|webm|mov|m4v)$/i.test(url.split("?")[0]);
+
+/* Shown when the gallery has at least one photo. */
+export const hasRecentWork = (customer: CustomerConfig) => (customer.about?.gallery ?? []).some((u) => u && !isVideo(u));
 
 export default function RecentWork({ customer }: { customer: CustomerConfig }) {
   const photos = (customer.about?.gallery ?? []).filter((u) => u && !isVideo(u)).slice(-4).reverse();
@@ -19,9 +23,9 @@ export default function RecentWork({ customer }: { customer: CustomerConfig }) {
   const cols = photos.length === 4 ? "lg:grid-cols-4" : photos.length === 3 ? "lg:grid-cols-3" : "";
 
   return (
-    <section className="bg-white px-5 py-16 sm:px-6">
+    <section className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-6xl">
-        <h2 className="text-center text-3xl font-bold text-gray-900 sm:text-4xl">A sample of our recent work</h2>
+        <SectionTitle>Samples of Recent Happy Visits</SectionTitle>
 
         <div className={`mt-10 grid grid-cols-2 gap-4 sm:gap-5 ${cols} ${photos.length < 3 ? "mx-auto max-w-3xl" : ""}`}>
           {photos.map((url, i) => (
@@ -33,7 +37,7 @@ export default function RecentWork({ customer }: { customer: CustomerConfig }) {
                 className="aspect-square w-full object-cover"
               />
               {captions[url]?.trim() && (
-                <figcaption className="px-4 py-3 text-sm leading-6 text-gray-600">{captions[url].trim()}</figcaption>
+                <figcaption className={`px-4 py-3 text-base leading-6 ${captionClass}`}>{captions[url].trim()}</figcaption>
               )}
             </figure>
           ))}

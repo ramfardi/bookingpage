@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { activeZones, daysText, feeSummary, formatMoney, mobileEnabled, type ZoneMatch } from "@/app/lib/mobileService";
 import { hasServiceArea } from "@/components/booking/ServiceAreaMap";
+import SectionTitle from "@/components/pet/SectionTitle";
 
 // Leaflet only runs in the browser.
 const ServiceAreaMap = dynamic(() => import("@/components/booking/ServiceAreaMap"), { ssr: false });
@@ -72,12 +73,12 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
   }
 
   return (
-    <section id="service-area" className="bg-white px-5 py-16 sm:px-6">
+    <section id="service-area" className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-4xl">
-        <h2 className="text-center text-3xl font-bold text-gray-900 sm:text-4xl">🚐 Where we groom</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center text-lg font-medium text-gray-800">
-          {m.areaLabel?.trim() || "We come to you."}
-        </p>
+        <SectionTitle>We Come to You</SectionTitle>
+        {m.areaLabel?.trim() && (
+          <p className="mx-auto mt-5 max-w-2xl text-center text-lg font-medium text-gray-800">{m.areaLabel.trim()}</p>
+        )}
         {feeSummary(customer) && (
           <p className="mx-auto mt-1 max-w-2xl text-center text-gray-600">{feeSummary(customer)}</p>
         )}
@@ -98,12 +99,13 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
 
         {showMap && (
           <div className="mx-auto mt-6 max-w-3xl">
+            <p className="mb-2 text-sm font-semibold text-teal-900">📍 Where we&apos;re based and the area we cover</p>
             <ServiceAreaMap customer={customer} mapOnly />
           </div>
         )}
 
         {/* Do you come to me? + travel fee */}
-        <form onSubmit={check} className="mx-auto mt-8 max-w-2xl rounded-3xl border bg-gray-50 p-5 sm:p-6">
+        <form onSubmit={check} className="mx-auto mt-8 max-w-2xl rounded-3xl border bg-white p-5 shadow-sm sm:p-6">
           <label htmlFor="area_check" className="block font-semibold text-gray-900">
             Do we come to you? Check your travel fee
           </label>

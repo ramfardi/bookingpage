@@ -28,9 +28,10 @@ import { FaXTwitter } from "react-icons/fa6";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
-import RecentWork from "@/components/pet/RecentWork";
-import ContactRow from "@/components/pet/ContactRow";
-import ServiceAreaSection from "@/components/pet/ServiceAreaSection";
+import RecentWork, { hasRecentWork } from "@/components/pet/RecentWork";
+import ContactRow, { hasContact } from "@/components/pet/ContactRow";
+import ServiceAreaSection, { showsServiceArea } from "@/components/pet/ServiceAreaSection";
+import { menuItems } from "@/components/pet/ServicesMenu";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -241,6 +242,22 @@ const instantQuoteEnabled =
   customerConfig?.instantQuote?.enabled === true;
 
 const isPetSite = customerConfig?.templateId === "pet";
+// Pet grooming: the subheader types itself out only if the owner turns it on.
+const typeSubheader = mode === "sales" || !isPetSite || customerConfig?.landing?.typeSubheader === true;
+// Pet grooming sections alternate background colours; the reviews section
+// continues the pattern after however many of them are shown.
+const petSectionsShown =
+  isPetSite && customerConfig
+    ? [
+        hasRecentWork(customerConfig),
+        customerConfig.homepage?.showPriceList !== false && menuItems(customerConfig).length > 0,
+        showsServiceArea(customerConfig),
+        hasContact(customerConfig),
+      ].filter(Boolean).length
+    : 0;
+const PET_BG_ODD = "bg-[#eef0fd]";
+const PET_BG_EVEN = "bg-[#fcfbff]";
+const petReviewsBg = petSectionsShown % 2 === 0 ? PET_BG_ODD : PET_BG_EVEN;
 // "Don't show my address": no street address or map (editor preview too).
 const shownAddress = customerConfig?.contact?.hideAddress ? "" : customerConfig?.contact?.address?.trim() || "";
 
@@ -508,7 +525,34 @@ return (
           {landing && (
 <>
 
-{mode === "client" && (
+{mode === "client" && isPetSite && (
+  <div className="mb-6 flex flex-col items-center justify-center">
+    <div className="mb-5 flex items-center justify-center gap-4">
+      {customerConfig?.branding?.showLogoInHero !== false && customerConfig?.branding?.logoUrl && (
+        <div className="shrink-0 rounded-2xl bg-white/15 p-2.5 backdrop-blur-md border border-white/20 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <img
+            src={customerConfig.branding.logoUrl}
+            alt={`${customerConfig.businessName || "Business"} logo`}
+            className="h-14 sm:h-20 max-w-[160px] object-contain rounded-xl"
+          />
+        </div>
+      )}
+      {customerConfig?.businessName?.trim() && (
+        <p className="text-left text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow">
+          {customerConfig.businessName.trim()}
+        </p>
+      )}
+    </div>
+
+    {customerConfig?.branding?.servingCity && (
+      <p className="inline-flex items-center rounded-full bg-white/15 px-4 py-2 text-sm sm:text-base font-semibold text-white border border-white/20 backdrop-blur-md">
+        Serving {customerConfig.branding.servingCity}
+      </p>
+    )}
+  </div>
+)}
+
+{mode === "client" && !isPetSite && (
   <div className="mb-6 flex flex-col items-center justify-center">
     {(customer as CustomerConfig).branding?.showLogoInHero !== false &&
       (customer as CustomerConfig).branding?.logoUrl && (
@@ -556,12 +600,18 @@ return (
 
 <div className="mt-6 max-w-3xl mx-auto text-center">
   <p className="text-lg md:text-xl text-gray-100 leading-relaxed min-h-[32px]">
-    {typedSubheader1}
-    <span className="animate-pulse">|</span>
+    {typeSubheader ? (
+      <>
+        {typedSubheader1}
+        <span className="animate-pulse">|</span>
+      </>
+    ) : (
+      landing.subheader1
+    )}
   </p>
 
   <p className="mt-3 text-base md:text-lg text-indigo-200 font-semibold min-h-[28px]">
-    {typedSubheader2}
+    {typeSubheader ? typedSubheader2 : landing.subheader2}
   </p>
 </div>
 
@@ -669,20 +719,20 @@ return (
     (Select opens the Services page; the owner can switch it off), then
     contact details and social links in one section. */}
 {mode === "client" && isPetSite && customerConfig && (
-  <>
+  <div className="[&>section:nth-of-type(odd)]:bg-[#eef0fd] [&>section:nth-of-type(even)]:bg-[#fcfbff]">
     <RecentWork customer={customerConfig} />
     {customerConfig.homepage?.showPriceList !== false && <PriceList customer={customerConfig} />}
     {/* Pro, mobile groomers: service area + travel fee check (can be switched off) */}
     <ServiceAreaSection customer={customerConfig} />
     <ContactRow customer={customerConfig} />
-  </>
+  </div>
 )}
 
 {mode === "client" &&
   (customer as CustomerConfig).testimonials?.enabled && (
-    <section className="bg-white px-6 py-20 border-t">
+    <section className={isPetSite ? `px-6 py-20 ${petReviewsBg}` : "bg-white px-6 py-20 border-t"}>
       <div className="max-w-6xl mx-auto">
-        <div className="h-px bg-gray-200 mb-14" />
+        {!isPetSite && <div className="h-px bg-gray-200 mb-14" />}
 
 {/*
 <div className="text-center mb-10">

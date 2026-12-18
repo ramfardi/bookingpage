@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { FaInstagram, FaTiktok, FaLinkedin, FaPhoneAlt, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import SectionTitle from "@/components/pet/SectionTitle";
 
 /*
  * Pet grooming homepage: contact details and social links in one clean
@@ -31,6 +32,13 @@ function Item({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
+/* Something to show (contact details or social links). */
+export function hasContact(customer: CustomerConfig): boolean {
+  const c = customer.contact ?? {};
+  const s = customer.socialLinks ?? {};
+  return [c.hideAddress ? "" : c.address, c.city, c.province, customer.branding?.servingCity, c.phone, c.email, s.instagram, s.tiktok, s.x, s.linkedin].some((v) => v?.trim());
+}
+
 export default function ContactRow({ customer }: { customer: CustomerConfig }) {
   const c = customer.contact ?? {};
   const address = c.hideAddress ? "" : c.address?.trim() ?? "";
@@ -49,12 +57,11 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
   if (!address && !area && !phone && !email && !socials.length) return null;
 
   return (
-    <section className="border-t bg-gray-50 px-5 py-16 sm:px-6">
-      <div className={`mx-auto grid max-w-6xl gap-6 ${address ? "md:grid-cols-2" : "max-w-3xl"}`}>
+    <section className="px-5 py-16 sm:px-6 sm:py-20">
+      <SectionTitle>Get in Touch</SectionTitle>
+      <div className={`mx-auto mt-10 grid max-w-6xl gap-6 ${address ? "md:grid-cols-2" : "max-w-3xl"}`}>
         <div className="rounded-3xl border bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-2xl font-bold text-gray-900 sm:text-3xl">Get in touch</h2>
-
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             {phone && (
               <Item icon={<FaPhoneAlt />} label="Phone">
                 <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="font-medium text-indigo-700 hover:underline">

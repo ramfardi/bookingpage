@@ -46,11 +46,14 @@ export default function GalleryPage(props: HostConfigProps) {
       ? customerConfig.about?.galleryCaptions ?? {}
       : {};
   const beforeAfter = customerConfig.beforeAfter || [];
+  // Pet grooming: just the photos, no headings above them.
+  const isPet = customerConfig.templateId === "pet";
 
 return (
   <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-6 py-24">
     <div className="max-w-6xl mx-auto">
-		<div className="text-center mb-16">
+      {isPet && <h1 className="sr-only">{customerConfig.businessName} gallery</h1>}
+		{!isPet && (<div className="text-center mb-16">
 		  <div className="inline-block mb-4">
 			<span className="rounded-full bg-white/80 px-5 py-2 text-xs tracking-[0.35em] uppercase text-gray-500 shadow-sm border border-gray-100 italic">
 			  {customerConfig.templateId === "pet" ? "Gallery" : "Portfolio"}
@@ -67,7 +70,7 @@ return (
 		  <p className="mt-6 text-lg italic text-gray-600 max-w-3xl mx-auto leading-relaxed">
 			A collection of recent works.
 		  </p>
-		</div>
+		</div>)}
 
       {gallery.length === 0 && beforeAfter.length === 0 ? (
         <div className="text-center py-24">
@@ -82,7 +85,7 @@ return (
     {/* ---------------- CLIPS SECTION ---------------- */}
     {gallery.some((url) => isVideoUrl(normalizeGoogleDriveImage(url))) && (
       <section className="mb-20">
-        <div className="text-center mb-10">
+        {!isPet && (<div className="text-center mb-10">
           <h2 className="text-4xl md:text-5xl font-black italic tracking-tight text-gray-900">
             Featured
             <span className="text-indigo-600"> Clips</span>
@@ -91,7 +94,7 @@ return (
           <p className="mt-4 text-lg italic text-gray-600">
             Watch recent highlights and visual moments.
           </p>
-        </div>
+        </div>)}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {gallery
@@ -120,7 +123,7 @@ return (
     {/* ---------------- IMAGES SECTION ---------------- */}
     {gallery.some((url) => !isVideoUrl(normalizeGoogleDriveImage(url))) && (
       <section>
-        <div className="text-center mb-10">
+        {!isPet && (<div className="text-center mb-10">
           <h2 className="text-4xl md:text-5xl font-black italic tracking-tight text-gray-900">
             Visual
             <span className="text-indigo-600"> Gallery</span>
@@ -129,7 +132,7 @@ return (
           <p className="mt-4 text-lg italic text-gray-600">
             Explore featured images and completed projects.
           </p>
-        </div>
+        </div>)}
 
         <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
           {gallery
@@ -156,7 +159,7 @@ return (
                     </div>
 
                     {caption && (
-                      <p className="px-3 pb-2 pt-3 text-sm leading-6 text-gray-700">{caption}</p>
+                      <p className={`px-3 pb-2 pt-3 leading-6 ${isPet ? "text-base font-light italic text-gray-900" : "text-sm text-gray-700"}`}>{caption}</p>
                     )}
 
                     <div className="pointer-events-none absolute inset-2 rounded-[1.5rem] bg-gradient-to-t from-black/25 via-transparent to-white/10 opacity-0 transition duration-300 group-hover:opacity-100" />
@@ -178,7 +181,7 @@ return (
 
           {beforeAfter.length > 0 && (
             <section className="mt-20">
-              <div className="text-center mb-10">
+              {!isPet && (<div className="text-center mb-10">
 				<h2 className="text-4xl md:text-5xl font-black italic tracking-tight text-gray-900">
 				  before
 				  <span className="text-indigo-600"> & after </span>
@@ -187,7 +190,7 @@ return (
 				<p className="mt-4 text-lg italic text-gray-600">
 				  Compare the transformation with an interactive slider experience.
 				</p>
-              </div>
+              </div>)}
 
               <div className="grid gap-10">
                 {beforeAfter.map((item) => (

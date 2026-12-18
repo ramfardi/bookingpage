@@ -5,6 +5,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import { isPackage } from "@/app/lib/serviceCombo";
 import { menuItems } from "@/components/pet/ServicesMenu";
+import SectionTitle from "@/components/pet/SectionTitle";
 
 /*
  * Pet grooming homepage: the price list. "Select" opens the Services
@@ -16,10 +17,9 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
   if (!items.length) return null;
 
   return (
-    <section id="prices" className="bg-white px-5 py-16 sm:px-6 sm:py-20">
+    <section id="prices" className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-4xl">
-        <h2 className="text-center text-3xl font-bold text-gray-900 sm:text-4xl">Services & prices</h2>
-        <p className="mt-3 text-center text-gray-600">Pick a service, add any extras, then choose your time.</p>
+        <SectionTitle>Services &amp; Prices</SectionTitle>
 
         <ul className="mt-10 divide-y divide-gray-100 overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
           {items.map((item) => (
