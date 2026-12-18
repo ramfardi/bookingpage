@@ -20,7 +20,9 @@ Fleas and ticks: If we find fleas or ticks, a flea treatment will be added at th
 
 Vaccinations: Your pet should be up to date on vaccinations required in your area.
 
-Cancellations: Please give at least 24 hours' notice to cancel or reschedule. Late cancellations and no-shows may be charged.`;
+Cancellations: Please give at least 24 hours' notice to cancel or reschedule. Late cancellations and no-shows may be charged.
+
+Photos: We may share photos of your pet on our website and social media. Let us know if you'd rather we didn't.`;
 
 export type ActiveAgreement = { title: string; text: string; version: string };
 

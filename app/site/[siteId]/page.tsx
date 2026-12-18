@@ -25,6 +25,7 @@ import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
 import { servicePrice } from "@/app/lib/servicePrice";
+import { isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -1295,6 +1296,22 @@ const galleryImages = (
                           Remove photo
                         </button>
                       )}
+                    </div>
+                  ) : isBuiltInServiceIcon(item.imageUrl) ? (
+                    <div className="flex items-center gap-3">
+                      <img src={item.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-black/10" />
+                      <button
+                        type="button"
+                        className="text-sm text-gray-500 hover:text-red-600"
+                        onClick={() => {
+                          const items: any[] = [...normalizedItems];
+                          items[index] = { ...items[index], imageUrl: "" };
+                          setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
+                        }}
+                      >
+                        Remove photo
+                      </button>
+                      <span className="text-xs text-gray-400">Use your own photo with Pro.</span>
                     </div>
                   ) : (
                     <p className="text-xs text-gray-400">📷 Service photos are part of Pro.</p>

@@ -42,26 +42,27 @@ export const DEFAULT_PET_QUOTE: PetQuoteConfig = {
   enabled: true,
   currency: "USD",
   sizes: [
-    { id: "small", label: "Small (up to 20 lb)", price: 65 },
-    { id: "medium", label: "Medium (21–50 lb)", price: 80 },
-    { id: "large", label: "Large (51–90 lb)", price: 95 },
-    { id: "xl", label: "Extra large (90+ lb)", price: 120 },
+    { id: "small", label: "Small (up to 25 lb)", price: 115 },
+    { id: "medium", label: "Medium (26–50 lb)", price: 135 },
+    { id: "large", label: "Large (51–90 lb)", price: 155 },
+    { id: "xl", label: "Extra large (90+ lb)", price: 185 },
   ],
   services: [
-    { id: "full", name: "Full groom (bath + haircut)", percent: 100 },
+    { id: "full", name: "Full groom", percent: 100 },
     { id: "bath", name: "Bath & tidy", percent: 70 },
-    { id: "puppy", name: "Puppy intro groom", percent: 60 },
+    { id: "puppy", name: "Puppy's first groom", percent: 60 },
   ],
   coats: [
-    { id: "good", label: "Brushed, no tangles", surcharge: 0 },
+    { id: "good", label: "Normal / brushed", surcharge: 0 },
     { id: "tangles", label: "Some tangles", surcharge: 15 },
     { id: "matted", label: "Matted", surcharge: 35 },
+    { id: "doodle", label: "Doodle / curly coat", surcharge: 20 },
   ],
   addons: [
-    { id: "nails", label: "Nail trim", price: 15 },
-    { id: "teeth", label: "Teeth brushing", price: 10 },
-    { id: "deshed", label: "De-shedding treatment", price: 25 },
-    { id: "flea", label: "Flea & tick bath", price: 20 },
+    { id: "deshed", label: "De-shedding", price: 35 },
+    { id: "teeth", label: "Teeth brushing", price: 15 },
+    { id: "facial", label: "Blueberry facial", price: 12 },
+    { id: "balm", label: "Paw balm", price: 8 },
   ],
 };
 

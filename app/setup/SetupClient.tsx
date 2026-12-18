@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { templates } from "@/app/templates";
-import { petGrooming } from "@/app/templates/pet/grooming";
+import { petGrooming, type TemplateService } from "@/app/templates/pet/grooming";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import imageCompression from "browser-image-compression";
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
@@ -572,13 +572,27 @@ useEffect(() => {
   }));
 
 
+    // Pet grooming starts with a complete, priced menu (and icons);
+    // other templates with a plain unticked list.
+    const details = (template.defaultData as { serviceDetails?: TemplateService[] }).serviceDetails;
     setServices(
-      template.defaultData.services.map((s: string) => ({
-        id: crypto.randomUUID(),
-        name: s,
-        enabled: false,
-        durationMinutes: templateDurations[s],
-      }))
+      details
+        ? details.map((s) => ({
+            id: crypto.randomUUID(),
+            name: s.name,
+            enabled: Boolean(s.enabled),
+            durationMinutes: s.minutes,
+            ...(s.price ? { price: s.price } : {}),
+            ...(s.description ? { description: s.description } : {}),
+            ...(s.imageUrl ? { imageUrl: s.imageUrl } : {}),
+            ...(s.includes ? { includes: [...s.includes] } : {}),
+          }))
+        : template.defaultData.services.map((s: string) => ({
+            id: crypto.randomUUID(),
+            name: s,
+            enabled: false,
+            durationMinutes: templateDurations[s],
+          }))
     );
 
     setBooking(template.defaultData.booking);

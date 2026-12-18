@@ -87,3 +87,9 @@ export function selectedFromParam(config: NamesConfig | null | undefined, param:
 
 /* Packages: price-list items that bundle other services. */
 export const isPackage = (item?: Pick<PricingItem, "includes"> | null) => Boolean(item?.includes?.length);
+
+/* Built-in service photos (public/images/pet/services/), the setup
+ * defaults. Shown on every plan; the owner's own uploaded photos are Pro. */
+export function isBuiltInServiceIcon(url?: string | null) {
+  return Boolean(url && url.startsWith("/images/pet/services/"));
+}

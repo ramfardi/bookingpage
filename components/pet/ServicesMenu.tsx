@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
-import { joinCombo, selectedFromParam, isPackage } from "@/app/lib/serviceCombo";
+import { joinCombo, selectedFromParam, isPackage, isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 
 /*
  * Pet grooming "Services" page: every service (and package) as a card
@@ -97,7 +97,8 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
   const packages = items.filter((i) => isPackage(i));
   const services = items.filter((i) => !isPackage(i));
   // Service photos are Pro (hidden again if the plan changes).
-  const showPhotos = !customer.entitlements || customer.entitlements.tier === "pro";
+  const proPhotos = !customer.entitlements || customer.entitlements.tier === "pro";
+  const showPhoto = (item: MenuItem) => Boolean(item.imageUrl) && (proPhotos || isBuiltInServiceIcon(item.imageUrl));
   const title = customer.pricing?.title && customer.pricing.title !== "Pricing" ? customer.pricing.title : "Services";
 
   const card = (item: MenuItem) => {
@@ -120,7 +121,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           </span>
         )}
         <h2 className="text-xl font-bold text-gray-900">{item.label}</h2>
-        {showPhotos && item.imageUrl && (
+        {showPhoto(item) && (
           <img
             src={item.imageUrl}
             alt={item.label}
@@ -129,7 +130,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           />
         )}
         {item.description && (
-          <p className={`mt-3 leading-7 text-gray-600 ${showPhotos && item.imageUrl ? "line-clamp-3" : "line-clamp-5"}`}>{item.description}</p>
+          <p className={`mt-3 leading-7 text-gray-600 ${showPhoto(item) ? "line-clamp-3" : "line-clamp-5"}`}>{item.description}</p>
         )}
         {item.includes.length > 0 && (
           <p className="mt-3 text-sm text-gray-500">
