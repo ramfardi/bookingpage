@@ -30,6 +30,7 @@ import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
 import RecentWork from "@/components/pet/RecentWork";
 import ContactRow from "@/components/pet/ContactRow";
+import ServiceAreaSection from "@/components/pet/ServiceAreaSection";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -671,6 +672,8 @@ return (
   <>
     <RecentWork customer={customerConfig} />
     {customerConfig.homepage?.showPriceList !== false && <PriceList customer={customerConfig} />}
+    {/* Pro, mobile groomers: service area + travel fee check (can be switched off) */}
+    <ServiceAreaSection customer={customerConfig} />
     <ContactRow customer={customerConfig} />
   </>
 )}

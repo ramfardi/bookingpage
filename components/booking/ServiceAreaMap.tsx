@@ -22,7 +22,14 @@ export function hasServiceArea(customer?: CustomerConfig | null): boolean {
   return (typeof m.areaLat === "number" && typeof m.areaLon === "number") || activeZones(customer).length > 0;
 }
 
-export default function ServiceAreaMap({ customer }: { customer: CustomerConfig }) {
+export default function ServiceAreaMap({
+  customer,
+  mapOnly = false,
+}: {
+  customer: CustomerConfig;
+  /* Homepage: the label and zone list are shown around the map already. */
+  mapOnly?: boolean;
+}) {
   const box = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -80,8 +87,20 @@ export default function ServiceAreaMap({ customer }: { customer: CustomerConfig 
       }
 
       if (layers.length) {
-        const bounds = L.featureGroup(layers).getBounds();
+        // From each circle's centre and radius (a circle's own getBounds
+        // depends on the current zoom, which left the map zoomed out).
+        const bounds = L.latLngBounds([]);
+        for (const c of layers) bounds.extend(c.getLatLng().toBounds(c.getRadius() * 2));
         map.fitBounds(bounds, { padding: [12, 12] });
+        // The box may get its final size after the first paint (lazy
+        // sections, fonts): measure again and re-fit.
+        const refit = () => {
+          if (cancelled || !map) return;
+          map.invalidateSize();
+          map.fitBounds(bounds, { padding: [12, 12] });
+        };
+        setTimeout(refit, 300);
+        setTimeout(refit, 1200);
       }
     });
 
@@ -96,9 +115,9 @@ export default function ServiceAreaMap({ customer }: { customer: CustomerConfig 
 
   return (
     <div className="mt-3">
-      {m?.areaLabel?.trim() && <p className="mb-2 text-sm font-medium text-teal-900">{m.areaLabel.trim()}</p>}
-      <div ref={box} className="relative z-0 h-56 w-full overflow-hidden rounded-xl border border-teal-200" aria-label="Map of our service area" />
-      {zones.length > 0 && (
+      {!mapOnly && m?.areaLabel?.trim() && <p className="mb-2 text-sm font-medium text-teal-900">{m.areaLabel.trim()}</p>}
+      <div ref={box} className={`relative z-0 ${mapOnly ? "h-80 sm:h-96" : "h-56"} w-full overflow-hidden rounded-xl border border-teal-200`} aria-label="Map of our service area" />
+      {!mapOnly && zones.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2 text-xs text-teal-900">
           {zones.map((z) => (
             <li key={z.id} className="rounded-full bg-white px-2.5 py-1 ring-1 ring-teal-200">

@@ -243,6 +243,22 @@ export default function MobileSettings({
 
           <ZoneSettings mobile={m} onChange={set} siteId={siteId} editToken={editToken} />
 
+          <label className="flex items-start gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={m.showOnHomepage !== false}
+              onChange={(e) => set({ showOnHomepage: e.target.checked })}
+            />
+            <span>
+              Show &quot;Where we groom&quot; on my homepage
+              <span className="block text-xs text-gray-500">
+                Your areas and days, plus a box where visitors check if you come to them and
+                their travel fee. Your home base is never shown.
+              </span>
+            </span>
+          </label>
+
           {missingBase ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               Add where you drive from to work out distances and travel fees. Until then, clients

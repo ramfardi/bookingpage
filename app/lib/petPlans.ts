@@ -70,6 +70,7 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "mobile", plan: "pro", title: "Drive-time blocking between visits", text: "Your calendar leaves room to drive, so you are never double-booked across town." },
   { audience: "mobile", plan: "pro", title: "Zone days: each area on its own days", text: "Burnaby on Tuesdays, North Van on Thursdays: clients in a zone only see its days.", isNew: true },
   { audience: "mobile", plan: "pro", title: "\"We're nearby\" times that keep your route short", text: "Times right before or after a visit close by are highlighted, so clients fill your route.", isNew: true },
+  { audience: "mobile", plan: "pro", title: "\"Where we groom\" on your homepage with a travel-fee check", text: "Visitors see your areas and days, type their address and find out if you come to them and what the trip costs.", isNew: true },
   { audience: "mobile", plan: "pro", title: "Your service area on the booking page (optional)", text: "A map of roughly where you work and your zone days; never your exact address.", isNew: true },
   { audience: "mobile", plan: "pro", title: "\"Time to leave\" email before each visit", text: "We email you when it is time to head out, with directions." },
   { audience: "mobile", plan: "pro", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },

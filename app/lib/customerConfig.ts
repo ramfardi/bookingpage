@@ -131,6 +131,9 @@ export type CustomerConfig = {
 
     // Show the groomer's approximate area (and zones) on the booking page.
     showArea?: boolean;
+    // Pet grooming homepage: "Where we groom" section with the travel
+    // fee check (components/pet/ServiceAreaSection.tsx). Default on.
+    showOnHomepage?: boolean;
     areaLabel?: string; // e.g. "Based in Burnaby, serving Metro Vancouver"
     // Public, approximate (about 1 km) centre of the area; derived from the
     // private base when showArea is on (app/lib/mobileService.ts publicMobile).
