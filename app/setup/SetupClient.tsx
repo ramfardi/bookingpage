@@ -19,6 +19,8 @@ import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import SiteReady from "@/components/setup/SiteReady";
+import AgreementSettings from "@/components/pet/AgreementSettings";
+import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agreement";
 import { capitalizeWords } from "@/app/lib/textFormat";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -365,6 +367,13 @@ const [petQuote, setPetQuote] =
 
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
+
+  // Grooming policy (pet grooming): on by default with our template.
+  const [agreement, setAgreement] = useState<NonNullable<CustomerConfig["agreement"]>>({
+    enabled: true,
+    title: DEFAULT_AGREEMENT_TITLE,
+    text: DEFAULT_AGREEMENT_TEXT,
+  });
 
   // Mobile grooming (pet grooming): ON by default, every service mobile.
   // Groomers with a fixed salon untick "I travel to clients".
@@ -846,6 +855,7 @@ heroImage,
         }
       : {}),
     deposit,
+    ...(templateId === "pet" && agreement.enabled ? { agreement } : {}),
     schedule,
     testimonials,
     contact,
@@ -1803,6 +1813,7 @@ if (createdSiteId && createdSubdomain) {
 			  deposit={deposit as CustomerConfig["deposit"]}
 			  onChange={(next) => setDeposit(next as typeof deposit)}
 			/>
+			<AgreementSettings agreement={agreement} onChange={setAgreement} />
 			<MobileSettings
 			  mobile={mobile}
 			  services={services.filter((s) => s.enabled && s.name.trim()).map((s) => s.name)}

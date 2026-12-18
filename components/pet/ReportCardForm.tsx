@@ -1,0 +1,187 @@
+"use client";
+
+import { useState } from "react";
+
+import { supabaseBrowser } from "@/app/lib/supabase-browser";
+import { resizePhoto } from "@/app/lib/photoResize";
+
+/*
+ * Clients tab, past visit: send the owner a grooming report card
+ * (photos + notes + next groom), POST /api/site/{siteId}/report-card.
+ */
+
+const input =
+  "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none";
+const WEEKS = [3, 4, 5, 6, 8, 10, 12];
+
+export default function ReportCardForm({
+  siteId,
+  editToken,
+  eventUID,
+  petName,
+  sentAt,
+  defaultWeeks = 6,
+}: {
+  siteId: string;
+  editToken: string;
+  eventUID: string;
+  petName?: string | null;
+  sentAt?: string | null;
+  defaultWeeks?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [coat, setCoat] = useState("");
+  const [behaviour, setBehaviour] = useState("");
+  const [notes, setNotes] = useState("");
+  const [weeks, setWeeks] = useState<number>(defaultWeeks);
+  const [uploading, setUploading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState<string | null>(sentAt ?? null);
+
+  async function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setUploading(true);
+    setError("");
+    try {
+      const next = [...photos];
+      for (const file of Array.from(files).slice(0, 3 - photos.length)) {
+        const { blob, ext } = await resizePhoto(file);
+        const path = `report-cards/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabaseBrowser.storage
+          .from("gallery")
+          .upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
+        if (upErr) throw new Error("Photo upload failed. Please try again.");
+        next.push(supabaseBrowser.storage.from("gallery").getPublicUrl(path).data.publicUrl);
+      }
+      setPhotos(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Photo upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function send() {
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/report-card`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ eventUID, photos, coat, behaviour, notes, nextWeeks: weeks }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't send the report card.");
+      setSent(json.sentAt);
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't send the report card.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="rounded-lg border border-teal-600 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+        >
+          📸 {sent ? "Send another report card" : "Send report card"}
+        </button>
+        {sent && (
+          <span className="text-xs text-emerald-700">
+            ✓ Report card sent {new Date(sent).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 space-y-3 rounded-xl border-2 border-teal-600 bg-white p-4">
+      <p className="text-sm font-semibold text-gray-900">
+        Grooming report card{petName ? ` for ${petName}` : ""}
+      </p>
+
+      <div>
+        <div className="flex flex-wrap gap-2">
+          {photos.map((url) => (
+            <div key={url} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="" className="h-20 w-20 rounded-lg object-cover" />
+              <button
+                type="button"
+                aria-label="Remove photo"
+                onClick={() => setPhotos(photos.filter((p) => p !== url))}
+                className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-white text-sm shadow ring-1 ring-gray-200"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {photos.length < 3 && (
+            <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-xs text-gray-500 hover:border-teal-500">
+              {uploading ? "Uploading…" : "+ Photo"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                disabled={uploading}
+                onChange={(e) => {
+                  addPhotos(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-gray-500">Up to 3 photos, shrunk automatically before upload.</p>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input className={input} placeholder="Coat, e.g. some tangles behind the ears" maxLength={200} value={coat} onChange={(e) => setCoat(e.target.value)} />
+        <input className={input} placeholder="Behaviour, e.g. calm, a bit nervous with the dryer" maxLength={200} value={behaviour} onChange={(e) => setBehaviour(e.target.value)} />
+      </div>
+      <textarea
+        className={input}
+        rows={3}
+        maxLength={1500}
+        placeholder="Notes and tips for home, e.g. brush behind the ears twice a week"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        Recommend the next groom in
+        <select className="rounded-md border border-gray-300 px-2 py-1" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+          {WEEKS.map((w) => (
+            <option key={w} value={w}>
+              {w} weeks
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={send}
+          disabled={sending || uploading}
+          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+        >
+          {sending ? "Sending…" : "Email to client"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-lg border px-4 py-2 text-sm font-semibold text-gray-700">
+          Cancel
+        </button>
+      </div>
+      <p className="text-xs text-gray-500">The email includes a &ldquo;Book the next groom&rdquo; button and your review link.</p>
+    </div>
+  );
+}

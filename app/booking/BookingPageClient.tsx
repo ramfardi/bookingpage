@@ -8,6 +8,7 @@ import {
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
+import AgreementCheckbox from "@/components/booking/AgreementCheckbox";
 import { activeDeposit } from "@/app/lib/deposit";
 import MobileLocationField, {
   MobileBanner,
@@ -186,6 +187,10 @@ appointment_at: appointmentAt,
 
   pet_type:
     formData.get("pet_type"),
+
+  // Grooming policy (when the groomer has one)
+  agreement: formData.get("agreement"),
+  agreement_version: formData.get("agreement_version"),
 
   // Mobile services only (the field isn't shown otherwise).
   client_location:
@@ -569,6 +574,9 @@ appointment_at: appointmentAt,
             placeholder="Your email"
             className="w-full border rounded-xl p-3"
           />
+
+          {/* Grooming policy: "I agree" (when the groomer has one) */}
+          <AgreementCheckbox customer={customerConfig} />
 
           {/* Questions or special requests */}
           <textarea

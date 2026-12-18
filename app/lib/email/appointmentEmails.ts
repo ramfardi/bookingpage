@@ -41,6 +41,8 @@ export type AppointmentInfo = {
   clientEmail?: string;
   petName?: string;
   petType?: PetType | null;
+  /* The client agreed to this policy when booking (request email). */
+  agreedPolicyTitle?: string | null;
   message?: string;
   /* Business asks for a deposit (their own payment link). */
   deposit?: ActiveDeposit | null;
@@ -164,6 +166,9 @@ export function bookingRequestEmail(
       "info",
       "Deposit"
     );
+  }
+  if (info.agreedPolicyTitle) {
+    e.small(`✓ The client agreed to your ${info.agreedPolicyTitle.toLowerCase()} when booking.`);
   }
   e.small(
     "Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly."
@@ -534,5 +539,133 @@ export function onTheWayEmail(info: {
   return {
     subject: clean(onWay ? `${business} is on the way${eta ? ` – arriving around ${eta}` : ""}` : `Running about ${info.minutes} minutes late – ${business}`),
     ...e.build({ footer: clientFooter(customer, `You're receiving this because you have an appointment with ${business} today.`) }),
+  };
+}
+
+/* =====================================================
+   9. Grooming report card -> client (after the visit)
+===================================================== */
+
+export type ReportCardInput = {
+  photos: string[]; // https URLs, already uploaded (max 3)
+  coat?: string | null; // e.g. "Some tangles behind ears"
+  behaviour?: string | null; // e.g. "Calm, a bit nervous with the dryer"
+  notes?: string | null; // anything else / tips for home
+  nextWeeks?: number | null; // recommended next groom
+};
+
+export function reportCardEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service: string;
+  date: string; // business-local YYYY-MM-DD of the visit
+  card: ReportCardInput;
+  bookingUrl?: string | null;
+  reviewUrl?: string | null;
+}): Email {
+  const { customer, card } = info;
+  const business = customer.businessName || "Your groomer";
+  const pet = info.petName?.trim();
+  const next = card.nextWeeks && card.nextWeeks > 0 ? card.nextWeeks : null;
+  const nextDate = next
+    ? new Date(new Date(`${info.date}T12:00:00Z`).getTime() + next * 7 * 86_400_000).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `${pet ? `${pet}'s` : "Your pet's"} grooming report from ${business}${card.photos.length ? ", with photos" : ""}.`
+  );
+
+  e.heading(pet ? `${pet}'s grooming report` : "Your pet's grooming report");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      `Thank you for choosing **${business}**. Here's how ${pet ? `**${pet}**` : "your pet"}'s ${info.service.toLowerCase()} went on ${formatDate(info.date)}.`
+    )
+  );
+
+  e.images(card.photos.slice(0, 3), pet ? `${pet} after grooming` : "After grooming");
+
+  e.details([
+    ["Coat", card.coat?.trim()],
+    ["Behaviour", card.behaviour?.trim()],
+  ]);
+  if (card.notes?.trim()) e.callout(card.notes.trim(), "info", "Notes from your groomer");
+
+  if (next) {
+    e.callout(
+      `We recommend the next groom in about ${next} week${next === 1 ? "" : "s"}${nextDate ? `, around ${nextDate}` : ""}, to keep the coat healthy and mat-free.`,
+      "success",
+      "Next groom"
+    );
+  }
+  const buttons = [
+    ...(info.bookingUrl ? [{ label: "Book the next groom", href: info.bookingUrl }] : []),
+    ...(info.reviewUrl ? [{ label: "Leave a review", href: info.reviewUrl }] : []),
+  ];
+  if (buttons.length) e.buttons(buttons);
+
+  const contact = contactRich(customer);
+  if (contact) e.small(join("Questions about the groom? Reply to this email or contact ", contact, "."));
+
+  return {
+    subject: clean(pet ? `${pet}'s grooming report from ${business}` : `Your pet's grooming report from ${business}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   10. Recurring appointments -> client (new dates booked)
+===================================================== */
+
+export function recurringBookedEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string | null;
+  petName?: string | null;
+  service: string;
+  weeks: number;
+  visits: { date: string; time: string }[]; // business-local
+  timeZoneLabel?: string;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "your groomer";
+  const pet = info.petName?.trim();
+  const first = info.visits[0];
+  const e = new EmailBuilder(
+    themeFor(customer),
+    `${pet ? `${pet}'s` : "Your"} next ${info.visits.length === 1 ? "groom is" : `${info.visits.length} grooms are`} booked with ${business}.`
+  );
+
+  e.heading(pet ? `${pet}'s next grooms are booked` : "Your next appointments are booked");
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      `**${business}** has set up ${pet ? `${pet}'s` : "your"} **${info.service}** to repeat **every ${info.weeks} weeks**, so you never have to remember to book. ${info.visits.length === 1 ? "Your next visit is:" : "Your next visits are:"}`
+    )
+  );
+  e.details(
+    info.visits.map((v) => [
+      formatDate(v.date),
+      `${formatTime(v.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`,
+    ])
+  );
+  e.small("You'll get a reminder the day before each visit. Further visits are booked automatically and we'll let you know.");
+
+  const contact = contactRich(customer);
+  e.subheading("Need a different time, or want to stop?");
+  e.paragraph(
+    contact
+      ? join(`Just reply to this email or contact ${business} at `, contact, ".")
+      : `Just reply to this email and ${business} will sort it out.`
+  );
+
+  return {
+    subject: clean(`Booked: ${info.service} every ${info.weeks} weeks${first ? ` – next on ${shortDate(first.date, first.time)}` : ""}`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you have repeat appointments with ${business}.`) }),
   };
 }

@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
+import ReportCardForm from "./ReportCardForm";
+
+/* What a visit needs to send report cards. */
+type Owner = { siteId: string; editToken: string; rebookWeeks: number };
 
 /*
  * Clients tab in the website editor (pet grooming sites).
@@ -45,6 +49,8 @@ type Visit = {
   depositPaid: boolean;
   location: string | null;
   travelFee: string | null;
+  agreementAt?: string | null;
+  reportSentAt?: string | null;
 };
 
 type ClientDetail = {
@@ -124,6 +130,7 @@ export default function ClientsPanel({
   timeZone,
   depositEnabled = false,
   initialEmail = null,
+  rebookWeeks = 6,
   onClose,
 }: {
   siteId: string;
@@ -131,6 +138,7 @@ export default function ClientsPanel({
   timeZone?: string;
   depositEnabled?: boolean;
   initialEmail?: string | null; // open this client's profile straight away
+  rebookWeeks?: number; // default "next groom in" for report cards
   onClose: () => void;
 }) {
   const [clients, setClients] = useState<ClientSummary[] | null>(null);
@@ -232,7 +240,13 @@ export default function ClientsPanel({
           {needsVerify ? (
             <OwnerVerify siteId={siteId} onVerified={loadList} />
           ) : selected ? (
-            <ClientProfile email={selected} api={api} timeZone={timeZone} depositEnabled={depositEnabled} />
+            <ClientProfile
+              email={selected}
+              api={api}
+              timeZone={timeZone}
+              depositEnabled={depositEnabled}
+              owner={{ siteId, editToken, rebookWeeks }}
+            />
           ) : (
             <>
               <p className="mb-4 text-sm text-gray-600">
@@ -302,11 +316,13 @@ function ClientProfile({
   api,
   timeZone,
   depositEnabled,
+  owner,
 }: {
   email: string;
   api: Api;
   timeZone?: string;
   depositEnabled: boolean;
+  owner: Owner;
 }) {
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
@@ -435,7 +451,7 @@ function ClientProfile({
         ) : (
           <div className="space-y-2">
             {past.map((v) => (
-              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} depositEnabled={depositEnabled} />
+              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} depositEnabled={depositEnabled} owner={owner} />
             ))}
           </div>
         )}
@@ -622,7 +638,9 @@ function VisitRow({
   timeZone,
   depositEnabled = false,
   upcoming = false,
+  owner,
 }: {
+  owner?: Owner;
   visit: Visit;
   api: Api;
   timeZone?: string;
@@ -654,6 +672,9 @@ function VisitRow({
             {visit.petName && <span className="text-gray-500"> · 🐾 {visit.petName}</span>}
           </p>
           <p className="text-sm text-gray-500">{formatWhen(visit.appointmentAt, timeZone)}</p>
+          {visit.agreementAt && (
+            <p className="text-xs text-emerald-700">✓ Agreed to your policy on {formatDay(visit.agreementAt, timeZone)}</p>
+          )}
           {visit.location && (
             <p className="text-sm text-gray-500">
               📍{" "}
@@ -719,6 +740,17 @@ function VisitRow({
       />
       {note !== savedNote && <p className="mt-1 text-xs text-gray-400">Saves when you click outside the box.</p>}
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {/* Past visits: photos + notes + next groom, emailed to the owner */}
+      {owner && !upcoming && status !== "no_show" && (
+        <ReportCardForm
+          siteId={owner.siteId}
+          editToken={owner.editToken}
+          eventUID={visit.eventUID}
+          petName={visit.petName}
+          sentAt={visit.reportSentAt}
+          defaultWeeks={owner.rebookWeeks}
+        />
+      )}
     </div>
   );
 }

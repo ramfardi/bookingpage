@@ -45,11 +45,14 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Instant price estimate and \"Ask the groomer\" messages", text: "Owners pick size, coat and add-ons to see a price before they message you." },
   { audience: "all", plan: "basic", title: "Deposits with your own Stripe, Square or PayPal link", text: "Ask for a deposit to cut no-shows; it goes straight to your account." },
   { audience: "all", plan: "basic", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
+  { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record.", isNew: true },
 
   /* ---- every groomer, Pro ---- */
   { audience: "all", plan: "pro", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
   { audience: "all", plan: "pro", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
   { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
+  { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email.", isNew: true },
+  { audience: "all", plan: "pro", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link.", isNew: true },
 
   /* ---- mobile groomers, Pro ---- */
   { audience: "mobile", plan: "pro", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },

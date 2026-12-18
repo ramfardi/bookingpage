@@ -71,7 +71,7 @@ function rebookEnabled(customer: CustomerConfig | null): customer is CustomerCon
 }
 
 /* Where the owner goes to book again. */
-function bookingUrl(customer: CustomerConfig): string | null {
+export function bookingUrl(customer: CustomerConfig): string | null {
   if (customer.booking?.is_external) {
     return validUrl(customer.booking.bookingLink);
   }

@@ -137,6 +137,9 @@ instantQuote?: {
   enabled: boolean;
 };
 
+  // Digital agreement (grooming policy) clients accept when booking (app/lib/agreement.ts).
+  agreement?: { enabled: boolean; title?: string; text: string };
+
   // Pet grooming (templateId "pet"), see app/lib/petGrooming.ts.
   rebookReminder?: RebookReminderConfig;
   petQuote?: PetQuoteConfig;

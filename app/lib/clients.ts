@@ -28,6 +28,8 @@ export type Visit = {
   depositPaid: boolean;
   location: string | null; // mobile visit address
   travelFee: string | null; // "$6.50"
+  agreementAt: string | null; // grooming policy accepted (ISO)
+  reportSentAt: string | null; // grooming report card emailed (ISO)
 };
 
 export type ClientPet = {
@@ -76,6 +78,8 @@ function toVisit(row: Record<string, unknown>): Visit {
     note: (row.visit_note as string | null) ?? null,
     depositPaid: Boolean(row.deposit_paid),
     location: (row.client_location as string | null) ?? null,
+    agreementAt: (row.agreement_accepted_at as string | null) ?? null,
+    reportSentAt: (row.report_sent_at as string | null) ?? null,
     travelFee:
       row.travel_fee !== null && row.travel_fee !== undefined && Number(row.travel_fee) > 0
         ? `${String(row.travel_currency ?? "$")}${Number(row.travel_fee).toFixed(2).replace(/\.00$/, "")}`
@@ -261,6 +265,22 @@ export async function updateVisit(
     await supabase.from("booking_appointments").update(update).eq("event_uid", eventUID).eq("site_id", siteId),
     "update visit"
   );
+}
+
+/*
+ * Grooming policy accepted at booking: saved on the appointment when it's
+ * confirmed (supabase/phase3.sql). Best-effort.
+ */
+export async function recordAgreement(input: { siteId: string; eventUID: string; agreement: unknown }) {
+  const a = input.agreement as { at?: unknown; version?: unknown } | null | undefined;
+  const at = typeof a?.at === "string" && !Number.isNaN(Date.parse(a.at)) ? new Date(a.at).toISOString() : null;
+  const version = typeof a?.version === "string" ? a.version.slice(0, 16) : null;
+  if (!at || !version) return;
+  await supabase
+    .from("booking_appointments")
+    .update({ agreement_accepted_at: at, agreement_version: version })
+    .eq("event_uid", input.eventUID)
+    .eq("site_id", input.siteId);
 }
 
 /*

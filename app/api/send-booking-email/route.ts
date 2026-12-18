@@ -10,6 +10,7 @@ import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileS
 import { weekdayOf } from "@/app/lib/bookingSlots";
 import { lookupTravel } from "@/app/lib/mobileTravel";
 import { cleanPetType } from "@/app/lib/petType";
+import { activeAgreement } from "@/app/lib/agreement";
 import { getEntitlements } from "@/app/lib/plan";
 import { toPublicEntitlements } from "@/app/lib/petPlans";
 import {
@@ -201,6 +202,8 @@ const {
   customer_message,
   pet_name,
   pet_type,
+  agreement,
+  agreement_version,
   client_location,
   company,
 } = body;
@@ -470,6 +473,26 @@ const {
     }
 
     /*
+     * Grooming policy: if the groomer has one, the client must agree to the
+     * current version (the form sends the version it showed).
+     */
+    const policy = activeAgreement(customer);
+    const agreedPolicy =
+      policy && (agreement === "on" || agreement === true) && String(agreement_version ?? "") === policy.version
+        ? { at: new Date().toISOString(), version: policy.version }
+        : null;
+
+    if (policy && !agreedPolicy) {
+      return Response.json(
+        {
+          error: `Please read and agree to the ${policy.title.toLowerCase()} to book.`,
+          code: "AGREEMENT_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
+
+    /*
      * Mobile service: the client's location is required. We estimate
      * distance, drive time and travel fee from the owner's base, and the
      * drive time is blocked before the appointment.
@@ -658,6 +681,9 @@ const token = signToken({
     cleanPetName,
 
   ...(cleanPetTypeValue ? { pet_type: cleanPetTypeValue } : {}),
+
+  // Grooming policy accepted (time + version).
+  ...(agreedPolicy ? { agreement: agreedPolicy } : {}),
 
   // Mobile service: where to go + estimated distance / drive / fee.
   ...(travel ? { travel } : {}),
@@ -889,6 +915,7 @@ if (quota.duplicate) {
       clientEmail,
       petName: cleanPetName,
       petType: cleanPetTypeValue,
+      agreedPolicyTitle: agreedPolicy ? policy!.title : null,
       message: cleanCustomerMessage,
       confirmUrl,
       rescheduleUrl,

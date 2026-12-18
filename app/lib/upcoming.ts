@@ -39,6 +39,8 @@ export type UpcomingAppointment = {
   travelFee: number | null;
   total: number | null; // service + travel, before tax
   depositPaid: boolean;
+  seriesId: string | null; // repeats (recurring appointments)
+  recurrenceWeeks: number | null;
 };
 
 export type UpcomingList = {
@@ -144,6 +146,8 @@ export async function getUpcoming(
       travelFee,
       total,
       depositPaid: Boolean(r.deposit_paid),
+      seriesId: (r.series_id as string | null) ?? null,
+      recurrenceWeeks: r.recurrence_weeks == null ? null : Number(r.recurrence_weeks),
     });
   }
 

@@ -17,6 +17,7 @@ import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
+import AgreementSettings from "@/components/pet/AgreementSettings";
 import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
@@ -675,6 +676,7 @@ const galleryImages = (
           timeZone={customer.timeZone?.trim() || undefined}
           depositEnabled={Boolean(activeDeposit(customer))}
           initialEmail={clientsEmail}
+          rebookWeeks={customer.rebookReminder?.weeks ?? 6}
           onClose={() => {
             setClientsOpen(false);
             setClientsEmail(null);
@@ -697,6 +699,7 @@ const galleryImages = (
         <UpcomingPanel
           siteId={siteId}
           editToken={editToken}
+          rebookWeeks={customer.rebookReminder?.weeks ?? 6}
           onClose={() => setUpcomingOpen(false)}
           onOpenClient={(email) => {
             setUpcomingOpen(false);
@@ -1250,6 +1253,12 @@ const galleryImages = (
       <DepositSettings
         deposit={customer.deposit}
         onChange={(deposit) => setCustomer({ ...customer, deposit })}
+      />
+    </div>
+    <div className="mt-6">
+      <AgreementSettings
+        agreement={customer.agreement}
+        onChange={(agreement) => setCustomer({ ...customer, agreement })}
       />
     </div>
     <div className="mt-6">

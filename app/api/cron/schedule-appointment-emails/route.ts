@@ -6,6 +6,7 @@ import {
 } from "@/app/lib/appointmentEmailScheduler";
 import { scheduleDueRebookReminders } from "@/app/lib/rebookReminders";
 import { sendTrialEmails } from "@/app/lib/trialEmails";
+import { extendAllSeries } from "@/app/lib/recurring";
 import { getSupabase } from "@/app/lib/supabase";
 
 const supabase = getSupabase();
@@ -147,9 +148,23 @@ export async function GET(request: Request) {
     trial = { error: error instanceof Error ? error.message : String(error) };
   }
 
+  /*
+   * Recurring appointments: keep each series booked ~2 months ahead.
+   * Isolated like the others.
+   */
+  let recurring: Awaited<ReturnType<typeof extendAllSeries>> | { error: string } = { error: "not run" };
+
+  try {
+    recurring = await extendAllSeries();
+  } catch (error) {
+    console.error("Daily recurring error:", error);
+    recurring = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
     trial,
+    recurring,
     checkedAt: now.toISOString(),
     found: appointments.size,
     processed,

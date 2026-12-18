@@ -6,6 +6,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
 import TimePicker from "@/components/booking/TimePicker";
 import DepositNotice from "@/components/booking/DepositNotice";
+import AgreementCheckbox from "@/components/booking/AgreementCheckbox";
 import MobileLocationField, {
   MobileBanner,
   serviceOptionLabel,
@@ -103,6 +104,8 @@ export default function BookingPage() {
       preferred_time: formData.get("preferred_time"),
       customer_email: formData.get("email"),
       client_location: formData.get("client_location"),
+      agreement: formData.get("agreement"),
+      agreement_version: formData.get("agreement_version"),
       company: formData.get("company"),
     };
 
@@ -216,6 +219,8 @@ export default function BookingPage() {
             placeholder="Your email"
             className="w-full border rounded-xl p-3"
           />
+
+          <AgreementCheckbox customer={customerConfig} />
 
           <button
             type="submit"

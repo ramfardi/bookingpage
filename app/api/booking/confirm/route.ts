@@ -16,7 +16,7 @@ import {
   syncConfirmedAppointment,
 } from "@/app/lib/appointmentEmailScheduler";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
-import { recordAppointmentPet } from "@/app/lib/clients";
+import { recordAgreement, recordAppointmentPet } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
@@ -1281,6 +1281,11 @@ try {
     clientEmail: String(data.customer_email).trim(),
     petName: String(data.pet_name || ""),
     petType: cleanPetType(data.pet_type),
+  });
+  await recordAgreement({
+    siteId: String(data.siteId),
+    eventUID: String(data.eventUID),
+    agreement: data.agreement,
   });
 } catch (clientError) {
   console.error("Client profile update failed:", clientError);

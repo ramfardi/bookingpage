@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import OwnerVerify from "./OwnerVerify";
 import NotifyButtons from "./NotifyButtons";
+import RepeatControl from "./RepeatControl";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
 
 /*
@@ -35,6 +36,8 @@ type Appointment = {
   travelFee: number | null;
   total: number | null;
   depositPaid: boolean;
+  seriesId?: string | null;
+  recurrenceWeeks?: number | null;
 };
 
 type Upcoming = {
@@ -79,7 +82,9 @@ export default function UpcomingPanel({
   editToken,
   onClose,
   onOpenClient,
+  rebookWeeks = 6,
 }: {
+  rebookWeeks?: number;
   siteId: string;
   editToken: string;
   onClose: () => void;
@@ -249,6 +254,17 @@ export default function UpcomingPanel({
                               {a.depositPaid && <p className="mt-1 text-xs font-medium text-emerald-700">Deposit paid</p>}
                             </div>
                           </div>
+
+                          {/* Repeat every N weeks (recurring appointments) */}
+                          <RepeatControl
+                            siteId={siteId}
+                            editToken={editToken}
+                            eventUID={a.eventUID}
+                            seriesId={a.seriesId ?? null}
+                            recurrenceWeeks={a.recurrenceWeeks ?? null}
+                            defaultWeeks={rebookWeeks}
+                            onChanged={load}
+                          />
 
                           {/* Today's mobile visits: tell the client you're on the way / late */}
                           {a.location && a.date === today && (

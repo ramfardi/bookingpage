@@ -217,6 +217,22 @@ export class EmailBuilder {
     return this;
   }
 
+  /* Photos, stacked full width (works in Gmail / Outlook). https only. */
+  images(urls: string[], alt: string) {
+    const safe = urls.filter((u) => /^https:\/\//i.test(u));
+    if (!safe.length) return this;
+    this.htmlParts.push(
+      safe
+        .map(
+          (u) =>
+            `<img src="${escapeHtml(u)}" alt="${escapeHtml(alt)}" width="504" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 12px;border-radius:12px;border:0;" />`
+        )
+        .join("\n")
+    );
+    this.textParts.push("", `Photos: ${safe.join(" ")}`);
+    return this;
+  }
+
   divider() {
     this.htmlParts.push(`<hr style="border:0;border-top:1px solid #e5e7eb;margin:22px 0;" />`);
     this.textParts.push("", "---", "");
