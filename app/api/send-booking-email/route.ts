@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
@@ -952,6 +953,9 @@ from:
           ),
       }
     );
+
+    // Email caps: count it (soft cap, admin alert at 80% / 100%).
+    if (!providerEmailError && providerEmailData?.id) await trackEmailUsage(cleanCustomerKey);
 
     if (
       providerEmailError ||

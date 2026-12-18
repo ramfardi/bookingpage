@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { Temporal } from "@js-temporal/polyfill";
@@ -114,6 +115,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
     console.error("Notify email failed:", sendError);
     return NextResponse.json({ error: "Couldn't send the email. Please try again." }, { status: 502, headers: noStore });
   }
+
+  await trackEmailUsage(siteId);
 
   return NextResponse.json(
     { ok: true, etaTime: local(etaMs), to: row.customer_name || row.customer_email },

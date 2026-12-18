@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { verifyToken, signToken } from "@/app/lib/bookingTokens";
 import { Resend } from "resend";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -1484,6 +1485,7 @@ The client must accept the proposed time before it is confirmed.
 
           secondIdempotencyKey,
         });
+    await trackEmailUsage(cleanSiteId, Number(result.firstSent) + Number(result.secondSent));
 
       if (!result.firstSent) {
         console.error(
@@ -1764,6 +1766,7 @@ You will receive another email if the business accepts the requested time.
 
         secondIdempotencyKey,
       });
+    await trackEmailUsage(cleanSiteId, Number(result.firstSent) + Number(result.secondSent));
 
     if (!result.firstSent) {
       console.error(

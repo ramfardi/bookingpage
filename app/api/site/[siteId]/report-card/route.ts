@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
@@ -133,6 +134,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
     console.error("Report card email failed:", sendError);
     return NextResponse.json({ error: "Couldn't send the report card. Please try again." }, { status: 502, headers: noStore });
   }
+
+  await trackEmailUsage(siteId);
 
   const sentAt = new Date().toISOString();
   const { error: saveError } = await supabase

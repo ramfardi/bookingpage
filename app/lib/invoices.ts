@@ -1,3 +1,4 @@
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import "server-only";
 
 import { Resend } from "resend";
@@ -226,6 +227,7 @@ export async function saveInvoice(token: string, input: { items: unknown; note: 
     { idempotencyKey: `invoice/${id}/${total}/${Date.now() - (Date.now() % 60_000)}` }
   );
   if (sendError) throw new Error("Couldn't send the email. Please try again.");
+  await trackEmailUsage(t.siteId);
 
   await supabase
     .from("invoices")

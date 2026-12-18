@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
@@ -1031,6 +1032,9 @@ from:
       }
     );
 
+    // Email caps: count it (soft cap, admin alert at 80% / 100%).
+    if (!clientEmailError && clientEmailData?.id) await trackEmailUsage(cleanSiteId);
+
     if (
       clientEmailError ||
       !clientEmailData?.id
@@ -1120,6 +1124,8 @@ from:
             .slice(0, 256),
       }
     );
+
+    if (!providerEmailError && providerEmailData?.id) await trackEmailUsage(cleanSiteId);
 
     if (
       providerEmailError ||

@@ -1,3 +1,4 @@
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import "server-only";
 
 import { Resend } from "resend";
@@ -152,6 +153,7 @@ export async function notifyWaitlist(
       continue;
     }
     sent += 1;
+    await trackEmailUsage(siteId);
     await supabase
       .from("waitlist")
       .update({ notified_count: entry.notified_count + 1, last_notified_at: new Date().toISOString() })

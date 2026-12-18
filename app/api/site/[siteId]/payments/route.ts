@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 
@@ -143,6 +144,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
           return NextResponse.json({ url: req.url, amountCents, emailed: false, error: "The link was created but the email failed. Show the QR code instead." }, { headers: noStore });
         }
       }
+      if (body?.email === true) await trackEmailUsage(siteId);
       return NextResponse.json({ url: req.url, amountCents, currency, emailed: body?.email === true }, { headers: noStore });
     }
 

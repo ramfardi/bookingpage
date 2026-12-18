@@ -1,3 +1,4 @@
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import "server-only";
 
 import { Resend } from "resend";
@@ -175,6 +176,7 @@ async function notify(series: Series, customer: CustomerConfig, source: Row, res
       { idempotencyKey: `series-booked/${series.id}/${result.created.map((v) => v.date).join(",")}`.slice(0, 256) }
     );
     if (error) console.error("Recurring booked email failed:", error);
+    else await trackEmailUsage(series.site_id);
   }
 
   const owner = customer.email?.bookingNotifications?.trim();
@@ -193,6 +195,7 @@ async function notify(series: Series, customer: CustomerConfig, source: Row, res
       { idempotencyKey: `series-skipped/${series.id}/${result.skipped.map((v) => v.date).join(",")}`.slice(0, 256) }
     );
     if (error) console.error("Recurring skipped email failed:", error);
+    else await trackEmailUsage(series.site_id);
   }
 }
 

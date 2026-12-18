@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import crypto from "crypto";
@@ -713,6 +714,9 @@ Subdomain: ${subdomain}
           ),
       }
     );
+
+    // Email caps: count it (soft cap, admin alert at 80% / 100%).
+    if (!emailError && emailData?.id) await trackEmailUsage(siteId);
 
     if (
       emailError ||

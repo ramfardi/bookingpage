@@ -1,3 +1,4 @@
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { Resend } from "resend";
 import { Temporal } from "@js-temporal/polyfill";
 
@@ -961,6 +962,9 @@ const emailPayload = {
     };
   }
 
+
+  // Email caps: count it (soft cap, admin alert at 80% / 100%).
+  await trackEmailUsage(row.site_id);
 
   /*
    * We made a NEW quota reservation and Resend accepted

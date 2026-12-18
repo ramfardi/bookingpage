@@ -1,3 +1,4 @@
+import { trackEmailUsage } from "@/app/lib/emailUsage";
 import "server-only";
 
 import { resend } from "@/app/lib/resend";
@@ -286,6 +287,7 @@ export async function sendReservedEmails({
       }
 
       resendIds.push(data.id);
+      await trackEmailUsage(siteId);
       unitsSent += emailUnits;
     } catch (error) {
       errors.push(errorToString(error));
