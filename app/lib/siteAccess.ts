@@ -38,6 +38,12 @@ export function toPublicConfig(config: CustomerConfig): CustomerConfig {
   delete (rest as { editToken?: unknown }).editToken;
   // The owner's home base (mobile services) stays private too.
   if (rest.mobile) rest.mobile = publicMobile(rest.mobile);
+  // "Don't show my address": the street address never leaves the server.
+  if (rest.contact?.hideAddress) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { address, ...contact } = rest.contact;
+    rest.contact = contact;
+  }
   return rest as CustomerConfig;
 }
 

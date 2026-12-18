@@ -40,6 +40,11 @@ export default function GalleryPage(props: HostConfigProps) {
 
   const customerConfig = customer as CustomerConfig;
   const gallery = customerConfig.about?.gallery || [];
+  // Pro: a description under each photo.
+  const captions =
+    !customerConfig.entitlements || customerConfig.entitlements.tier === "pro"
+      ? customerConfig.about?.galleryCaptions ?? {}
+      : {};
   const beforeAfter = customerConfig.beforeAfter || [];
 
 return (
@@ -131,6 +136,7 @@ return (
             .filter((url) => !isVideoUrl(normalizeGoogleDriveImage(url)))
             .map((url, index) => {
               const imageUrl = normalizeGoogleDriveImage(url);
+              const caption = captions[url]?.trim();
 
               return (
                 <button
@@ -143,11 +149,15 @@ return (
                     <div className="overflow-hidden rounded-[1.5rem]">
                       <img
                         src={imageUrl}
-                        alt={`${customerConfig.businessName || "Our"} work: portfolio photo ${index + 1}`}
+                        alt={caption || `${customerConfig.businessName || "Our"} work: portfolio photo ${index + 1}`}
                         className="w-full object-cover transition duration-500 group-hover:scale-105"
                         loading="lazy"
                       />
                     </div>
+
+                    {caption && (
+                      <p className="px-3 pb-2 pt-3 text-sm leading-6 text-gray-700">{caption}</p>
+                    )}
 
                     <div className="pointer-events-none absolute inset-2 rounded-[1.5rem] bg-gradient-to-t from-black/25 via-transparent to-white/10 opacity-0 transition duration-300 group-hover:opacity-100" />
 

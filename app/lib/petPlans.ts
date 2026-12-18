@@ -47,11 +47,14 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
   { audience: "all", plan: "basic", title: "Services page: clients add several services and book them together", text: "Each service is a card with its time and price; clients tap Add on what they want and see only times long enough for all of it.", isNew: true },
   { audience: "all", plan: "basic", title: "Packages: bundle services at your own price", text: "Bath, nails and teeth as one \"Spa package\": pick the services, set the price, and clients see how much they save.", isNew: true },
+  { audience: "all", plan: "basic", title: "Keep your home address private", text: "Show only your city or area: no street address and no map on your website.", isNew: true },
   { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record.", isNew: true },
 
   /* ---- every groomer, Pro ---- */
   { audience: "all", plan: "pro", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
   { audience: "all", plan: "pro", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
+  { audience: "all", plan: "pro", title: "A photo on each service card", text: "Show what a teddy-bear cut or a spa bath looks like, right on your Services page.", isNew: true },
+  { audience: "all", plan: "pro", title: "Descriptions under your gallery photos", text: "Tell the story of each groom: breed, cut and what made it special.", isNew: true },
   { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
   { audience: "all", plan: "pro", title: "Text clients in one tap from your own phone", text: "On my way, running late, reminders, all done: the message is written for you; it sends from your number, so replies come straight back.", isNew: true },
   { audience: "all", plan: "pro", title: "Run your day from your phone", text: "Upcoming visits, route, clients, payments and invoices all work on your phone, right from the van.", isNew: true },

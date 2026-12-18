@@ -28,6 +28,8 @@ import { FaXTwitter } from "react-icons/fa6";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
+import RecentWork from "@/components/pet/RecentWork";
+import ContactRow from "@/components/pet/ContactRow";
 
 type InstantQuoteContact = {
   businessName: string | null;
@@ -238,6 +240,8 @@ const instantQuoteEnabled =
   customerConfig?.instantQuote?.enabled === true;
 
 const isPetSite = customerConfig?.templateId === "pet";
+// "Don't show my address": no street address or map (editor preview too).
+const shownAddress = customerConfig?.contact?.hideAddress ? "" : customerConfig?.contact?.address?.trim() || "";
 
 // Example request in the quote form, matching the kind of business.
 const QUOTE_EXAMPLES: Record<string, string> = {
@@ -660,8 +664,16 @@ return (
         <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white to-transparent" />
       </section>
 
-{/* Pet grooming: price list; Select opens the Services page */}
-{mode === "client" && isPetSite && customerConfig && <PriceList customer={customerConfig} />}
+{/* Pet grooming, under the booking button: recent work, the price list
+    (Select opens the Services page; the owner can switch it off), then
+    contact details and social links in one section. */}
+{mode === "client" && isPetSite && customerConfig && (
+  <>
+    <RecentWork customer={customerConfig} />
+    {customerConfig.homepage?.showPriceList !== false && <PriceList customer={customerConfig} />}
+    <ContactRow customer={customerConfig} />
+  </>
+)}
 
 {mode === "client" &&
   (customer as CustomerConfig).testimonials?.enabled && (
@@ -748,19 +760,17 @@ return (
   )}
   
   
-  {mode === "client" &&
-  ((customer as CustomerConfig).contact?.address ||
+  {mode === "client" && !isPetSite &&
+  (shownAddress ||
     (customer as CustomerConfig).contact?.email ||
     (customer as CustomerConfig).contact?.phone) && (
     <section className="bg-white px-6 py-20 border-t">
       <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-stretch">
-        {(customer as CustomerConfig).contact?.address && (
+        {shownAddress && (
           <div className="rounded-3xl overflow-hidden border shadow-sm min-h-[320px]">
             <iframe
               title="Business location"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(
-                (customer as CustomerConfig).contact?.address || ""
-              )}&output=embed`}
+              src={`https://www.google.com/maps?q=${encodeURIComponent(shownAddress)}&output=embed`}
               className="w-full h-full min-h-[320px]"
               loading="lazy"
             />
@@ -772,10 +782,10 @@ return (
             Contact us
           </h2>
 
-          {(customer as CustomerConfig).contact?.address && (
+          {shownAddress && (
             <p className="text-gray-700 mb-4">
               <strong>Address:</strong><br />
-              {(customer as CustomerConfig).contact?.address}
+              {shownAddress}
             </p>
           )}
 
@@ -809,7 +819,7 @@ return (
   
   
   {/* SOCIAL LINKS */}
-{mode === "client" &&
+{mode === "client" && !isPetSite &&
   (
     (customer as CustomerConfig).socialLinks?.instagram ||
     (customer as CustomerConfig).socialLinks?.tiktok ||

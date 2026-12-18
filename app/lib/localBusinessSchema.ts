@@ -144,7 +144,7 @@ export function buildLocalBusinessSchema(
 
     address: {
       "@type": "PostalAddress",
-      streetAddress: text(contact.address),
+      streetAddress: contact.hideAddress ? undefined : text(contact.address),
       addressLocality: text(contact.city),
       addressRegion: text(contact.province),
       addressCountry: text(contact.country),

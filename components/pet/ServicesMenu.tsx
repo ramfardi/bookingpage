@@ -21,6 +21,7 @@ export type MenuItem = {
   price: string;
   minutes: number;
   includes: string[];
+  imageUrl: string;
 };
 
 /* The price list, whichever format the site was saved in. */
@@ -39,6 +40,7 @@ export function menuItems(config: CustomerConfig): MenuItem[] {
       price: i.price?.trim() ?? "",
       minutes: getServiceDuration(config, i.label),
       includes: i.includes ?? [],
+      imageUrl: i.imageUrl?.trim() ?? "",
     }));
 }
 
@@ -94,6 +96,8 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
 
   const packages = items.filter((i) => isPackage(i));
   const services = items.filter((i) => !isPackage(i));
+  // Service photos are Pro (hidden again if the plan changes).
+  const showPhotos = !customer.entitlements || customer.entitlements.tier === "pro";
   const title = customer.pricing?.title && customer.pricing.title !== "Pricing" ? customer.pricing.title : "Services";
 
   const card = (item: MenuItem) => {
@@ -116,8 +120,16 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           </span>
         )}
         <h2 className="text-xl font-bold text-gray-900">{item.label}</h2>
+        {showPhotos && item.imageUrl && (
+          <img
+            src={item.imageUrl}
+            alt={item.label}
+            loading="lazy"
+            className="mx-auto mt-4 h-24 w-24 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
+          />
+        )}
         {item.description && (
-          <p className="mt-3 line-clamp-5 leading-7 text-gray-600">{item.description}</p>
+          <p className={`mt-3 leading-7 text-gray-600 ${showPhotos && item.imageUrl ? "line-clamp-3" : "line-clamp-5"}`}>{item.description}</p>
         )}
         {item.includes.length > 0 && (
           <p className="mt-3 text-sm text-gray-500">

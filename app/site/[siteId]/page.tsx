@@ -239,6 +239,44 @@ async function uploadGalleryImage(file: File) {
   }
 }
 
+/* Pro: a small photo for one service card (Services page). */
+async function uploadServiceImage(file: File, index: number) {
+  try {
+    setUploading(true);
+
+    const ext = file.name.split(".").pop();
+    const fileName = `services/${crypto.randomUUID()}.${ext}`;
+
+    const compressed = await imageCompression(file, {
+      maxSizeMB: 0.2,
+      maxWidthOrHeight: 400,
+    });
+
+    const { error } = await supabaseBrowser.storage
+      .from("gallery")
+      .upload(fileName, compressed);
+
+    if (error) {
+      console.error(error);
+      alert("Photo upload failed");
+      return;
+    }
+
+    const { data } = supabaseBrowser.storage
+      .from("gallery")
+      .getPublicUrl(fileName);
+
+    setCustomer((prev) => {
+      const items: any[] = [...(prev!.pricing?.items ?? [])];
+      if (!items[index]) return prev;
+      items[index] = { ...items[index], imageUrl: data.publicUrl };
+      return { ...prev!, pricing: { ...prev!.pricing, items } };
+    });
+  } finally {
+    setUploading(false);
+  }
+}
+
 async function uploadLogoImage(file: File) {
   try {
     setUploading(true);
@@ -452,8 +490,16 @@ if (cleanedTimeZone) {
     (item: any) => item.label?.trim()
   );
 
+  // Photo descriptions: only for photos still in the gallery.
+  const captionsKept = Object.fromEntries(
+    Object.entries(customer.about.galleryCaptions || {}).filter(
+      ([url, text]) => gallery.includes(url) && String(text).trim()
+    ).map(([url, text]) => [url, String(text).trim().slice(0, 200)])
+  );
+
   const updatedCustomer = {
     ...customer,
+    about: { ...customer.about, galleryCaptions: captionsKept },
 	timeZone: cleanedTimeZone || undefined,
 
     services: cleanedItems.map((item: any) => item.label),
@@ -475,6 +521,7 @@ if (cleanedTimeZone) {
           price: item.price || "",
           durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
           ...(includes?.length ? { includes } : {}),
+          ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
         };
       }),
 
@@ -1197,6 +1244,46 @@ const galleryImages = (
                   }}
                 />
 
+                {/* Pro: a small photo in the middle of the service's card */}
+                {customer.templateId === "pet" && (
+                  hasPro ? (
+                    <div className="flex items-center gap-3">
+                      {item.imageUrl && (
+                        <img src={item.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-black/10" />
+                      )}
+                      <label className="cursor-pointer text-sm font-medium text-indigo-600 hover:text-indigo-700">
+                        📷 {item.imageUrl ? "Change photo" : "Add a photo (optional)"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={uploading}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) uploadServiceImage(file, index);
+                          }}
+                        />
+                      </label>
+                      {item.imageUrl && (
+                        <button
+                          type="button"
+                          className="text-sm text-gray-500 hover:text-red-600"
+                          onClick={() => {
+                            const items: any[] = [...normalizedItems];
+                            items[index] = { ...items[index], imageUrl: "" };
+                            setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
+                          }}
+                        >
+                          Remove photo
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400">📷 Service photos are part of Pro.</p>
+                  )
+                )}
+
                 {/* Price + Duration + Remove */}
                 <div className="flex gap-2 items-center">
                   <input
@@ -1329,6 +1416,21 @@ const galleryImages = (
               >
                 📦 + Create a package
               </button>
+            )}
+            {customer.templateId === "pet" && (
+              <label className="mt-4 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={customer.homepage?.showPriceList !== false}
+                  onChange={(e) =>
+                    setCustomer({
+                      ...customer,
+                      homepage: { ...(customer.homepage || {}), showPriceList: e.target.checked },
+                    })
+                  }
+                />
+                Show the price list on my homepage
+              </label>
             )}
             {customer.templateId === "pet" && (
               <p className="mt-2 text-xs text-gray-500">
@@ -1559,6 +1661,49 @@ const galleryImages = (
     disabled={saving}
     onChange={handleGalleryChange}
   />
+
+  {/* Pro: a description under each photo */}
+  {galleryImages.length > 0 && (
+    <div className="mt-6 border-t pt-6">
+      <h4 className="font-medium text-gray-800">
+        Photo descriptions {!hasPro && <span className="text-xs font-normal text-gray-400">(Pro)</span>}
+      </h4>
+      {hasPro ? (
+        <>
+          <p className="mt-1 text-xs leading-5 text-gray-500">
+            Optional. Shown under the photo on your Gallery page and homepage.
+          </p>
+          <div className="mt-3 space-y-3">
+            {galleryImages.map((url, index) => (
+              <div key={url} className="flex items-start gap-3">
+                <img src={url} alt={`Gallery photo ${index + 1}`} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                <textarea
+                  rows={2}
+                  maxLength={200}
+                  className="w-full rounded-md border p-2 text-sm"
+                  placeholder="e.g. Bella's summer teddy-bear cut"
+                  value={customer.about.galleryCaptions?.[url] ?? ""}
+                  onChange={(e) =>
+                    setCustomer({
+                      ...customer,
+                      about: {
+                        ...customer.about,
+                        galleryCaptions: { ...(customer.about.galleryCaptions || {}), [url]: e.target.value },
+                      },
+                    })
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-xs leading-5 text-gray-500">
+          Add a description under each photo with Pro.
+        </p>
+      )}
+    </div>
+  )}
 
   {/* Select photos for before/after */}
   {galleryImages.length > 0 && (
@@ -2007,7 +2152,7 @@ const galleryImages = (
   <h3 className="font-medium mb-3">Contact information</h3>
 
   <p className="text-sm text-gray-500 mb-4">
-    This information will appear below testimonials on your homepage.
+    Shown on your homepage with your social links.
   </p>
 
   {/* ADDRESS */}
@@ -2030,6 +2175,29 @@ const galleryImages = (
         })
       }
     />
+
+    <label className="mt-2 flex items-start gap-2 text-sm text-gray-700">
+      <input
+        type="checkbox"
+        className="mt-1"
+        checked={Boolean(customer.contact?.hideAddress)}
+        onChange={(e) =>
+          setCustomer({
+            ...customer,
+            contact: {
+              ...(customer.contact || {}),
+              hideAddress: e.target.checked,
+            },
+          })
+        }
+      />
+      <span>
+        Don&apos;t show my address or a map on my website
+        <span className="block text-xs text-gray-500">
+          Only your city / area is shown. Good if you work from home or travel to clients.
+        </span>
+      </span>
+    </label>
   </div>
   
   <div className="mb-4">

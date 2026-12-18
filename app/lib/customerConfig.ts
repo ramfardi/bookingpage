@@ -19,6 +19,8 @@ export type PricingItem = {
   // Packages: the services bundled in this one (names from the price
   // list). A package has its own price and time (app/lib/serviceCombo.ts).
   includes?: string[];
+  // Pro: a small photo shown in the middle of the service's card.
+  imageUrl?: string;
 };
 
 export type PricingSection = {
@@ -183,6 +185,15 @@ contact?: {
 
   email?: string;
   phone?: string;
+
+  // Keep the street address private: no map, no address on the site,
+  // and it's left out of the public config (app/lib/siteAccess.ts).
+  hideAddress?: boolean;
+};
+
+// Homepage sections the owner can switch off.
+homepage?: {
+  showPriceList?: boolean; // pet grooming price list (default on)
 };
 
 socialLinks?: {
@@ -204,6 +215,8 @@ beforeAfter?: {
 	  description: string;
 	  highlights: string[];
 	  gallery?: string[];
+	  // Pro: a description under each gallery photo, by photo URL.
+	  galleryCaptions?: Record<string, string>;
 	  // Optional photo of the owner, top left of the About page
 	  // (components/OwnerPhotoUpload.tsx), and its caption.
 	  ownerPhoto?: string;
