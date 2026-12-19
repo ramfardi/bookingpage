@@ -7,6 +7,7 @@ import {
   ClientError,
   addClient,
   deletePet,
+  updatePetCare,
   getClient,
   importClients,
   listClients,
@@ -114,6 +115,9 @@ export async function POST(
       case "savePet":
         if (!email) throw new Error("Missing email.");
         await savePet(siteId, email, (body.pet ?? {}) as Record<string, unknown>);
+        break;
+      case "updatePetCare":
+        await updatePetCare(siteId, String(body.id ?? ""), body);
         break;
       case "deletePet":
         await deletePet(siteId, String(body.id ?? ""));

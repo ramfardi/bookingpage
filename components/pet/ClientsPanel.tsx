@@ -50,7 +50,14 @@ type Pet = {
   vaccines?: Vaccine[];
   notes: string | null;
   species?: string | null;
+  difficulty?: Difficulty | null;
+  groom_minutes?: number | null;
+  groom_minutes_at?: string | null;
+  health_issues?: boolean;
+  health_notes?: string | null;
 };
+
+type Difficulty = "easy" | "medium" | "hard";
 
 type Visit = {
   eventUID: string;
@@ -877,6 +884,7 @@ function PetCard({
             ))}
         </dl>
         {pet.notes && <p className="mt-2 whitespace-pre-line text-sm text-gray-700">{pet.notes}</p>}
+        {pet.id && <PetCare pet={pet} api={api} />}
       </div>
     );
   }
@@ -995,6 +1003,166 @@ function PetCard({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   Pet care: difficulty, groom time, health (saved on tap)
+===================================================== */
+
+const DIFFICULTY: { id: Difficulty; label: string; on: string }[] = [
+  { id: "easy", label: "Easy", on: "bg-emerald-500 border-emerald-600" },
+  { id: "medium", label: "Medium", on: "bg-amber-400 border-amber-500" },
+  { id: "hard", label: "Hard", on: "bg-red-500 border-red-600" },
+];
+
+const GROOM_TIMES = Array.from({ length: 32 }, (_, i) => (i + 1) * 15); // 15 min .. 8 h
+
+function minutesText(m: number) {
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return [h ? `${h} h` : "", r ? `${r} min` : ""].filter(Boolean).join(" ");
+}
+
+function PetCare({ pet, api }: { pet: Pet; api: Api }) {
+  const [difficulty, setDifficulty] = useState<Difficulty | null>(pet.difficulty ?? null);
+  const [minutes, setMinutes] = useState<number | null>(pet.groom_minutes ?? null);
+  const [minutesAt, setMinutesAt] = useState<string | null>(pet.groom_minutes_at ?? null);
+  const [health, setHealth] = useState(Boolean(pet.health_issues));
+  const [notes, setNotes] = useState(pet.health_notes ?? "");
+  const [savedNotes, setSavedNotes] = useState(pet.health_notes ?? "");
+  const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  async function save(patch: Record<string, unknown>, undo: () => void) {
+    setStatus(null);
+    try {
+      await api("POST", "", { action: "updatePetCare", id: pet.id, ...patch });
+      setStatus({ tone: "ok", text: "Saved" });
+      setTimeout(() => setStatus((s) => (s?.tone === "ok" ? null : s)), 1500);
+    } catch (e) {
+      undo();
+      setStatus({ tone: "error", text: e instanceof Error ? e.message : "Couldn't save." });
+    }
+  }
+
+  const pickDifficulty = (d: Difficulty) => {
+    const before = difficulty;
+    const next = difficulty === d ? null : d; // tap again to clear
+    setDifficulty(next);
+    save({ difficulty: next }, () => setDifficulty(before));
+  };
+
+  return (
+    <div className="mt-3 space-y-3 rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {/* Difficulty: three squares, grey until the groomer picks one */}
+        <div>
+          <p className="mb-1 text-xs font-medium text-gray-500">Groom difficulty</p>
+          <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Groom difficulty for ${pet.name}`}>
+            {DIFFICULTY.map((d) => {
+              const on = difficulty === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  title={on ? `${d.label} (tap to clear)` : d.label}
+                  onClick={() => pickDifficulty(d.id)}
+                  className={`h-7 w-7 rounded-md border-2 transition ${on ? d.on : "border-gray-300 bg-gray-200 hover:bg-gray-300"}`}
+                >
+                  <span className="sr-only">{d.label}</span>
+                </button>
+              );
+            })}
+            <span className={`ml-2 font-semibold ${difficulty === "hard" ? "text-red-600" : difficulty === "medium" ? "text-amber-600" : difficulty === "easy" ? "text-emerald-700" : "text-gray-400"}`}>
+              {DIFFICULTY.find((d) => d.id === difficulty)?.label ?? "Not rated"}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] text-gray-400">Green easy · yellow medium · red hard</p>
+        </div>
+
+        {/* Groom time: update it after a visit */}
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-500" htmlFor={`groom-time-${pet.id}`}>
+            Groom time
+          </label>
+          <select
+            id={`groom-time-${pet.id}`}
+            className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm"
+            value={minutes ?? ""}
+            onChange={(e) => {
+              const before = [minutes, minutesAt] as const;
+              const next = e.target.value ? Number(e.target.value) : null;
+              setMinutes(next);
+              setMinutesAt(next ? new Date().toISOString() : null);
+              save({ groomMinutes: next }, () => {
+                setMinutes(before[0]);
+                setMinutesAt(before[1]);
+              });
+            }}
+          >
+            <option value="">Not set</option>
+            {Array.from(new Set([...GROOM_TIMES, ...(minutes ? [minutes] : [])]))
+              .sort((a, b) => a - b)
+              .map((m) => (
+                <option key={m} value={m}>
+                  {minutesText(m)}
+                </option>
+              ))}
+          </select>
+          <p className="mt-1 text-[11px] text-gray-400">
+            {minutesAt ? `Updated ${formatDay(minutesAt)}. Change it after a visit.` : "How long this pet's groom takes. Update it after a visit."}
+          </p>
+        </div>
+      </div>
+
+      {/* Known health issues: off by default; on shows a note */}
+      <div>
+        <label className="flex cursor-pointer items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={health}
+            onClick={() => {
+              const next = !health;
+              setHealth(next);
+              save({ healthIssues: next }, () => setHealth(!next));
+            }}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition ${health ? "bg-red-500" : "bg-gray-300"}`}
+          >
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${health ? "left-[18px]" : "left-0.5"}`} />
+          </button>
+          <span className={`font-medium ${health ? "text-red-700" : "text-gray-700"}`}>Known health issues</span>
+        </label>
+        {health && (
+          <>
+            <textarea
+              className="mt-2 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none"
+              rows={2}
+              maxLength={2000}
+              placeholder="e.g. Heart murmur, keep sessions short. Sensitive skin on the back legs."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={() => {
+                if (notes === savedNotes) return;
+                const before = savedNotes;
+                setSavedNotes(notes);
+                save({ healthNotes: notes }, () => setSavedNotes(before));
+              }}
+            />
+            {notes !== savedNotes && <p className="text-[11px] text-gray-400">Saves when you click outside the box.</p>}
+          </>
+        )}
+      </div>
+
+      {status && (
+        <p className={`text-xs ${status.tone === "ok" ? "text-emerald-700" : "text-red-600"}`}>
+          {status.tone === "ok" ? "✓ " : ""}
+          {status.text}
+        </p>
+      )}
     </div>
   );
 }

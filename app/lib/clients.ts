@@ -52,7 +52,15 @@ export type ClientPet = {
   vaccines?: { name: string; expires: string }[]; // supabase/sms_vaccines.sql
   notes: string | null;
   species?: string | null; // dog / cat / other (supabase/route_map.sql)
+  // Pet card extras (supabase/pet_care.sql)
+  difficulty?: PetDifficulty | null;
+  groom_minutes?: number | null;
+  groom_minutes_at?: string | null;
+  health_issues?: boolean;
+  health_notes?: string | null;
 };
+
+export type PetDifficulty = "easy" | "medium" | "hard";
 
 export type ClientSummary = {
   email: string;
@@ -443,6 +451,34 @@ export async function savePet(siteId: string, email: string, pet: Record<string,
     result = await write(extra);
   }
   check(result, id ? "update pet" : "add pet");
+}
+
+/*
+ * Pet card quick settings, saved as the groomer taps them: difficulty,
+ * groom time (updated after a visit) and known health issues.
+ */
+export async function updatePetCare(siteId: string, id: string, input: Record<string, unknown>) {
+  if (!id) throw new ClientError("Missing pet.");
+  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if ("difficulty" in input) {
+    const d = input.difficulty;
+    if (d !== null && d !== "easy" && d !== "medium" && d !== "hard") throw new ClientError("Invalid difficulty.");
+    update.difficulty = d;
+  }
+  if ("groomMinutes" in input) {
+    const m = input.groomMinutes === null || input.groomMinutes === "" ? null : Math.round(Number(input.groomMinutes));
+    if (m !== null && !(m >= 5 && m <= 12 * 60)) throw new ClientError("Groom time must be between 5 minutes and 12 hours.");
+    update.groom_minutes = m;
+    update.groom_minutes_at = m === null ? null : new Date().toISOString();
+  }
+  if ("healthIssues" in input) update.health_issues = input.healthIssues === true;
+  if ("healthNotes" in input) update.health_notes = text(input.healthNotes, 2000);
+
+  const result = await supabase.from("client_pets").update(update).eq("id", id).eq("site_id", siteId);
+  if (result.error && /difficulty|groom_minutes|health_/i.test(result.error.message)) {
+    throw new ClientError("Pet difficulty and health aren't set up yet (run supabase/pet_care.sql).");
+  }
+  check(result, "update pet");
 }
 
 export async function deletePet(siteId: string, id: string) {
