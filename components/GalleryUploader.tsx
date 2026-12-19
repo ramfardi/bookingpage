@@ -21,6 +21,8 @@ type GalleryUploaderProps = {
   gallery: string[];
   onChange: (gallery: string[]) => void;
   disabled?: boolean;
+  /* Show problems in the page (editor toast) instead of a browser pop-up. */
+  onMessage?: (text: string) => void;
 };
 
 function getFileExtension(file: File) {
@@ -102,7 +104,9 @@ export default function GalleryUploader({
   gallery,
   onChange,
   disabled = false,
+  onMessage,
 }: GalleryUploaderProps) {
+  const alert = (text: string) => (onMessage ? onMessage(text) : window.alert(text));
   const [uploading, setUploading] = useState(false);
   const [removingIndex, setRemovingIndex] = useState<number | null>(
     null

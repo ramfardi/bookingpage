@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import HomePage from "@/components/HomePage";
 import { templates } from "@/app/templates";
@@ -87,6 +87,85 @@ export default function SitePage({
 	}, [beforeImage, afterImage]);
 	
 	const [scheduleOpen, setScheduleOpen] = useState(false);
+
+	/* ---------------- TABS, SEARCH, SAVE STATE ---------------- */
+	const [tab, setTabState] = useState<EditorTab>("branding");
+	const [query, setQuery] = useState("");
+	const [matches, setMatches] = useState<Set<string> | null>(null);
+	const [toast, setToast] = useState<Toast | null>(null);
+	const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+	const editorRef = useRef<HTMLElement | null>(null);
+
+	const notify = useCallback((text: string, tone: Toast["tone"] = "success") => {
+	  setToast({ text, tone, id: Date.now() });
+	}, []);
+	useEffect(() => {
+	  if (!toast) return;
+	  const timer = setTimeout(() => setToast(null), toast.tone === "error" ? 7000 : 3500);
+	  return () => clearTimeout(timer);
+	}, [toast]);
+
+	const setTab = useCallback(
+	  (next: EditorTab) => {
+	    setTabState(next);
+	    setQuery("");
+	    if (next === "schedule") setScheduleOpen(true);
+	    editorRef.current?.scrollTo({ top: 0 });
+	    try {
+	      if (siteId) sessionStorage.setItem(`sbm_editor_tab:${siteId}`, next);
+	    } catch {
+	      // storage blocked
+	    }
+	  },
+	  [siteId]
+	);
+	// Back on the tab you were using (this browser tab).
+	useEffect(() => {
+	  if (!siteId) return;
+	  try {
+	    const saved = sessionStorage.getItem(`sbm_editor_tab:${siteId}`) as EditorTab | null;
+	    if (saved && EDITOR_TABS.some((t) => t.id === saved)) {
+	      setTabState(saved);
+	      if (saved === "schedule") setScheduleOpen(true);
+	    }
+	  } catch {
+	    // storage blocked
+	  }
+	}, [siteId]);
+
+	// What was last saved, to show "unsaved changes".
+	useEffect(() => {
+	  if (customer && savedSnapshot === null) setSavedSnapshot(JSON.stringify(customer));
+	}, [customer, savedSnapshot]);
+	const dirty = Boolean(customer && savedSnapshot !== null && JSON.stringify(customer) !== savedSnapshot);
+	useEffect(() => {
+	  if (!dirty) return;
+	  const warn = (e: BeforeUnloadEvent) => {
+	    e.preventDefault();
+	    e.returnValue = "";
+	  };
+	  window.addEventListener("beforeunload", warn);
+	  return () => window.removeEventListener("beforeunload", warn);
+	}, [dirty]);
+
+	// Search: sections whose labels, text, placeholders or keywords match every word.
+	useEffect(() => {
+	  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	  if (!words.length) {
+	    setMatches(null);
+	    return;
+	  }
+	  const found = new Set<string>();
+	  editorRef.current?.querySelectorAll<HTMLElement>("[data-block]").forEach((el) => {
+	    const placeholders = Array.from(el.querySelectorAll<HTMLInputElement>("input, textarea"))
+	      .map((i) => i.placeholder)
+	      .join(" ");
+	    const hay = `${el.dataset.keywords ?? ""} ${el.textContent ?? ""} ${placeholders}`.toLowerCase();
+	    if (words.every((w) => hay.includes(w))) found.add(el.dataset.block!);
+	  });
+	  if (found.has("schedule")) setScheduleOpen(true);
+	  setMatches(found);
+	}, [query]);
 	
 	const [timeZoneOptions, setTimeZoneOptions] = useState<string[]>([]);
 
@@ -201,6 +280,8 @@ useEffect(() => {
         items: normalizedItems,
       },
     }));
+    // Not an edit by the owner: take a new "saved" snapshot.
+    setSavedSnapshot(null);
   }, [customer]);
 
   if (locked && siteId) {
@@ -234,7 +315,7 @@ async function uploadGalleryImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Upload failed");
+      notify("Upload failed. Please try again.", "error");
       return;
     }
 
@@ -276,7 +357,7 @@ async function uploadServiceImage(file: File, index: number) {
 
     if (error) {
       console.error(error);
-      alert("Photo upload failed");
+      notify("Photo upload failed. Please try again.", "error");
       return;
     }
 
@@ -315,7 +396,7 @@ async function uploadLogoImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Logo upload failed");
+      notify("Logo upload failed. Please try again.", "error");
       return;
     }
 
@@ -343,7 +424,7 @@ async function uploadHeroImage(file: File) {
     setHeroImageWarning("");
 
     if (!file.type.startsWith("image/")) {
-      alert("Please select an image file.");
+      notify("Please select an image file.", "error");
       return;
     }
 
@@ -397,7 +478,7 @@ async function uploadHeroImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Hero image upload failed.");
+      notify("Hero image upload failed. Please try again.", "error");
       return;
     }
 
@@ -416,7 +497,7 @@ async function uploadHeroImage(file: File) {
     });
   } catch (error) {
     console.error("Hero image upload failed:", error);
-    alert("Unable to upload this image.");
+    notify("Unable to upload this image.", "error");
   } finally {
     setUploading(false);
   }
@@ -486,9 +567,8 @@ if (cleanedTimeZone) {
       timeZone: cleanedTimeZone,
     }).format();
   } catch {
-    alert(
-      "Please enter a valid business time zone, such as America/Vancouver."
-    );
+    notify("Please enter a valid business time zone, such as America/Vancouver.", "error");
+    setTab("schedule");
     return;
   }
 }
@@ -496,9 +576,8 @@ if (cleanedTimeZone) {
   const gallery = customer.about.gallery || [];
 
   if (gallery.length > MAX_GALLERY_FILES) {
-    alert(
-      `A website can have a maximum of ${MAX_GALLERY_FILES} gallery files.`
-    );
+    notify(`A website can have a maximum of ${MAX_GALLERY_FILES} gallery files.`, "error");
+    setTab("gallery");
     return;
   }
 
@@ -578,7 +657,7 @@ if (cleanedTimeZone) {
   setSaving(false);
 
   if (res.status === 401) {
-    alert("Your edit link is out of date. Request a new one to keep editing.");
+    notify("Your edit link is out of date. Request a new one to keep editing.", "error");
     setLocked(true);
     return;
   }
@@ -586,12 +665,13 @@ if (cleanedTimeZone) {
   if (!res.ok) {
     const text = await res.text();
     console.error("Save failed:", text);
-    alert("Save failed. Please try again.");
+    notify("Couldn't save your changes. Please try again.", "error");
     return;
   }
 
   setCustomer(updatedCustomer);
-  alert("Changes saved");
+  setSavedSnapshot(JSON.stringify(updatedCustomer));
+  notify("Changes saved. Your website is updated.");
 }
 
 
@@ -623,12 +703,17 @@ function handleBeforeAfterDrop(
 // Pet grooming plan: Clients, Route, Upcoming and mobile are Pro (the APIs check too).
 const hasPro = !customer.entitlements || customer.entitlements.tier === "pro";
 
+// A section shows when its tab is open, or when it matches the search.
+const shown = (tabId: EditorTab, blockId: string) => (matches ? matches.has(blockId) : tab === tabId);
+
 const galleryImages = (
   customer.about.gallery || []
 ).filter((url) => !isGalleryVideo(url));
 
   return (
-    <div className={`flex h-screen ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
+    <div className={`flex h-[calc(100dvh-4rem)] ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
+      {/* Fits the screen under the site's top bar (layout pt-16), so the editor
+          header and save bar stay in view while the settings scroll. */}
       {clientsOpen && siteId && editToken && (
         <ClientsPanel
           siteId={siteId}
@@ -694,11 +779,13 @@ const galleryImages = (
       {/* ================= LEFT: EDITOR ================= */}
       {isEditor && (
         <aside
-          className={`w-full md:w-[42rem] border-r bg-gray-50 p-4 md:p-6 overflow-y-auto shrink-0 ${
+          ref={editorRef}
+          className={`w-full md:w-[42rem] border-r bg-gray-50 px-4 pb-0 md:px-6 overflow-y-auto shrink-0 ${
             mobilePreview ? "hidden md:block" : ""
           }`}
         >
-		<div className="sticky top-0 z-20 bg-gray-50 pb-4 mb-6 flex flex-wrap items-center justify-between gap-2">
+		<div className="sticky top-0 z-20 -mx-4 md:-mx-6 border-b border-gray-200 bg-gray-50/95 px-4 md:px-6 pt-4 pb-3 mb-5 backdrop-blur">
+		<div className="flex flex-wrap items-center justify-between gap-2">
 		  <h2 className="text-lg font-semibold">
 			Edit your website
 		  </h2>
@@ -778,11 +865,70 @@ const galleryImages = (
 			<button
 			  onClick={saveChanges}
 			  disabled={saving}
-			  className="editor-save bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
+			  className="editor-save relative bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
 			>
-			  {saving ? "Saving…" : "Save changes"}
+			  {saving ? "Saving…" : dirty ? "Save changes" : "Saved ✓"}
+			  {dirty && !saving && (
+			    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-gray-50" aria-label="Unsaved changes" />
+			  )}
 			</button>
 		  </div>
+		</div>
+
+		{/* Search every setting */}
+		<div className="relative mt-3">
+		  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+		  <input
+		    type="search"
+		    value={query}
+		    onChange={(e) => setQuery(e.target.value)}
+		    placeholder='Search settings, e.g. "logo", "location", "deposit"'
+		    aria-label="Search settings"
+		    className="w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-9 pr-9 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+		  />
+		  {query && (
+		    <button
+		      type="button"
+		      onClick={() => setQuery("")}
+		      aria-label="Clear search"
+		      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 text-lg leading-none text-gray-400 hover:text-gray-700"
+		    >
+		      ×
+		    </button>
+		  )}
+		</div>
+
+		{/* Tabs: one part of the website at a time */}
+		<nav aria-label="Settings sections" className="mt-3 flex flex-wrap gap-1.5">
+		  {EDITOR_TABS.filter((t) => !t.pet || customer.templateId === "pet").map((t) => {
+		    const active = !matches && tab === t.id;
+		    const hit = matches && BLOCKS_BY_TAB[t.id].some((b) => matches.has(b));
+		    return (
+		      <button
+		        key={t.id}
+		        type="button"
+		        onClick={() => setTab(t.id)}
+		        aria-current={active ? "page" : undefined}
+		        className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+		          active
+		            ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+		            : hit
+		              ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+		              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
+		        }`}
+		      >
+		        <span aria-hidden="true">{t.icon}</span> {t.label}
+		      </button>
+		    );
+		  })}
+		</nav>
+		{matches && (
+		  <p className="mt-2 text-xs text-gray-500">
+		    {matches.size
+		      ? `Showing ${matches.size} matching section${matches.size === 1 ? "" : "s"}. Highlighted tabs have results.`
+		      : `No settings match “${query.trim()}”. Try another word.`}
+		  </p>
+		)}
 		</div>
 
 {customer.templateId === "pet" && siteId && editToken && (
@@ -794,6 +940,7 @@ const galleryImages = (
   />
 )}
 
+<EditorBlock id="branding" keywords={BLOCK_KEYWORDS.branding} shown={shown("branding", "branding")}>
 {/* -------- BRANDING -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
   <h3 className="font-medium mb-3">Branding</h3>
@@ -896,6 +1043,8 @@ const galleryImages = (
 </section>
 
 
+</EditorBlock>
+<EditorBlock id="hero" keywords={BLOCK_KEYWORDS.hero} shown={shown("hero", "hero")}>
           {/* -------- HERO -------- */}
           <section className="mb-8">
             <h3 className="font-medium mb-3">Hero</h3>
@@ -1061,6 +1210,8 @@ const galleryImages = (
             )}
           </section>
 
+</EditorBlock>
+<EditorBlock id="services" keywords={BLOCK_KEYWORDS.services} shown={shown("services", "services")}>
           {/* -------- SERVICES & PRICING -------- */}
           <section className="mb-8">
             <h3 className="font-medium mb-3">Services & Pricing</h3>
@@ -1439,6 +1590,8 @@ const galleryImages = (
               </p>
             )}
           </section>
+</EditorBlock>
+<EditorBlock id="quote" keywords={BLOCK_KEYWORDS.quote} shown={shown("services", "quote")}>
 {/* -------- INSTANT QUOTE -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
   <h3 className="font-medium mb-3">Instant Quote</h3>
@@ -1473,10 +1626,12 @@ const galleryImages = (
   )}
 </section>
 
+</EditorBlock>
 {/* -------- PET GROOMING TOOLS -------- */}
 {customer.templateId === "pet" && (
   <section className="mb-8">
-    <h3 className="font-medium mb-3">Pet grooming tools</h3>
+    <EditorBlock id="booking" keywords={BLOCK_KEYWORDS.booking} shown={shown("booking", "booking")}>
+    <h3 className="font-medium mb-3">Booking &amp; payments</h3>
     <PetGroomingSettings
       rebookReminder={customer.rebookReminder}
       onRebookReminderChange={(rebookReminder) =>
@@ -1514,7 +1669,10 @@ const galleryImages = (
         />
       </div>
     )}
-    <div className="mt-6">
+    </EditorBlock>
+    <EditorBlock id="mobile" keywords={BLOCK_KEYWORDS.mobile} shown={shown("mobile", "mobile")}>
+    <h3 className="font-medium mb-3">Mobile service &amp; area</h3>
+    <div>
       <MobileSettings
         mobile={customer.mobile}
         services={customer.services ?? []}
@@ -1564,8 +1722,10 @@ const galleryImages = (
         </button>
       </div>
     )}
+    </EditorBlock>
   </section>
 )}
+<EditorBlock id="about" keywords={BLOCK_KEYWORDS.about} shown={shown("about", "about")}>
           {/* -------- ABOUT -------- */}
           <section className="mb-8">
             <h3 className="font-medium mb-3">About</h3>
@@ -1680,6 +1840,8 @@ const galleryImages = (
 </div>
 </section>			
 			
+</EditorBlock>
+<EditorBlock id="gallery" keywords={BLOCK_KEYWORDS.gallery} shown={shown("gallery", "gallery")}>
 {/* -------- GALLERY -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
   <div className="mb-5">
@@ -1704,6 +1866,7 @@ const galleryImages = (
     gallery={customer.about.gallery || []}
     disabled={saving}
     onChange={handleGalleryChange}
+    onMessage={(text) => notify(text, "error")}
   />
 
   {/* Pro: a description under each photo */}
@@ -1982,6 +2145,8 @@ const galleryImages = (
 </section>
 
 
+</EditorBlock>
+<EditorBlock id="reviews" keywords={BLOCK_KEYWORDS.reviews} shown={shown("reviews", "reviews")}>
 {/* Testimonials */}
 <section className="mb-8">
   <h3 className="font-medium mb-3">Testimonials</h3>
@@ -2153,6 +2318,8 @@ const galleryImages = (
 </section>
 
 
+</EditorBlock>
+<EditorBlock id="contact" keywords={BLOCK_KEYWORDS.contact} shown={shown("contact", "contact")}>
 {/* Contact Information */}
 <section className="mb-8">
   <h3 className="font-medium mb-3">Contact information</h3>
@@ -2315,6 +2482,8 @@ const galleryImages = (
   </div>
 </section>
 
+</EditorBlock>
+<EditorBlock id="social" keywords={BLOCK_KEYWORDS.social} shown={shown("contact", "social")}>
 {/* Social Links */}
 <section className="mb-8">
   <h3 className="font-medium mb-3">Social media links</h3>
@@ -2356,6 +2525,8 @@ const galleryImages = (
   ))}
 </section>
 
+</EditorBlock>
+<EditorBlock id="timezone" keywords={BLOCK_KEYWORDS.timezone} shown={shown("schedule", "timezone")}>
 <section className="mb-8 rounded-2xl border bg-white p-4">
   <h3 className="font-medium mb-3">Business time zone</h3>
 
@@ -2410,7 +2581,7 @@ const galleryImages = (
           prev ? { ...prev, timeZone: detected } : prev
         );
       } catch {
-        alert("Could not detect your timezone. Please enter it manually.");
+        notify("Could not detect your time zone. Please enter it manually.", "error");
       }
     }}
   >
@@ -2426,6 +2597,8 @@ const galleryImages = (
   </p>
 </section>
 
+</EditorBlock>
+<EditorBlock id="schedule" keywords={BLOCK_KEYWORDS.schedule} shown={shown("schedule", "schedule")}>
 {/* Schedule */}
 <section className="mb-8 rounded-2xl border bg-white overflow-hidden">
   <button
@@ -2642,15 +2815,41 @@ const galleryImages = (
     </div>
   )}
 </section>
+</EditorBlock>
 
-          <button
-            onClick={saveChanges}
-            disabled={saving}
-            className="w-full bg-indigo-600 text-white py-2 rounded-md font-medium disabled:opacity-60"
-          >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+          {/* Save bar: always in reach, says if something isn't saved yet */}
+          <div className="sticky bottom-0 z-20 -mx-4 md:-mx-6 mt-4 border-t border-gray-200 bg-white/95 px-4 md:px-6 py-3 backdrop-blur">
+            <div className="flex items-center justify-between gap-3">
+              <p className={`text-sm ${dirty ? "font-medium text-amber-700" : "text-gray-500"}`}>
+                {dirty ? "● You have unsaved changes" : "✓ All changes saved"}
+              </p>
+              <button
+                onClick={saveChanges}
+                disabled={saving || !dirty}
+                className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          </div>
         </aside>
+      )}
+
+      {/* Save / error messages (instead of browser pop-ups) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-20 left-1/2 z-[11000] flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-2xl ${
+            toast.tone === "error" ? "bg-red-600" : toast.tone === "info" ? "bg-gray-900" : "bg-emerald-600"
+          }`}
+        >
+          <span aria-hidden="true" className="text-base">{toast.tone === "error" ? "⚠️" : toast.tone === "info" ? "ℹ️" : "✓"}</span>
+          <span>{toast.text}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="ml-1 text-lg leading-none text-white/80 hover:text-white">
+            ×
+          </button>
+        </div>
       )}
 
       {/* ================= RIGHT: LIVE PREVIEW ================= */}
@@ -2668,6 +2867,76 @@ const galleryImages = (
           ✎ Back to editor
         </button>
       )}
+    </div>
+  );
+}
+
+/* =====================================================
+   Editor tabs + search
+===================================================== */
+
+type EditorTab = "branding" | "hero" | "services" | "booking" | "mobile" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+
+type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
+
+const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean }[] = [
+  { id: "branding", label: "Branding", icon: "🎨" },
+  { id: "hero", label: "Hero", icon: "🖼️" },
+  { id: "services", label: "Services & prices", icon: "🏷️" },
+  { id: "booking", label: "Booking & payments", icon: "💳", pet: true },
+  { id: "mobile", label: "Mobile & area", icon: "📍", pet: true },
+  { id: "about", label: "About", icon: "👋" },
+  { id: "gallery", label: "Gallery", icon: "📸" },
+  { id: "reviews", label: "Reviews", icon: "⭐" },
+  { id: "contact", label: "Contact", icon: "📞" },
+  { id: "schedule", label: "Schedule", icon: "🗓️" },
+];
+
+/* Sections in each tab (data-block ids). */
+const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
+  branding: ["branding"],
+  hero: ["hero"],
+  services: ["services", "quote"],
+  booking: ["booking"],
+  mobile: ["mobile"],
+  about: ["about"],
+  gallery: ["gallery"],
+  reviews: ["reviews"],
+  contact: ["contact", "social"],
+  schedule: ["timezone", "schedule"],
+};
+
+/* Extra words people may search for, beyond what's written in each section. */
+const BLOCK_KEYWORDS = {
+  branding: "branding logo colour color colours theme accent brand business name font look style",
+  hero: "hero header headline title banner background cover image photo picture subheader subtitle animation animate typing top of page",
+  services: "services prices pricing price list menu packages package duration time length description photo picture sale discount percent off",
+  quote: "instant quote ask the groomer question message enquiry inquiry",
+  booking: "booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
+  mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
+  about: "about bio story description highlights owner groomer photo picture team",
+  gallery: "gallery photos pictures images videos before after slider captions portfolio work",
+  reviews: "reviews testimonials google review link qr stars ratings feedback",
+  contact: "contact phone number email address location map hide address city",
+  social: "social media instagram facebook tiktok youtube links",
+  timezone: "time zone timezone clock region",
+  schedule: "schedule hours opening hours availability available working days open closed weekly calendar",
+} as const;
+
+function EditorBlock({
+  id,
+  keywords,
+  shown,
+  children,
+}: {
+  id: string;
+  keywords: string;
+  shown: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-block={id} data-keywords={keywords} className={shown ? undefined : "hidden"}>
+      {children}
     </div>
   );
 }
