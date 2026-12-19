@@ -44,6 +44,8 @@ export type UpcomingAppointment = {
   recurrenceWeeks: number | null;
   // Vaccination expired by the visit day / expiring soon (client profile).
   vaccineAlert: { level: "expired" | "soon"; text: string } | null;
+  // The client asked to cancel (link in their emails); waiting for the groomer.
+  cancelRequest: { at: string; note: string | null } | null;
 };
 
 export type UpcomingList = {
@@ -152,6 +154,9 @@ export async function getUpcoming(
       seriesId: (r.series_id as string | null) ?? null,
       recurrenceWeeks: r.recurrence_weeks == null ? null : Number(r.recurrence_weeks),
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, timeZone ? start.date : String(r.appointment_date ?? start.date)),
+      cancelRequest: r.cancel_requested_at
+        ? { at: String(r.cancel_requested_at), note: (r.cancel_request_note as string | null) ?? null }
+        : null,
     });
   }
 

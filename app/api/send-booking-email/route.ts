@@ -6,6 +6,7 @@ import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
+import { clientHistoryFor } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { weekdayOf } from "@/app/lib/bookingSlots";
@@ -914,7 +915,14 @@ if (quota.duplicate) {
        Provider email
     ===================== */
 
+    // New, returning, top-spending client? (never blocks the request)
+    const clientHistory = await clientHistoryFor(cleanCustomerKey, customer, clientEmail).catch((error) => {
+      console.error("Client history lookup failed:", error);
+      return null;
+    });
+
     const requestEmail = bookingRequestEmail({
+      clientHistory,
       customer,
       service: cleanService,
       date: cleanDate,

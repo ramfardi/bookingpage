@@ -23,6 +23,7 @@ import { activeDeposit } from "@/app/lib/deposit";
 import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
 import { withEntitlements } from "@/app/lib/plan";
+import { cancelRequestUrl } from "@/app/lib/cancelLinks";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -991,7 +992,10 @@ const rescheduleUrl =
       travel,
     };
 
-    const clientConfirmation = confirmationToClientEmail(appointmentInfo);
+    const clientConfirmation = confirmationToClientEmail({
+      ...appointmentInfo,
+      cancelRequestUrl: cancelRequestUrl(cleanSiteId, cleanEventUID),
+    });
 
     const businessConfirmation = confirmationToBusinessEmail({
       ...appointmentInfo,

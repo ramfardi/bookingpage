@@ -5,6 +5,9 @@ import { cleanPetType, type PetType } from "@/app/lib/petType";
 import { cleanPhone } from "@/app/lib/phone";
 import { cleanVaccines, earliestExpiry } from "@/app/lib/vaccines";
 import { NO_EMAIL_DOMAIN, type ImportClient } from "@/app/lib/csvImport";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { servicePrice } from "@/app/lib/servicePrice";
+import { clientTags, topSpendCutoff, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -33,6 +36,7 @@ export type Visit = {
   travelFee: string | null; // "$6.50"
   agreementAt: string | null; // grooming policy accepted (ISO)
   reportSentAt: string | null; // grooming report card emailed (ISO)
+  cancelRequested: boolean; // the client asked to cancel
 };
 
 export type ClientPet = {
@@ -59,6 +63,10 @@ export type ClientSummary = {
   lastVisit: string | null;
   nextVisit: string | null;
   noShows: number;
+  firstVisit: string | null;
+  spent: number;
+  cancellations: number;
+  tags: ClientTag[];
 };
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -84,6 +92,7 @@ function toVisit(row: Record<string, unknown>): Visit {
     location: (row.client_location as string | null) ?? null,
     agreementAt: (row.agreement_accepted_at as string | null) ?? null,
     reportSentAt: (row.report_sent_at as string | null) ?? null,
+    cancelRequested: Boolean(row.cancel_requested_at),
     travelFee:
       row.travel_fee !== null && row.travel_fee !== undefined && Number(row.travel_fee) > 0
         ? `${String(row.travel_currency ?? "$")}${Number(row.travel_fee).toFixed(2).replace(/\.00$/, "")}`
@@ -100,25 +109,103 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
 
 /* ---------------- list ---------------- */
 
-export async function listClients(siteId: string): Promise<ClientSummary[]> {
-  const [appointments, profiles, pets] = await Promise.all([
-    supabase
+type ApptRow = Record<string, unknown> & { customer_email?: string; appointment_at: string; status?: string; service?: string };
+
+/*
+ * Visits, money spent and tags for every client of a business.
+ * Spent: invoice total when one was sent, else service price + travel fee.
+ */
+async function clientStats(siteId: string, customer: CustomerConfig | null, rows: ApptRow[]) {
+  const [invoices, cancelled] = await Promise.all([
+    supabase.from("invoices").select("event_uid, total_cents, status").eq("site_id", siteId).limit(5000),
+    supabase.from("cancelled_appointments").select("client_email").eq("site_id", siteId).limit(5000),
+  ]);
+  // Both tables are optional (phase5.sql / cancellations_clients.sql).
+  const invoiceBy = new Map<string, number>();
+  for (const i of (invoices.error ? [] : invoices.data ?? []) as { event_uid: string; total_cents: number; status: string }[]) {
+    if (i.status === "sent" || i.status === "paid") invoiceBy.set(i.event_uid, Number(i.total_cents) / 100);
+  }
+  const cancelledBy = new Map<string, number>();
+  for (const c of (cancelled.error ? [] : cancelled.data ?? []) as { client_email: string | null }[]) {
+    const key = normalizeEmail(c.client_email ?? "");
+    if (key) cancelledBy.set(key, (cancelledBy.get(key) ?? 0) + 1);
+  }
+
+  const now = Date.now();
+  const stats = new Map<string, ClientStats>();
+  // Oldest first, so firstVisit is the first one seen.
+  for (const row of [...rows].sort((a, b) => a.appointment_at.localeCompare(b.appointment_at))) {
+    const key = normalizeEmail(String(row.customer_email ?? ""));
+    if (!key) continue;
+    let s = stats.get(key);
+    if (!s) {
+      s = { visits: 0, noShows: 0, cancellations: cancelledBy.get(key) ?? 0, firstVisit: null, lastVisit: null, nextVisit: null, spent: 0 };
+      stats.set(key, s);
+    }
+    const at = new Date(row.appointment_at).getTime();
+    if (at > now) {
+      s.nextVisit = s.nextVisit ?? row.appointment_at;
+      continue;
+    }
+    if (row.status === "no_show") {
+      s.noShows += 1;
+      continue;
+    }
+    s.visits += 1;
+    s.firstVisit = s.firstVisit ?? row.appointment_at;
+    s.lastVisit = row.appointment_at;
+    const invoiced = invoiceBy.get(String(row.event_uid));
+    const fee = Number(row.travel_fee);
+    s.spent +=
+      invoiced ?? (servicePrice(customer, String(row.service ?? "")).amount ?? 0) + (Number.isFinite(fee) && fee > 0 ? fee : 0);
+  }
+  for (const [key, n] of cancelledBy) if (!stats.has(key)) stats.set(key, { visits: 0, noShows: 0, cancellations: n, firstVisit: null, lastVisit: null, nextVisit: null, spent: 0 });
+  for (const s of stats.values()) s.spent = Math.round(s.spent * 100) / 100;
+
+  return { stats, cutoff: topSpendCutoff([...stats.values()].map((s) => s.spent)) };
+}
+
+async function siteAppointments(siteId: string) {
+  return check(
+    await supabase
       .from("booking_appointments")
-      .select("customer_email, customer_name, appointment_at, pet_name, status")
+      .select("*")
       .eq("site_id", siteId)
       .order("appointment_at", { ascending: false })
       .limit(5000),
-    supabase.from("client_profiles").select("client_email, client_name, phone").eq("site_id", siteId),
+    "appointments"
+  ) as ApptRow[];
+}
+
+export async function listClients(siteId: string, customer: CustomerConfig | null = null): Promise<ClientSummary[]> {
+  const [rows, profiles, pets] = await Promise.all([
+    siteAppointments(siteId),
+    // "*": archived_at only exists after supabase/cancellations_clients.sql.
+    supabase.from("client_profiles").select("*").eq("site_id", siteId),
     supabase.from("client_pets").select("client_email, name").eq("site_id", siteId),
   ]);
+  const { stats, cutoff } = await clientStats(siteId, customer, rows);
 
-  const now = Date.now();
   const byEmail = new Map<string, ClientSummary>();
   const get = (email: string) => {
     const key = normalizeEmail(email);
     let c = byEmail.get(key);
     if (!c) {
-      c = { email: key, name: null, phone: null, pets: [], visits: 0, lastVisit: null, nextVisit: null, noShows: 0 };
+      const s = stats.get(key);
+      c = {
+        email: key,
+        name: null,
+        phone: null,
+        pets: [],
+        visits: s?.visits ?? 0,
+        lastVisit: s?.lastVisit ?? null,
+        nextVisit: s?.nextVisit ?? null,
+        noShows: s?.noShows ?? 0,
+        firstVisit: s?.firstVisit ?? null,
+        spent: s?.spent ?? 0,
+        cancellations: s?.cancellations ?? 0,
+        tags: s ? clientTags(s, cutoff) : ["new"],
+      };
       byEmail.set(key, c);
     }
     return c;
@@ -128,39 +215,132 @@ export async function listClients(siteId: string): Promise<ClientSummary[]> {
     if (n && !c.pets.some((p) => p.toLowerCase() === n.toLowerCase())) c.pets.push(n);
   };
 
-  for (const row of check(appointments, "appointments") ?? []) {
+  for (const row of rows) {
     if (!row.customer_email) continue;
     const c = get(row.customer_email);
-    c.name = c.name || row.customer_name || null;
-    addPet(c, row.pet_name);
-    const at = new Date(row.appointment_at).getTime();
-    if (at > now) {
-      // Rows are newest first, so the last one seen is the soonest.
-      c.nextVisit = row.appointment_at;
-    } else {
-      if (row.status === "no_show") c.noShows += 1;
-      else c.visits += 1;
-      c.lastVisit = c.lastVisit ?? row.appointment_at;
-    }
+    c.name = c.name || (row.customer_name as string | null) || null;
+    addPet(c, row.pet_name as string | null);
   }
 
-  for (const p of check(profiles, "profiles") ?? []) {
-    const c = get(p.client_email);
+  // Removed clients stay hidden until they book again.
+  const hidden = new Set<string>();
+  for (const p of (check(profiles, "profiles") ?? []) as { client_email: string; client_name?: string; phone?: string; archived_at?: string | null }[]) {
+    const key = normalizeEmail(p.client_email);
+    if (p.archived_at) {
+      const latest = rows.find((r) => normalizeEmail(String(r.customer_email ?? "")) === key);
+      const bookedSince = latest && latest.appointment_at > p.archived_at && String(latest.created_at ?? latest.appointment_at) > p.archived_at;
+      if (!bookedSince) {
+        hidden.add(key);
+        continue;
+      }
+    }
+    const c = get(key);
     c.name = p.client_name || c.name;
     c.phone = p.phone || null;
   }
 
-  for (const p of check(pets, "pets") ?? []) addPet(get(p.client_email), p.name);
+  for (const p of check(pets, "pets") ?? []) if (!hidden.has(normalizeEmail(p.client_email))) addPet(get(p.client_email), p.name);
 
-  return [...byEmail.values()].sort((a, b) =>
-    (b.lastVisit ?? b.nextVisit ?? "").localeCompare(a.lastVisit ?? a.nextVisit ?? "")
+  return [...byEmail.values()]
+    .filter((c) => !hidden.has(c.email))
+    .sort((a, b) => (b.lastVisit ?? b.nextVisit ?? "").localeCompare(a.lastVisit ?? a.nextVisit ?? ""));
+}
+
+/* One client's history for the "new booking request" email. */
+export async function clientHistoryFor(siteId: string, customer: CustomerConfig | null, email: string) {
+  const rows = await siteAppointments(siteId);
+  const { stats, cutoff } = await clientStats(siteId, customer, rows);
+  const s = stats.get(normalizeEmail(email)) ?? {
+    visits: 0, noShows: 0, cancellations: 0, firstVisit: null, lastVisit: null, nextVisit: null, spent: 0,
+  };
+  return { ...s, tags: clientTags(s, cutoff) };
+}
+
+/* ---------------- add / remove ---------------- */
+
+export async function addClient(
+  siteId: string,
+  input: { name?: unknown; email?: unknown; phone?: unknown; notes?: unknown; pet?: Record<string, unknown> | null }
+): Promise<{ email: string; restored: boolean }> {
+  const name = text(input.name, 100);
+  const phone = cleanPhone(input.phone);
+  const rawEmail = normalizeEmail(String(input.email ?? ""));
+  if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) throw new ClientError("Please check the email address.");
+  if (!name) throw new ClientError("Please enter the client's name.");
+  // No email: keyed by phone, like CSV imports (merged when they book).
+  const email = rawEmail || (phone ? `phone-${phone.replace(/\D/g, "")}${NO_EMAIL_DOMAIN}` : "");
+  if (!email) throw new ClientError("Add an email or a phone number.");
+
+  const { data: existing } = await supabase.from("client_profiles").select("*").eq("site_id", siteId).eq("client_email", email).maybeSingle();
+  const restored = Boolean(existing?.archived_at);
+  if (existing && !restored) throw new ClientError("This client is already in your list.", email);
+
+  const row: Record<string, unknown> = {
+    site_id: siteId,
+    client_email: email,
+    client_name: name || existing?.client_name || null,
+    phone: phone || existing?.phone || null,
+    notes: text(input.notes, 4000) ?? existing?.notes ?? null,
+    updated_at: new Date().toISOString(),
+  };
+  if (restored) row.archived_at = null;
+  check(await supabase.from("client_profiles").upsert(row, { onConflict: "site_id,client_email" }), "add client");
+
+  if (input.pet && text(input.pet.name, 60)) await savePet(siteId, email, input.pet);
+  return { email, restored };
+}
+
+export async function removeClient(siteId: string, email: string) {
+  const key = normalizeEmail(email);
+  const { data: upcoming } = await supabase
+    .from("booking_appointments")
+    .select("event_uid")
+    .eq("site_id", siteId)
+    .ilike("customer_email", exact(key))
+    .gt("appointment_at", new Date().toISOString())
+    .limit(50);
+  if (upcoming?.length) {
+    throw new ClientError(
+      `This client has ${upcoming.length} upcoming appointment${upcoming.length === 1 ? "" : "s"}. Cancel ${upcoming.length === 1 ? "it" : "them"} first, then remove the client.`
+    );
+  }
+  const { data: existing } = await supabase.from("client_profiles").select("client_name, phone").eq("site_id", siteId).eq("client_email", key).maybeSingle();
+  const result = await supabase.from("client_profiles").upsert(
+    {
+      site_id: siteId,
+      client_email: key,
+      client_name: existing?.client_name ?? null,
+      phone: existing?.phone ?? null,
+      archived_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "site_id,client_email" }
   );
+  if (result.error && /archived_at/.test(result.error.message)) {
+    throw new ClientError("Removing clients isn't set up yet (run supabase/cancellations_clients.sql).");
+  }
+  check(result, "remove client");
+}
+
+/* A message the owner should see (not a server error). */
+export class ClientError extends Error {
+  constructor(message: string, public email?: string) {
+    super(message);
+  }
 }
 
 /* ---------------- one client ---------------- */
 
-export async function getClient(siteId: string, email: string) {
+export async function getClient(siteId: string, email: string, customer: CustomerConfig | null = null) {
   const key = normalizeEmail(email);
+  const history = await clientHistoryFor(siteId, customer, key);
+  const { data: cancelledRows } = await supabase
+    .from("cancelled_appointments")
+    .select("event_uid, service, pet_name, appointment_at, cancelled_by, reason, created_at")
+    .eq("site_id", siteId)
+    .eq("client_email", key)
+    .order("appointment_at", { ascending: false })
+    .limit(50);
 
   const [appointments, profile, pets] = await Promise.all([
     supabase
@@ -190,6 +370,16 @@ export async function getClient(siteId: string, email: string) {
     notes: p?.notes ?? null,
     pets: (check(pets, "pets") ?? []) as ClientPet[],
     visits: rows.map(toVisit),
+    stats: history,
+    cancelled: (cancelledRows ?? []) as {
+      event_uid: string;
+      service: string | null;
+      pet_name: string | null;
+      appointment_at: string | null;
+      cancelled_by: string;
+      reason: string | null;
+      created_at: string;
+    }[],
   };
 }
 

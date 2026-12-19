@@ -4,14 +4,18 @@ import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
 import { requirePro } from "@/app/lib/plan";
 import {
+  ClientError,
+  addClient,
   deletePet,
   getClient,
   importClients,
   listClients,
+  removeClient,
   savePet,
   saveProfile,
   updateVisit,
 } from "@/app/lib/clients";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
  * Client profiles for the editor's Clients tab.
@@ -19,6 +23,7 @@ import {
  * GET                    -> all clients (summary)
  * GET ?email=...         -> one client: profile, pets, visit history
  * POST { action, ... }   -> saveProfile | savePet | deletePet | updateVisit
+ *                           | addClient | removeClient | importClients
  *
  * Every request needs the site's edit token (x-edit-token). Client data
  * is personal information: it never goes to public pages.
@@ -30,27 +35,32 @@ const noStore = { "Cache-Control": "no-store" };
  * Two checks: the site's edit token (this is the owner's editor) AND an
  * owner session in this browser (verified with an emailed code).
  */
-async function authorize(request: Request, siteId: string): Promise<NextResponse | null> {
+async function authorize(
+  request: Request,
+  siteId: string
+): Promise<{ denied: NextResponse; site?: undefined } | { denied: null; site: CustomerConfig }> {
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+    return { denied: NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore }) };
   }
   // Pet profiles are a Pro feature (the trial includes it).
   const notPro = await requirePro(siteId, site.data, "clients");
-  if (notPro) return NextResponse.json(notPro, { status: 402, headers: noStore });
+  if (notPro) return { denied: NextResponse.json(notPro, { status: 402, headers: noStore }) };
   let verified = false;
   try {
     verified = await ownerCanAccess(siteId);
   } catch (error) {
-    return failure(error);
+    return { denied: failure(error) };
   }
   if (!verified) {
-    return NextResponse.json(
-      { error: "Please verify it's you.", code: "OWNER_VERIFICATION_REQUIRED" },
-      { status: 401, headers: noStore }
-    );
+    return {
+      denied: NextResponse.json(
+        { error: "Please verify it's you.", code: "OWNER_VERIFICATION_REQUIRED" },
+        { status: 401, headers: noStore }
+      ),
+    };
   }
-  return null;
+  return { denied: null, site: site.data };
 }
 
 function failure(error: unknown) {
@@ -72,12 +82,12 @@ export async function GET(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const denied = await authorize(request, siteId);
+  const { denied, site } = await authorize(request, siteId);
   if (denied) return denied;
 
   try {
     const email = new URL(request.url).searchParams.get("email");
-    const body = email ? await getClient(siteId, email) : await listClients(siteId);
+    const body = email ? await getClient(siteId, email, site) : await listClients(siteId, site);
     return NextResponse.json(body, { headers: noStore });
   } catch (error) {
     return failure(error);
@@ -89,7 +99,7 @@ export async function POST(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const { siteId } = await context.params;
-  const denied = await authorize(request, siteId);
+  const { denied } = await authorize(request, siteId);
   if (denied) return denied;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -111,6 +121,15 @@ export async function POST(
       case "updateVisit":
         await updateVisit(siteId, String(body.eventUID ?? ""), body);
         break;
+      case "addClient":
+        return NextResponse.json(
+          { ok: true, ...(await addClient(siteId, body as Parameters<typeof addClient>[1])) },
+          { headers: noStore }
+        );
+      case "removeClient":
+        if (!email) throw new Error("Missing email.");
+        await removeClient(siteId, email);
+        break;
       case "importClients":
         return NextResponse.json({ ok: true, ...(await importClients(siteId, body.clients)) }, { headers: noStore });
       default:
@@ -118,6 +137,9 @@ export async function POST(
     }
     return NextResponse.json({ ok: true }, { headers: noStore });
   } catch (error) {
+    if (error instanceof ClientError) {
+      return NextResponse.json({ error: error.message, email: error.email }, { status: 400, headers: noStore });
+    }
     if (error instanceof Error && /required|Invalid status|Missing email/.test(error.message)) {
       return NextResponse.json({ error: error.message }, { status: 400, headers: noStore });
     }

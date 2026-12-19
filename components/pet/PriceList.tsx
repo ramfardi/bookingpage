@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSiteBase } from "@/app/lib/useSiteBase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import { isPackage } from "@/app/lib/serviceCombo";
@@ -14,6 +15,7 @@ import PriceTag from "@/components/pet/PriceTag";
  * and book (bookings always go through the Services page).
  */
 export default function PriceList({ customer }: { customer: CustomerConfig }) {
+  const base = useSiteBase();
   const items = menuItems(customer);
   if (!items.length) return null;
 
@@ -55,7 +57,7 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                 </span>
               )}
               <Link
-                href={`/pricing?service=${encodeURIComponent(item.label)}`}
+                href={`${base}/pricing?service=${encodeURIComponent(item.label)}`}
                 className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
               >
                 Select
@@ -65,7 +67,7 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
         </ul>
 
         <div className="mt-6 text-center">
-          <Link href="/pricing" className="font-semibold text-indigo-700 hover:underline">
+          <Link href={`${base}/pricing`} className="font-semibold text-indigo-700 hover:underline">
             See all services →
           </Link>
         </div>

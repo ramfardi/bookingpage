@@ -2,6 +2,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
+import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
+import { currencySymbol } from "@/app/lib/servicePrice";
 import { formatPhone } from "@/app/lib/phone";
 import {
   directionsUrl,
@@ -51,6 +53,8 @@ export type AppointmentInfo = {
   depositPaid?: boolean;
   /* Mobile service: client's location + estimated drive / fee. */
   travel?: BookingTravel | null;
+  /* Client emails: "Need to cancel?" request link (app/lib/cancelLinks.ts). */
+  cancelRequestUrl?: string | null;
 };
 
 type Email = { subject: string; html: string; text: string };
@@ -133,8 +137,42 @@ function clientFooter(customer: CustomerConfig, reason: string): Rich[] {
    1. New booking request -> business
 ===================================================== */
 
+/* "New client" / "Returning client · 7 visits · ..." for the groomer. */
+function clientHistoryCallout(e: EmailBuilder, customer: CustomerConfig, h: ClientStats & { tags: ClientTag[] }) {
+  if (h.visits === 0 && h.noShows === 0) {
+    e.callout(
+      h.cancellations
+        ? `First visit with you (they cancelled ${h.cancellations} booking${h.cancellations === 1 ? "" : "s"} before).`
+        : "This is their first booking with you.",
+      "success",
+      "🆕 New client"
+    );
+    return;
+  }
+  const tags = TAG_ORDER.filter((t) => h.tags.includes(t) && t !== "new" && t !== "no_shows").map((t) => `${TAG_INFO[t].emoji} ${TAG_INFO[t].label}`);
+  const sym = currencySymbol(customer);
+  const facts = [
+    `${h.visits} past visit${h.visits === 1 ? "" : "s"}`,
+    h.firstVisit ? `client for ${clientFor(h.firstVisit)} (since ${monthYear(h.firstVisit)})` : "",
+    h.spent > 0 ? `about ${sym}${Math.round(h.spent).toLocaleString("en-US")} spent` : "",
+  ].filter(Boolean);
+  const warn = [
+    h.noShows ? `${h.noShows} no-show${h.noShows === 1 ? "" : "s"}` : "",
+    h.cancellations ? `${h.cancellations} cancellation${h.cancellations === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  e.callout(
+    [tags.join(" · "), facts.join(" · "), warn.length ? `⚠️ ${warn.join(", ")}` : ""].filter(Boolean).join("\n"),
+    h.noShows ? "warning" : "info",
+    "Returning client"
+  );
+}
+
 export function bookingRequestEmail(
-  info: AppointmentInfo & { confirmUrl: string; rescheduleUrl: string }
+  info: AppointmentInfo & {
+    confirmUrl: string;
+    rescheduleUrl: string;
+    clientHistory?: (ClientStats & { tags: ClientTag[] }) | null;
+  }
 ): Email {
   const { pet, message } = splitPet(info);
   const who = info.clientName?.trim() || info.clientEmail || "A client";
@@ -145,6 +183,7 @@ export function bookingRequestEmail(
 
   e.heading("New booking request");
   e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
+  if (info.clientHistory) clientHistoryCallout(e, info.customer, info.clientHistory);
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
   if (info.travel) {
@@ -246,6 +285,7 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
       ? join(`Please contact ${business} at `, contact, ", or simply reply to this email.")
       : `Simply reply to this email to reach ${business}.`
   );
+  if (info.cancelRequestUrl) e.paragraph(join("Can't make it? ", link("Request a cancellation", info.cancelRequestUrl), "."));
   e.small("You'll get a reminder the day before.");
 
   return {
@@ -345,6 +385,7 @@ export function reminderEmail(info: AppointmentInfo): Email {
       ? join(`Please let ${business} know as soon as possible: `, contact, ", or reply to this email.")
       : `Please reply to this email to let ${business} know as soon as possible.`
   );
+  if (info.cancelRequestUrl) e.paragraph(join("Or ", link("request a cancellation online", info.cancelRequestUrl), "."));
 
   return {
     subject: clean(`Reminder: ${info.service} with ${business} on ${shortDate(info.date, info.time)}`),

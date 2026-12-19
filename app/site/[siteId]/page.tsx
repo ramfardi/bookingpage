@@ -24,7 +24,7 @@ import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
-import { servicePrice, parsePrice, salePriceText, SALE_OPTIONS } from "@/app/lib/servicePrice";
+import { servicePrice, parsePrice, salePriceText, SALE_OPTIONS, currencySymbol } from "@/app/lib/servicePrice";
 import { isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -638,6 +638,7 @@ const galleryImages = (
           initialEmail={clientsEmail}
           rebookWeeks={customer.rebookReminder?.weeks ?? 6}
           businessName={customer.businessName}
+          currency={currencySymbol(customer)}
           onClose={() => {
             setClientsOpen(false);
             setClientsEmail(null);

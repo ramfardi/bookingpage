@@ -8,6 +8,7 @@ import RepeatControl from "./RepeatControl";
 import TextButtons from "./TextButtons";
 import WaitlistSection from "./WaitlistSection";
 import PaymentControl from "./PaymentControl";
+import CancelAppointment from "./CancelAppointment";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
 
 /*
@@ -42,6 +43,7 @@ type Appointment = {
   depositPaid: boolean;
   seriesId?: string | null;
   recurrenceWeeks?: number | null;
+  cancelRequest?: { at: string; note: string | null } | null;
 };
 
 type Upcoming = {
@@ -225,6 +227,11 @@ export default function UpcomingPanel({
                                     In progress
                                   </span>
                                 )}
+                                {a.cancelRequest && (
+                                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                    Asked to cancel
+                                  </span>
+                                )}
                               </p>
                               <p className="mt-0.5 text-base font-semibold text-gray-900">{a.service}</p>
                               <p className="text-sm text-gray-800">
@@ -328,6 +335,17 @@ export default function UpcomingPanel({
                               </button>
                             )}
                           </div>
+
+                          {!a.inProgress && (
+                            <CancelAppointment
+                              siteId={siteId}
+                              editToken={editToken}
+                              eventUID={a.eventUID}
+                              what={`${a.service}${a.petName ? ` for ${a.petName}` : ""}, ${dayHeading(a.date, today, tomorrow)} ${displayTime(a.time)}`}
+                              cancelRequest={a.cancelRequest ?? null}
+                              onCancelled={load}
+                            />
+                          )}
                         </li>
                       ))}
                     </ul>

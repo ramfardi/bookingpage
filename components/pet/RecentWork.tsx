@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSiteBase } from "@/app/lib/useSiteBase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle, { captionClass } from "@/components/pet/SectionTitle";
 
@@ -15,6 +16,7 @@ const isVideo = (url: string) => /\.(mp4|webm|mov|m4v)$/i.test(url.split("?")[0]
 export const hasRecentWork = (customer: CustomerConfig) => (customer.about?.gallery ?? []).some((u) => u && !isVideo(u));
 
 export default function RecentWork({ customer }: { customer: CustomerConfig }) {
+  const base = useSiteBase();
   const photos = (customer.about?.gallery ?? []).filter((u) => u && !isVideo(u)).slice(-4).reverse();
   if (!photos.length) return null;
 
@@ -44,7 +46,7 @@ export default function RecentWork({ customer }: { customer: CustomerConfig }) {
         </div>
 
         <div className="mt-6 text-center">
-          <Link href="/gallery" className="font-semibold text-indigo-700 hover:underline">
+          <Link href={`${base}/gallery`} className="font-semibold text-indigo-700 hover:underline">
             See the full gallery →
           </Link>
         </div>

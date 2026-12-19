@@ -10,6 +10,7 @@ import NotifyButtons from "./NotifyButtons";
 import TextButtons from "./TextButtons";
 import ReportPanel from "./ReportPanel";
 import RouteOptimizer from "./RouteOptimizer";
+import CancelAppointment from "./CancelAppointment";
 import { driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 
@@ -47,6 +48,7 @@ type Stop = {
   status: string;
   note: string | null;
   depositPaid: boolean;
+  cancelRequested?: boolean;
 };
 
 type Day = {
@@ -389,6 +391,11 @@ export default function RoutePanel({
                 onClose={() => setSelected(null)}
                 onOpenClient={onOpenClient}
                 businessName={businessName}
+                manage={
+                  current.stop.status === "done" || current.stop.status === "no_show" || new Date(current.stop.start).getTime() <= Date.now()
+                    ? null
+                    : { siteId, editToken, onCancelled: () => load(date) }
+                }
                 notify={
                   isToday && current.stop.mobile && current.stop.status !== "done" && current.stop.status !== "no_show"
                     ? { siteId, editToken }
@@ -478,6 +485,11 @@ export default function RoutePanel({
                             {STATUS_LABEL[stop.status] && (
                               <span className="ml-2 text-xs font-medium text-gray-500">{STATUS_LABEL[stop.status]}</span>
                             )}
+                            {stop.cancelRequested && (
+                              <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                                Asked to cancel
+                              </span>
+                            )}
                           </p>
                           <p className="truncate text-sm text-gray-700">
                             {stop.petName ? `${stop.petName} · ` : ""}
@@ -516,7 +528,10 @@ function StopCard({
   onOpenClient,
   notify,
   businessName,
+  manage = null,
 }: {
+  /* Future visits: cancel from the map. */
+  manage?: { siteId: string; editToken: string; onCancelled: () => void } | null;
   businessName: string;
   stop: Stop;
   n: number;
@@ -618,6 +633,20 @@ function StopCard({
           </button>
         )}
       </div>
+
+      {manage && (
+        <CancelAppointment
+          siteId={manage.siteId}
+          editToken={manage.editToken}
+          eventUID={stop.eventUID}
+          what={`${stop.service}${stop.petName ? ` for ${stop.petName}` : ""} at ${displayTime(stop.time)}`}
+          cancelRequest={stop.cancelRequested ? { note: null } : null}
+          onCancelled={() => {
+            onClose();
+            manage.onCancelled();
+          }}
+        />
+      )}
     </div>
   );
 }

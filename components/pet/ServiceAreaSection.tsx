@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSiteBase } from "@/app/lib/useSiteBase";
 import dynamic from "next/dynamic";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { activeZones, daysText, feeSummary, formatMoney, mobileEnabled, type ZoneMatch } from "@/app/lib/mobileService";
@@ -42,6 +43,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
   const [value, setValue] = useState("");
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(false);
+  const base = useSiteBase();
 
   if (!showsServiceArea(customer)) return null;
 
@@ -150,7 +152,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
                     📍 We&apos;re in {estimate.zone.names.join(" & ")} on {daysText(estimate.zone.days)}.
                   </p>
                 )}
-                <Link href="/pricing" className="mt-2 inline-block font-semibold text-teal-800 hover:underline">
+                <Link href={`${base}/pricing`} className="mt-2 inline-block font-semibold text-teal-800 hover:underline">
                   Choose your services →
                 </Link>
               </div>

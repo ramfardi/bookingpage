@@ -9,6 +9,7 @@ import { defaultItems as defaultInvoiceItems, invoiceUrl as invoiceReviewUrl } f
 import { withEntitlements } from "@/app/lib/plan";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
+import { cancelRequestUrl } from "@/app/lib/cancelLinks";
 import {
   invoiceReadyEmail,
   leaveReminderEmail,
@@ -485,6 +486,7 @@ function buildReminderEmail({
     clientName: row.customer_name || undefined,
     deposit: activeDeposit(customer),
     depositPaid: Boolean(row.deposit_paid),
+    cancelRequestUrl: cancelRequestUrl(row.site_id, row.event_uid),
   });
 }
 

@@ -43,6 +43,7 @@ export type RouteStop = {
   note: string | null;
   depositPaid: boolean;
   vaccineAlert: { level: "expired" | "soon"; text: string } | null;
+  cancelRequested: boolean; // the client asked to cancel
 };
 
 export type RouteDay = {
@@ -163,6 +164,7 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       note: (r.visit_note as string | null) || null,
       depositPaid: Boolean(r.deposit_paid),
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, date),
+      cancelRequested: Boolean(r.cancel_requested_at),
     };
   });
 

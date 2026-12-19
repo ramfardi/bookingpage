@@ -15,7 +15,8 @@ import {
   type AppointmentAutomationRow,
 } from "@/app/lib/appointmentEmailScheduler";
 import { recurringBookedEmail } from "@/app/lib/email/appointmentEmails";
-import { cancelSmsReminder, ensureSmsReminderFor } from "@/app/lib/sms";
+import { ensureSmsReminderFor } from "@/app/lib/sms";
+import { cancelAppointment } from "@/app/lib/cancellation";
 
 /*
  * Recurring appointments ("every 6 weeks, same day and time").
@@ -238,16 +239,9 @@ export async function startSeries(siteId: string, customer: CustomerConfig, even
   return { series, ...(await extendSeries(series, customer)) };
 }
 
-/* Cancel one booked visit: its scheduled emails, then the row. */
+/* Cancel one booked visit: everything scheduled for it, then the row. */
 async function removeVisit(row: Row) {
-  await cancelSmsReminder(row as unknown as Record<string, unknown>).catch((e) => console.error("Cancelling text reminder failed:", e));
-  for (const id of [row.reminder_resend_id, row.review_resend_id, row.leave_resend_id]) {
-    if (id) {
-      const { error } = await resend().emails.cancel(id);
-      if (error) console.warn("Could not cancel scheduled email", id, error.message);
-    }
-  }
-  await supabase().from("booking_appointments").delete().eq("event_uid", row.event_uid).eq("site_id", row.site_id);
+  await cancelAppointment(row.site_id, row.event_uid, { by: "owner", notifyClient: false });
 }
 
 export async function stopSeries(siteId: string, seriesId: string, cancelFuture: boolean) {
