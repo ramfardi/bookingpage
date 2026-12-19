@@ -168,7 +168,7 @@ export default function ClientNavbar({
               href={bookingHref}
               className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition"
             >
-              Book appointment
+              {isPetSite ? "Book Now" : "Book appointment"}
             </Link>
 
             <Link
@@ -250,7 +250,7 @@ export default function ClientNavbar({
               onClick={() => setOpen(false)}
               className="py-3 text-base font-medium text-center bg-indigo-600 text-white rounded-lg"
             >
-              Book appointment
+              {isPetSite ? "Book Now" : "Book appointment"}
             </Link>
 
             {/* Upsell only in PREVIEW */}

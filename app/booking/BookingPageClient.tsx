@@ -514,7 +514,7 @@ appointment_at: appointmentAt,
     <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center px-6 py-10">
       <div className="bg-white rounded-3xl shadow-xl p-10 max-w-xl w-full">
         <h1 className="text-3xl font-bold text-center">
-          Book an appointment
+          {customerConfig?.templateId === "pet" ? "Book Now" : "Book an appointment"}
         </h1>
 
         <p className="mt-3 text-center text-gray-600">
@@ -558,15 +558,20 @@ appointment_at: appointmentAt,
                   </a>
                 </div>
                 <ul className="mt-2 space-y-1 text-sm text-gray-800">
-                  {selectedFromParam(customerConfig, selectedService).map((s) => (
-                    <li key={s} className="flex justify-between gap-3">
-                      <span>{s}</span>
-                      <span className="shrink-0 text-gray-500">
-                        {formatDuration(getServiceDuration(customerConfig, s))}
-                        {servicePrice(customerConfig, s).text ? ` · ${servicePrice(customerConfig, s).text}` : ""}
-                      </span>
-                    </li>
-                  ))}
+                  {selectedFromParam(customerConfig, selectedService).map((s) => {
+                    const price = servicePrice(customerConfig, s);
+                    return (
+                      <li key={s} className="flex justify-between gap-3">
+                        <span>{s}</span>
+                        <span className="shrink-0 text-gray-500">
+                          {formatDuration(getServiceDuration(customerConfig, s))}
+                          {price.text ? " · " : ""}
+                          {price.originalText && <s className="mr-1 text-gray-400">{price.originalText}</s>}
+                          {price.text && <span className={price.originalText ? "font-semibold text-rose-600" : ""}>{price.text}</span>}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
                 <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
                   Total: {formatDuration(getServiceDuration(customerConfig, selectedService))}

@@ -21,6 +21,9 @@ export type PricingItem = {
   includes?: string[];
   // Pro: a small photo shown in the middle of the service's card.
   imageUrl?: string;
+  // Pro: a sale, in percent (1-90). The price shows crossed out with the
+  // sale price beside it, and bookings use the sale price (servicePrice.ts).
+  discountPercent?: number;
 };
 
 export type PricingSection = {

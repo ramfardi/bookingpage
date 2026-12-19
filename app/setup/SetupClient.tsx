@@ -22,6 +22,7 @@ import SiteReady from "@/components/setup/SiteReady";
 import AgreementSettings from "@/components/pet/AgreementSettings";
 import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agreement";
 import { capitalizeWords } from "@/app/lib/textFormat";
+import { parsePrice, salePriceText, SALE_OPTIONS } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -84,6 +85,7 @@ type ServiceItem = {
   description?: string; // shown on the service's card
   imageUrl?: string; // pet (Pro): small photo on the card
   includes?: string[]; // pet: a package of these services
+  discountPercent?: number; // pet (Pro): a sale, old price crossed out
 };
 
 /* First number in a free-text price ("From $85" -> 85). */
@@ -1063,6 +1065,7 @@ heroImage,
             durationMinutes: s.durationMinutes ?? DEFAULT_DURATION_MINUTES,
             ...(includes.length ? { includes } : {}),
             ...(templateId === "pet" && s.imageUrl ? { imageUrl: s.imageUrl } : {}),
+            ...(templateId === "pet" && s.discountPercent ? { discountPercent: s.discountPercent } : {}),
           };
         }),
       rows: services
@@ -2146,6 +2149,34 @@ if (createdSiteId && createdSubdomain) {
 				  </button>
 				)}
 				<span className="text-xs text-gray-400">Pro, included in your free trial</span>
+			  </div>
+			)}
+
+			{/* Pet (Pro, in the free trial): a sale, old price crossed out */}
+			{s.enabled && templateId === "pet" && (
+			  <div className="flex flex-wrap items-center gap-2 text-sm">
+				<span className="text-gray-700">🏷 Sale</span>
+				<select
+				  aria-label={`Sale for ${s.name || "this service"}`}
+				  className="border rounded-md p-1.5 text-sm"
+				  value={s.discountPercent ?? 0}
+				  onChange={(e) => updateService(s.id, { discountPercent: Number(e.target.value) || undefined })}
+				>
+				  <option value={0}>No sale</option>
+				  {SALE_OPTIONS.map((p) => (
+					<option key={p} value={p}>
+					  {p}% off
+					</option>
+				  ))}
+				</select>
+				{s.discountPercent && parsePrice(s.price) !== null ? (
+				  <span className="text-gray-600">
+					Shows as <s className="text-gray-400">{s.price}</s>{" "}
+					<span className="font-semibold text-rose-600">{salePriceText(s.price ?? "", s.discountPercent)}</span>
+				  </span>
+				) : s.discountPercent ? (
+				  <span className="text-xs text-amber-700">Add a price to show the sale.</span>
+				) : null}
 			  </div>
 			)}
 		  </div>

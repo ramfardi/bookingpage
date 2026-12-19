@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
-import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
+import { servicePrice, currencySymbol, salePercent, salePriceText } from "@/app/lib/servicePrice";
+import PriceTag from "@/components/pet/PriceTag";
 import { joinCombo, selectedFromParam, isPackage, isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 
 /*
@@ -22,6 +23,9 @@ export type MenuItem = {
   minutes: number;
   includes: string[];
   imageUrl: string;
+  // Pro sale: the percent off and the sale price ("" = no sale).
+  salePercent: number;
+  salePrice: string;
 };
 
 /* The price list, whichever format the site was saved in. */
@@ -34,14 +38,20 @@ export function menuItems(config: CustomerConfig): MenuItem[] {
     : (config.services ?? []).map((s) => ({ label: s }));
   return raw
     .filter((i) => i.label?.trim())
-    .map((i) => ({
-      label: i.label.trim(),
-      description: i.description?.trim() ?? "",
-      price: i.price?.trim() ?? "",
-      minutes: getServiceDuration(config, i.label),
-      includes: i.includes ?? [],
-      imageUrl: i.imageUrl?.trim() ?? "",
-    }));
+    .map((i) => {
+      const price = i.price?.trim() ?? "";
+      const sale = salePercent(config, i);
+      return {
+        label: i.label.trim(),
+        description: i.description?.trim() ?? "",
+        price,
+        minutes: getServiceDuration(config, i.label),
+        includes: i.includes ?? [],
+        imageUrl: i.imageUrl?.trim() ?? "",
+        salePercent: sale,
+        salePrice: sale ? salePriceText(price, sale) : "",
+      };
+    });
 }
 
 const STORE = "sbm-selected-services";
@@ -115,10 +125,19 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           on ? "border-indigo-500 ring-2 ring-indigo-500" : "border-gray-200 hover:shadow-md"
         }`}
       >
-        {item.includes.length > 0 && (
-          <span className="mb-3 inline-flex w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
-            Package{saving ? ` · save ${sym}${saving}` : ""}
-          </span>
+        {(item.includes.length > 0 || item.salePercent > 0) && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {item.includes.length > 0 && (
+              <span className="inline-flex w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
+                Package{saving ? ` · save ${sym}${saving}` : ""}
+              </span>
+            )}
+            {item.salePercent > 0 && (
+              <span className="inline-flex w-fit rounded-full bg-rose-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-rose-700">
+                {item.salePercent}% off
+              </span>
+            )}
+          </div>
         )}
         <h2 className="text-xl font-bold text-gray-900">{item.label}</h2>
         {showPhoto(item) && (
@@ -141,7 +160,11 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
             <p className="text-sm text-gray-500">⏱ {formatDuration(item.minutes)}</p>
-            {item.price && <p className="mt-1 text-2xl font-extrabold text-indigo-700">{item.price}</p>}
+            {item.price && (
+              <p className="mt-1">
+                <PriceTag price={item.price} salePrice={item.salePrice} large />
+              </p>
+            )}
           </div>
           <button
             type="button"

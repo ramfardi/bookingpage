@@ -234,7 +234,7 @@ export default function PetQuoteModal({
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <button type="button" onClick={onBook} className={`${primaryButton} flex-1`}>
-                Book an appointment
+                Book Now
               </button>
               <button type="button" onClick={onClose} className={`${secondaryButton} flex-1`}>
                 Close
@@ -356,7 +356,7 @@ export default function PetQuoteModal({
                   {submitting ? "Sending..." : "Send my request"}
                 </button>
                 <button type="button" onClick={onBook} className="block w-full text-center text-sm font-semibold text-indigo-700 underline underline-offset-2">
-                  Or book an appointment now
+                  Or book now
                 </button>
               </form>
             )}

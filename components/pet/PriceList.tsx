@@ -6,6 +6,7 @@ import { formatDuration } from "@/app/lib/bookingSlots";
 import { isPackage } from "@/app/lib/serviceCombo";
 import { menuItems } from "@/components/pet/ServicesMenu";
 import SectionTitle from "@/components/pet/SectionTitle";
+import PriceTag from "@/components/pet/PriceTag";
 
 /*
  * Pet grooming homepage: the price list. "Select" opens the Services
@@ -32,13 +33,22 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                       Package
                     </span>
                   )}
+                  {item.salePercent > 0 && (
+                    <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
+                      {item.salePercent}% off
+                    </span>
+                  )}
                 </p>
                 <p className="mt-0.5 line-clamp-2 text-sm text-gray-500">
                   ⏱ {formatDuration(item.minutes)}
                   {item.description ? ` · ${item.description}` : ""}
                 </p>
               </div>
-              {item.price && <span className="shrink-0 font-bold text-indigo-700">{item.price}</span>}
+              {item.price && (
+                <span className="shrink-0 text-right">
+                  <PriceTag price={item.price} salePrice={item.salePrice} />
+                </span>
+              )}
               <Link
                 href={`/pricing?service=${encodeURIComponent(item.label)}`}
                 className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"

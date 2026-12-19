@@ -1,0 +1,28 @@
+/*
+ * A service's price. On sale (Pro): the old price crossed out and the
+ * sale price beside it, like any shop sale.
+ */
+export default function PriceTag({
+  price,
+  salePrice,
+  large = false,
+}: {
+  price: string;
+  salePrice?: string;
+  large?: boolean;
+}) {
+  if (!price) return null;
+  if (!salePrice) {
+    return <span className={large ? "text-2xl font-extrabold text-indigo-700" : "font-bold text-indigo-700"}>{price}</span>;
+  }
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <s className={`text-gray-400 ${large ? "text-base font-semibold" : "text-sm font-medium"}`} aria-label={`Was ${price}`}>
+        {price}
+      </s>
+      <span className={large ? "text-2xl font-extrabold text-rose-600" : "font-bold text-rose-600"} aria-label={`Now ${salePrice}`}>
+        {salePrice}
+      </span>
+    </span>
+  );
+}

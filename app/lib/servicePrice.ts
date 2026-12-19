@@ -1,4 +1,4 @@
-import type { CustomerConfig } from "./customerConfig";
+import type { CustomerConfig, PricingItem } from "./customerConfig";
 import { splitCombo } from "./serviceCombo";
 
 /*
@@ -18,10 +18,48 @@ export function parsePrice(text?: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-type Price = { amount: number | null; text: string | null; approximate: boolean };
+type Price = {
+  amount: number | null;
+  text: string | null;
+  approximate: boolean;
+  // On sale (a single service only): the price before the sale.
+  originalText?: string | null;
+  salePercent?: number;
+};
+
+type PriceConfig = Pick<CustomerConfig, "pricing"> & Partial<Pick<CustomerConfig, "entitlements">>;
+
+/* Sales are Pro. Configs without plan details (server-side) honour them. */
+export function salesAllowed(config: PriceConfig | null | undefined) {
+  return !config?.entitlements || config.entitlements.tier === "pro";
+}
+
+const roundMoney = (n: number) => Math.round(n * 100) / 100;
+const showMoney = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
+/* The sale percent of a price-list item (0 = no sale). */
+export function salePercent(
+  config: PriceConfig | null | undefined,
+  item?: Pick<PricingItem, "discountPercent" | "price"> | null
+) {
+  const p = Math.round(Number(item?.discountPercent ?? 0));
+  if (!(p >= 1 && p <= 90) || !salesAllowed(config) || parsePrice(item?.price) === null) return 0;
+  return p;
+}
+
+/* The sale choices offered to owners. */
+export const SALE_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 50];
+
+/* "From $115" at 20% off -> "From $92"; every amount in a range is reduced. */
+export function salePriceText(text: string, percent: number) {
+  return text.replace(/\d[\d,]*(?:\.\d+)?/g, (m) => {
+    const n = Number(m.replace(/,/g, ""));
+    return Number.isFinite(n) ? showMoney(roundMoney((n * (100 - percent)) / 100)) : m;
+  });
+}
 
 export function servicePrice(
-  config: Pick<CustomerConfig, "pricing"> | null | undefined,
+  config: PriceConfig | null | undefined,
   service: string | null | undefined
 ): Price {
   // Several services booked together: their prices add up. A part
@@ -41,7 +79,7 @@ export function servicePrice(
 }
 
 function singlePrice(
-  config: Pick<CustomerConfig, "pricing"> | null | undefined,
+  config: PriceConfig | null | undefined,
   service: string | null | undefined
 ): Price {
   const item = config?.pricing?.items?.find((i) => sameName(i.label, service));
@@ -50,6 +88,16 @@ function singlePrice(
   const amount = parsePrice(text);
   // "From $80", "$60–$90", "$80+": the real price may be higher.
   const approximate = Boolean(text && /from|\+|–|-|to\b|starting/i.test(text));
+  const sale = salePercent(config, item);
+  if (sale && text && amount !== null) {
+    return {
+      amount: roundMoney((amount * (100 - sale)) / 100),
+      text: salePriceText(text, sale),
+      approximate,
+      originalText: text,
+      salePercent: sale,
+    };
+  }
   return { amount, text, approximate };
 }
 

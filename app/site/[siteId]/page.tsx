@@ -24,7 +24,7 @@ import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
-import { servicePrice } from "@/app/lib/servicePrice";
+import { servicePrice, parsePrice, salePriceText, SALE_OPTIONS } from "@/app/lib/servicePrice";
 import { isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -539,6 +539,7 @@ if (cleanedTimeZone) {
           durationMinutes: item.durationMinutes ?? DEFAULT_DURATION_MINUTES,
           ...(includes?.length ? { includes } : {}),
           ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+          ...(Number(item.discountPercent) > 0 ? { discountPercent: Number(item.discountPercent) } : {}),
         };
       }),
 
@@ -1296,6 +1297,52 @@ const galleryImages = (
                     ✕
                   </button>
                 </div>
+
+                {/* Pro: a sale in percent (old price crossed out on the site) */}
+                {customer.templateId === "pet" && (() => {
+                  const pct = Number(item.discountPercent) || 0;
+                  const options = hasPro ? SALE_OPTIONS : [];
+                  const hasNumber = parsePrice(item.price) !== null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="text-gray-700">🏷 Sale</span>
+                      <select
+                        aria-label={`Sale for ${item.label || "this service"}`}
+                        className="border rounded-md p-1.5 text-sm"
+                        value={pct}
+                        disabled={!hasPro && !pct}
+                        onChange={(e) => {
+                          const items: any[] = [...normalizedItems];
+                          items[index] = { ...items[index], discountPercent: Number(e.target.value) || undefined };
+                          setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
+                        }}
+                      >
+                        <option value={0}>No sale</option>
+                        {Array.from(new Set([...options, ...(pct ? [pct] : [])]))
+                          .sort((a, b) => a - b)
+                          .map((p) => (
+                            <option key={p} value={p}>
+                              {p}% off
+                            </option>
+                          ))}
+                      </select>
+                      {pct > 0 && hasPro && hasNumber && (
+                        <span className="text-gray-600">
+                          Shows as <s className="text-gray-400">{item.price}</s>{" "}
+                          <span className="font-semibold text-rose-600">{salePriceText(item.price, pct)}</span>
+                        </span>
+                      )}
+                      {pct > 0 && hasPro && !hasNumber && (
+                        <span className="text-xs text-amber-700">Add a price to show the sale.</span>
+                      )}
+                      {!hasPro && (
+                        <span className="text-xs text-gray-400">
+                          {pct ? "Sale paused: sale prices are part of Pro." : "Sale prices are part of Pro."}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             ))}
 

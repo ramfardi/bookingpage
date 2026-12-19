@@ -611,7 +611,7 @@ return (
       onClick={handleBookAppointment}
       className="bg-indigo-600 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-lg"
     >
-      Book appointment
+      {isPetSite ? "Book Now" : "Book appointment"}
     </button>
 
     {petQuote && (
