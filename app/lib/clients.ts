@@ -8,6 +8,7 @@ import { NO_EMAIL_DOMAIN, type ImportClient } from "@/app/lib/csvImport";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { servicePrice } from "@/app/lib/servicePrice";
 import { clientTags, topSpendCutoff, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
+import { petCareFrom } from "@/app/lib/petCare";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -252,6 +253,21 @@ export async function listClients(siteId: string, customer: CustomerConfig | nul
   return [...byEmail.values()]
     .filter((c) => !hidden.has(c.email))
     .sort((a, b) => (b.lastVisit ?? b.nextVisit ?? "").localeCompare(a.lastVisit ?? a.nextVisit ?? ""));
+}
+
+/* The booked pet's card details (difficulty, groom time, health) for the request email. */
+export async function petCareFor(siteId: string, email: string, petName: string) {
+  const name = petName.trim();
+  if (!name) return null;
+  const { data, error } = await supabase
+    .from("client_pets")
+    .select("*")
+    .eq("site_id", siteId)
+    .eq("client_email", normalizeEmail(email))
+    .ilike("name", exact(name))
+    .limit(1);
+  if (error) return null;
+  return petCareFrom((data?.[0] as Record<string, unknown> | undefined) ?? null);
 }
 
 /* One client's history for the "new booking request" email. */

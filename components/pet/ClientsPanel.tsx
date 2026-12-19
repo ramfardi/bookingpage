@@ -8,6 +8,8 @@ import { cleanPhone } from "@/app/lib/phone";
 import PaymentControl from "./PaymentControl";
 import ImportClients from "./ImportClients";
 import CancelAppointment from "./CancelAppointment";
+import PetCareBadges from "./PetCareBadges";
+import { petCareFrom } from "@/app/lib/petCare";
 import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientTag } from "@/app/lib/clientInsights";
 import { hasRealEmail } from "@/app/lib/csvImport";
 import { CAT_VACCINES, DOG_VACCINES, petVaccines, shortDate, vaccineState, type Vaccine } from "@/app/lib/vaccines";
@@ -626,7 +628,19 @@ function ClientProfile({
           <h3 className="mb-3 text-base font-semibold">Upcoming</h3>
           <div className="space-y-2">
             {upcoming.map((v) => (
-              <VisitRow key={v.eventUID} visit={v} api={api} timeZone={timeZone} depositEnabled={depositEnabled} upcoming owner={owner} onChanged={load} />
+              <VisitRow
+                key={v.eventUID}
+                visit={v}
+                api={api}
+                timeZone={timeZone}
+                depositEnabled={depositEnabled}
+                upcoming
+                owner={owner}
+                onChanged={load}
+                care={petCareFrom(
+                  client.pets.find((p) => v.petName && p.name.toLowerCase() === v.petName.toLowerCase()) as Record<string, unknown> | undefined
+                )}
+              />
             ))}
           </div>
         </section>
@@ -1179,7 +1193,9 @@ function VisitRow({
   upcoming = false,
   owner,
   onChanged,
+  care = null,
 }: {
+  care?: ReturnType<typeof petCareFrom>;
   owner?: Owner;
   visit: Visit;
   api: Api;
@@ -1213,6 +1229,7 @@ function VisitRow({
             {visit.petName && <span className="text-gray-500"> · 🐾 {visit.petName}</span>}
           </p>
           <p className="text-sm text-gray-500">{formatWhen(visit.appointmentAt, timeZone)}</p>
+          {upcoming && <PetCareBadges care={care} />}
           {visit.agreementAt && (
             <p className="text-xs text-emerald-700">✓ Agreed to your policy on {formatDay(visit.agreementAt, timeZone)}</p>
           )}

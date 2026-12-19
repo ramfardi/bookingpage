@@ -4,6 +4,7 @@ import { formatDuration } from "@/app/lib/bookingSlots";
 import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
 import { currencySymbol } from "@/app/lib/servicePrice";
+import { petCareLines, type PetCare } from "@/app/lib/petCare";
 import { formatPhone } from "@/app/lib/phone";
 import {
   directionsUrl,
@@ -172,6 +173,7 @@ export function bookingRequestEmail(
     confirmUrl: string;
     rescheduleUrl: string;
     clientHistory?: (ClientStats & { tags: ClientTag[] }) | null;
+    petCare?: PetCare | null; // the booked pet's card in Clients
   }
 ): Email {
   const { pet, message } = splitPet(info);
@@ -184,6 +186,13 @@ export function bookingRequestEmail(
   e.heading("New booking request");
   e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
   if (info.clientHistory) clientHistoryCallout(e, info.customer, info.clientHistory);
+  if (info.petCare) {
+    e.callout(
+      petCareLines(info.petCare).join("\n"),
+      info.petCare.healthIssues || info.petCare.difficulty === "hard" ? "warning" : "info",
+      `About ${pet || "this pet"} (from your notes)`
+    );
+  }
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
   if (info.travel) {

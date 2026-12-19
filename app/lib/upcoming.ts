@@ -9,6 +9,7 @@ import { normalizeEmail } from "@/app/lib/clients";
 import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
 import { vaccineAlert } from "@/app/lib/vaccines";
+import { petCareFrom, type PetCare } from "@/app/lib/petCare";
 
 /*
  * Upcoming tab in the editor: confirmed appointments that haven't
@@ -46,6 +47,8 @@ export type UpcomingAppointment = {
   vaccineAlert: { level: "expired" | "soon"; text: string } | null;
   // The client asked to cancel (link in their emails); waiting for the groomer.
   cancelRequest: { at: string; note: string | null } | null;
+  // Pet card: difficulty, usual groom time, health issues (null: none set).
+  petCare: PetCare | null;
 };
 
 export type UpcomingList = {
@@ -154,6 +157,7 @@ export async function getUpcoming(
       seriesId: (r.series_id as string | null) ?? null,
       recurrenceWeeks: r.recurrence_weeks == null ? null : Number(r.recurrence_weeks),
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, timeZone ? start.date : String(r.appointment_date ?? start.date)),
+      petCare: petCareFrom(profilePet as Record<string, unknown> | undefined),
       cancelRequest: r.cancel_requested_at
         ? { at: String(r.cancel_requested_at), note: (r.cancel_request_note as string | null) ?? null }
         : null,

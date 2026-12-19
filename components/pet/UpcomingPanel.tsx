@@ -9,6 +9,8 @@ import TextButtons from "./TextButtons";
 import WaitlistSection from "./WaitlistSection";
 import PaymentControl from "./PaymentControl";
 import CancelAppointment from "./CancelAppointment";
+import PetCareBadges from "./PetCareBadges";
+import type { PetCare } from "@/app/lib/petCare";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
 
 /*
@@ -44,6 +46,7 @@ type Appointment = {
   seriesId?: string | null;
   recurrenceWeeks?: number | null;
   cancelRequest?: { at: string; note: string | null } | null;
+  petCare?: PetCare | null;
 };
 
 type Upcoming = {
@@ -244,6 +247,7 @@ export default function UpcomingPanel({
                                 )}
                               </p>
                               {a.location && <p className="mt-0.5 truncate text-xs text-gray-500">📍 {a.location}</p>}
+                              <PetCareBadges care={a.petCare} />
                               {a.vaccineAlert && (
                                 <p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${a.vaccineAlert.level === "expired" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
                                   💉 {a.vaccineAlert.text}

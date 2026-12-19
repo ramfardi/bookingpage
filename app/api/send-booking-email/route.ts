@@ -6,7 +6,7 @@ import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
-import { clientHistoryFor } from "@/app/lib/clients";
+import { clientHistoryFor, petCareFor } from "@/app/lib/clients";
 import { activeDeposit } from "@/app/lib/deposit";
 import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { weekdayOf } from "@/app/lib/bookingSlots";
@@ -921,8 +921,14 @@ if (quota.duplicate) {
       return null;
     });
 
+    // The pet's card: difficulty, usual groom time, health issues.
+    const petCare = cleanPetName
+      ? await petCareFor(cleanCustomerKey, clientEmail, cleanPetName).catch(() => null)
+      : null;
+
     const requestEmail = bookingRequestEmail({
       clientHistory,
+      petCare,
       customer,
       service: cleanService,
       date: cleanDate,
