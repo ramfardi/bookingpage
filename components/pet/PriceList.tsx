@@ -29,12 +29,12 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                 <p className="font-semibold text-gray-900">
                   {item.label}
                   {isPackage(item) && (
-                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-800">
+                    <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-800">
                       Package
                     </span>
                   )}
                   {item.salePercent > 0 && (
-                    <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
+                    <span className="ml-2 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
                       {item.salePercent}% off
                     </span>
                   )}
@@ -43,9 +43,14 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                   ⏱ {formatDuration(item.minutes)}
                   {item.description ? ` · ${item.description}` : ""}
                 </p>
+                {item.price && (
+                  <p className="mt-1 sm:hidden">
+                    <PriceTag price={item.price} salePrice={item.salePrice} />
+                  </p>
+                )}
               </div>
               {item.price && (
-                <span className="shrink-0 text-right">
+                <span className="hidden shrink-0 text-right sm:block">
                   <PriceTag price={item.price} salePrice={item.salePrice} />
                 </span>
               )}

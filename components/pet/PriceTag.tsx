@@ -13,10 +13,10 @@ export default function PriceTag({
 }) {
   if (!price) return null;
   if (!salePrice) {
-    return <span className={large ? "text-2xl font-extrabold text-indigo-700" : "font-bold text-indigo-700"}>{price}</span>;
+    return <span className={`whitespace-nowrap ${large ? "text-2xl font-extrabold text-indigo-700" : "font-bold text-indigo-700"}`}>{price}</span>;
   }
   return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+    <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 whitespace-nowrap">
       <s className={`text-gray-400 ${large ? "text-base font-semibold" : "text-sm font-medium"}`} aria-label={`Was ${price}`}>
         {price}
       </s>

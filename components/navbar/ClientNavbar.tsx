@@ -116,7 +116,7 @@ export default function ClientNavbar({
           showPaymentBanner ? "top-10" : "top-0"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
 		{/* Logo / Brand */}
 		<div className="flex items-center min-w-0">
 		{clientLogoUrl ? (
@@ -134,7 +134,7 @@ export default function ClientNavbar({
 			</div>
 			{/* Business name next to the logo */}
 			{clientBusinessName && (
-			  <span className="truncate text-base sm:text-xl font-extrabold text-gray-900 max-w-[170px] sm:max-w-[280px]">
+			  <span className="truncate text-base sm:text-xl font-extrabold text-gray-900 max-w-[170px] sm:max-w-[280px] md:max-w-[220px] lg:max-w-[280px]">
 				{clientBusinessName}
 			  </span>
 			)}
@@ -163,10 +163,10 @@ export default function ClientNavbar({
 		</div>
 
           {/* Desktop menu */}
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden md:flex shrink-0 items-center gap-5 lg:gap-8 whitespace-nowrap">
             <Link
               href={bookingHref}
-              className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition"
+              className="shrink-0 whitespace-nowrap bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition"
             >
               {isPetSite ? "Book Now" : "Book appointment"}
             </Link>
