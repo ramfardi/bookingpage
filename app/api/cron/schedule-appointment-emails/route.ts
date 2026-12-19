@@ -9,6 +9,7 @@ import { sendTrialEmails } from "@/app/lib/trialEmails";
 import { extendAllSeries } from "@/app/lib/recurring";
 import { getSupabase } from "@/app/lib/supabase";
 import { scheduleDueSmsReminders } from "@/app/lib/sms";
+import { settleOverdueRoutePlans } from "@/app/lib/routeProposals";
 
 const supabase = getSupabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -196,9 +197,23 @@ export async function GET(request: Request) {
     sms = { error: error instanceof Error ? error.message : String(error) };
   }
 
+  /*
+   * "Optimize my route": requests with no answer by their deadline keep
+   * the original time (clients who said yes are told). Isolated too.
+   */
+  let routePlans: Awaited<ReturnType<typeof settleOverdueRoutePlans>> | { error: string } = { error: "not run" };
+
+  try {
+    routePlans = await settleOverdueRoutePlans();
+  } catch (error) {
+    console.error("Daily route plan error:", error);
+    routePlans = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
     sms,
+    routePlans,
     trial,
     recurring,
     checkedAt: now.toISOString(),

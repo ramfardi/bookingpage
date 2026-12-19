@@ -52,6 +52,7 @@ export default function SitePage({
   const [locked, setLocked] = useState(false);
   const [clientsEmail, setClientsEmail] = useState<string | null>(null);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [routeOptimizing, setRouteOptimizing] = useState(false); // opened from "Optimize my route"
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   // Phones: the editor and the live preview take turns on screen.
@@ -675,9 +676,14 @@ const galleryImages = (
           siteId={siteId}
           editToken={editToken}
           businessName={customer.businessName}
-          onClose={() => setRouteOpen(false)}
+          startOptimizing={routeOptimizing}
+          onClose={() => {
+            setRouteOpen(false);
+            setRouteOptimizing(false);
+          }}
           onOpenClient={(email) => {
             setRouteOpen(false);
+            setRouteOptimizing(false);
             setClientsEmail(email);
             setClientsOpen(true);
           }}
@@ -725,6 +731,22 @@ const galleryImages = (
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
 				Route{hasPro ? "" : " 🔒"}
+			  </button>
+			)}
+
+			{/* Mobile groomers: shorter driving day with new times for clients (Pro) */}
+			{customer.templateId === "pet" && editToken && customer.mobile?.enabled && (
+			  <button
+				type="button"
+				onClick={() => {
+				  if (!hasPro) return setBillingOpen(true);
+				  setRouteOptimizing(true);
+				  setRouteOpen(true);
+				}}
+				title={hasPro ? "Find a shorter driving order and propose new times to clients" : "Pro feature"}
+				className="bg-violet-600 text-white px-4 py-2 rounded-md font-medium shadow-sm hover:bg-violet-700"
+			  >
+				✨ Optimize route{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1502,6 +1524,45 @@ const galleryImages = (
         onUpgrade={() => setBillingOpen(true)}
       />
     </div>
+
+    {/* Optimize my route: what it does, and its own button */}
+    {customer.mobile?.enabled && editToken && (
+      <div className="mt-6 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+        <h4 className="font-medium text-gray-900">
+          ✨ Optimize my route
+          {!hasPro && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">Pro 🔒</span>}
+        </h4>
+        <p className="mt-1 text-sm text-gray-600">
+          Clients booked all over town, so you drive back and forth? Pick a day at least 3 days ahead and we&apos;ll find a
+          shorter driving order, with new times that fit it.
+        </p>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
+          <li>
+            We show how much driving you&apos;d save:{" "}
+            <span className="font-semibold text-emerald-700">green</span> is worth it,{" "}
+            <span className="font-semibold text-amber-700">amber</span> is a small saving,{" "}
+            <span className="font-semibold text-gray-600">grey</span> isn&apos;t worth asking clients.
+          </li>
+          <li>You review every change and untick anyone whose time should stay. Nothing is sent until you press Send.</li>
+          <li>Each client gets one email: &quot;Yes, move it&quot; or &quot;Keep my time&quot;. Nobody is asked to move more than 2 hours.</li>
+          <li>
+            Accepted times update Upcoming, Route, reminders, texts and your calendar automatically. Travel fees stay as booked,
+            so invoices stay right.
+          </li>
+        </ol>
+        <button
+          type="button"
+          onClick={() => {
+            if (!hasPro) return setBillingOpen(true);
+            setRouteOptimizing(true);
+            setRouteOpen(true);
+          }}
+          className="mt-3 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-violet-700"
+        >
+          {hasPro ? "✨ Optimize my route" : "Upgrade to Pro to optimize routes"}
+        </button>
+      </div>
+    )}
   </section>
 )}
           {/* -------- ABOUT -------- */}

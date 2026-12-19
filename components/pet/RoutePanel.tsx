@@ -9,7 +9,8 @@ import OwnerVerify from "./OwnerVerify";
 import NotifyButtons from "./NotifyButtons";
 import TextButtons from "./TextButtons";
 import ReportPanel from "./ReportPanel";
-import { bestOrder, driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
+import RouteOptimizer from "./RouteOptimizer";
+import { driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 
 /*
@@ -107,12 +108,15 @@ export default function RoutePanel({
   onClose,
   onOpenClient,
   businessName = "Your groomer",
+  startOptimizing = false,
 }: {
   siteId: string;
   editToken: string;
   onClose: () => void;
   onOpenClient?: (email: string) => void;
   businessName?: string;
+  /* Open straight into "Optimize my route" on the first day it allows. */
+  startOptimizing?: boolean;
 }) {
   const [date, setDate] = useState<string | null>(null);
   const [day, setDay] = useState<Day | null>(null);
@@ -122,6 +126,9 @@ export default function RoutePanel({
   const [needsVerify, setNeedsVerify] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [optimizeOpen, setOptimizeOpen] = useState(false);
+  const [previewOrder, setPreviewOrder] = useState<string[] | null>(null);
+  const startedRef = useRef(false);
 
   const mapBox = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
@@ -149,12 +156,19 @@ export default function RoutePanel({
         setDate(json.date);
         if (!wanted) setToday(json.date);
         setSelected(null);
+        // From the editor's "Optimize my route" button: jump to the first day it allows.
+        if (!wanted && startOptimizing && !startedRef.current) {
+          startedRef.current = true;
+          setOptimizeOpen(true);
+          load(shiftDate(json.date, 3));
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Couldn't load this day.");
       } finally {
         setLoading(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [siteId, editToken]
   );
 
@@ -166,12 +180,13 @@ export default function RoutePanel({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (selected) setSelected(null);
+        else if (optimizeOpen) setOptimizeOpen(false);
         else onClose();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, selected]);
+  }, [onClose, selected, optimizeOpen]);
 
   /* Create the map once its box is on screen (after verification). */
   useEffect(() => {
@@ -251,10 +266,21 @@ export default function RoutePanel({
         .addTo(layer);
     }
     if (route.length > 1) {
-      L.polyline(route, { color: "#0f766e", weight: 3, opacity: 0.6, dashArray: "6 8" }).addTo(layer);
+      L.polyline(route, { color: "#0f766e", weight: 3, opacity: previewOrder ? 0.35 : 0.6, dashArray: "6 8" }).addTo(layer);
+    }
+    // "Optimize my route": the suggested order, solid orange.
+    if (previewOrder?.length) {
+      const byId = new Map(day.stops.map((s) => [s.eventUID, s]));
+      const line: Leaflet.LatLngExpression[] = day.base ? [[day.base.lat, day.base.lon]] : [];
+      for (const id of previewOrder) {
+        const s = byId.get(id);
+        if (s && onMap(s)) line.push([s.lat!, s.lon!]);
+      }
+      if (day.base) line.push([day.base.lat, day.base.lon]);
+      if (line.length > 1) L.polyline(line, { color: "#f97316", weight: 5, opacity: 0.85 }).addTo(layer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, day, selected]);
+  }, [mapReady, day, selected, previewOrder]);
 
   /* Fit the day in view when it loads. */
   useEffect(() => {
@@ -283,9 +309,6 @@ export default function RoutePanel({
   const points = routeStops.map(({ stop }) => ({ lat: stop.lat!, lon: stop.lon! }));
   const unit: "km" | "mi" = routeStops.find(({ stop }) => stop.unit === "mi") ? "mi" : "km";
   const dayKm = routeKm(day?.base ?? null, points);
-  const order = bestOrder(day?.base ?? null, points);
-  const bestKm = routeKm(day?.base ?? null, order.map((i) => points[i]));
-  const savesKm = Math.round((dayKm - bestKm) * 10) / 10;
   const mapsUrl = googleMapsRouteUrl(routeStops.map(({ stop }) => stop), day?.base ?? null);
   const isToday = Boolean(date && today && date === today);
 
@@ -347,7 +370,19 @@ export default function RoutePanel({
               </div>
             )}
 
-            {current && (
+            {optimizeOpen && date && (
+              <RouteOptimizer
+                siteId={siteId}
+                editToken={editToken}
+                date={date}
+                onDateChange={(d) => load(d)}
+                onClose={() => setOptimizeOpen(false)}
+                onPreviewOrder={setPreviewOrder}
+                onChanged={() => load(date)}
+              />
+            )}
+
+            {current && !optimizeOpen && (
               <StopCard
                 stop={current.stop}
                 n={current.n}
@@ -381,13 +416,6 @@ export default function RoutePanel({
                     🚐 Driving{isToday ? " today" : ""}: <strong>about {toUnit(dayKm, unit)} {unit}</strong> · ~
                     {driveMinutesForKm(dayKm)} min{day?.base ? " (from your base and back)" : ""}
                   </p>
-                  {routeStops.length >= 3 && savesKm >= 1 && (
-                    <p className="mt-1.5">
-                      Shortest order: <strong>{order.map((i) => routeStops[i].n).join(" → ")}</strong> saves about{" "}
-                      {toUnit(savesKm, unit)} {unit}. Times are agreed with clients, so move any yourself if it&apos;s worth it.
-                    </p>
-                  )}
-                  {routeStops.length >= 3 && savesKm < 1 && <p className="mt-1.5">✓ Your stops are already in a good order.</p>}
                   {mapsUrl && (
                     <a
                       href={mapsUrl}
@@ -398,6 +426,26 @@ export default function RoutePanel({
                       Open full route in Google Maps
                     </a>
                   )}
+                </div>
+              )}
+
+              {/* Optimize my route: dedicated, always visible */}
+              {day && (
+                <div className="mt-3 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(null);
+                      setOptimizeOpen(true);
+                    }}
+                    className="w-full rounded-lg bg-violet-600 px-3 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-violet-700"
+                  >
+                    ✨ Optimize my route
+                  </button>
+                  <p className="mt-2 text-xs leading-5 text-violet-900">
+                    Driving back and forth? We&apos;ll find a shorter order and new times. You review it first, then clients
+                    accept or keep their time with one tap.
+                  </p>
                 </div>
               )}
 
