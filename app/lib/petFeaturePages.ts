@@ -12,7 +12,8 @@ export type FeatureSection = {
   title: string;
   text: string;
   bullets: string[];
-  shot: { file: string; alt: string }; // public/images/pet/features/{file}
+  shot?: { file: string; alt: string }; // public/images/pet/features/{file}; none: text only
+  extra?: { file: string; alt: string }; // a second screenshot under the first
 };
 
 export type PetFeaturePage = {
@@ -363,28 +364,32 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
           "Captions under your photos",
           "Your own photo, so clients know who's coming",
         ],
-        shot: { file: "grooming-website-2.webp", alt: "Gallery with a before-and-after slider" },
+        shot: { file: "grooming-website-2.webp", alt: "Gallery of grooms with captions" },
+        extra: { file: "grooming-website-2_2.webp", alt: "Before-and-after slider" },
       },
       {
-        title: "Reviews and report cards",
-        text: "After each visit, send a report card with photos and a \"Book the next groom\" button. Happy clients get a friendly ask for a Google review.",
+        title: "Know every pet before you arrive",
+        text: "Every client who books gets a profile with their pets. Rate how each pet is to groom with three coloured squares, save how long their groom takes, and note any health issues. When they book again, it's all shown on the appointment, so you're reminded before you arrive.",
         bullets: [
-          "Report cards with photos and notes",
-          "Review requests with your Google link and QR code",
-          "Client reviews on your homepage",
+          "Groom difficulty at a glance: green easy, yellow medium, red hard",
+          "Groom time per pet, so you plan your day realistically",
+          "Known health issues, off by default, with a note when on",
+          "Shown on the next booking as a reminder, with visit history and vaccines",
         ],
-        shot: { file: "grooming-website-3.webp", alt: "Grooming report card email with photos" },
+        shot: { file: "grooming-website-3.webp", alt: "Pet cards with groom difficulty squares, groom time and health issues" },
       },
       {
         title: "A shop that sells while you groom",
-        text: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them when they book or to their next groom, and you bring them in the van. No shipping, no extra app.",
+        text: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them while booking with \"Add items to your booking\", and you bring them to the groom. Match products to your services: before the visit, the reminder email suggests them, and the client adds them with one tap. No shipping, no extra app.",
         bullets: [
           "\"Add items to your booking\" right on your Services page",
-          "Products suggested in the reminder email for the services they booked",
-          "One tap to add, and you get a \"Bring to this visit\" note",
-          "Items go on the invoice automatically, or use your own Buy now link",
+          "Match products to services, e.g. a slicker brush with De-shedding Treatment",
+          "Suggested in the reminder email, added before the groom in one tap",
+          "You get a \"Bring to this visit\" note, and items go on the invoice",
+          "Your own Shop page, with sale prices and an optional Buy now link",
         ],
-        shot: { file: "grooming-website-4.webp", alt: "Shop pop-up on the Services page with products added to a booking" },
+        shot: { file: "grooming-website-4.webp", alt: "Services page with an Add items to your booking button" },
+        extra: { file: "grooming-website-4_4.webp", alt: "Shop page with products, prices and Add buttons" },
       },
     ],
     included: [
@@ -393,6 +398,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       { text: "Review requests after each visit", plan: "basic" },
       { text: "Photos on service cards and gallery captions", plan: "pro" },
       { text: "Grooming report cards with photos", plan: "pro" },
+      { text: "Pet difficulty, groom time and health notes on bookings", plan: "pro" },
       { text: "Shop: products added to bookings and suggested in reminders", plan: "pro" },
       { text: "No SimpleBookMe branding", plan: "pro" },
     ],

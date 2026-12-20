@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +17,8 @@ import { CREATE_NOTE, PET_FEATURE_PAGES, featureHref, featurePage } from "@/app/
  */
 
 export const dynamicParams = false;
+// Built once (the photo check reads public/ at build time).
+export const dynamic = "force-static";
 
 export function generateStaticParams() {
   return PET_FEATURE_PAGES.map((f) => ({ slug: f.slug }));
@@ -32,6 +37,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 const industry = INDUSTRIES["pet-grooming"];
+
+/*
+ * Only screenshots that are really in public/images/pet/features/ are
+ * shown (checked when the page is built), so a page never shows an
+ * empty photo box. Photos still to make: FEATURE_PHOTOS_TODO.md.
+ */
+const hasShot = (file?: string) =>
+  Boolean(file) && existsSync(path.join(process.cwd(), "public", "images", "pet", "features", file!));
 
 function CreateButton() {
   return (
@@ -53,7 +66,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
     <div className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
       {/* Hero */}
       <section className="mx-auto flex max-w-6xl flex-wrap items-center gap-12 px-6 pb-16 pt-12 md:pt-16">
-        <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-5">
+        <div className={`flex min-w-0 flex-[1_1_440px] flex-col gap-5 ${hasShot(`${f.slug}-hero.webp`) ? "" : "max-w-3xl"}`}>
           <Link href="/pet-grooming" className="text-sm font-semibold text-teal-700 hover:underline">
             ← Pet grooming software
           </Link>
@@ -69,9 +82,11 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
           <p className="max-w-[46ch] text-xl text-slate-700 text-pretty">{f.intro}</p>
           <CreateButton />
         </div>
-        <div className="min-w-0 flex-[1_1_420px]">
-          <FeatureShot file={`${f.slug}-hero.webp`} alt={f.title} priority />
-        </div>
+        {hasShot(`${f.slug}-hero.webp`) && (
+          <div className="min-w-0 flex-[1_1_420px]">
+            <FeatureShot file={`${f.slug}-hero.webp`} alt={f.title} priority />
+          </div>
+        )}
       </section>
 
       {/* How it works, step by step */}
@@ -79,7 +94,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
         <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-20">
           {f.sections.map((s, i) => (
             <div key={s.title} className={`flex flex-wrap items-center gap-12 ${i % 2 ? "flex-row-reverse" : ""}`}>
-              <div className="min-w-0 flex-[1_1_400px]">
+              <div className={`min-w-0 flex-[1_1_400px] ${s.shot && hasShot(s.shot.file) ? "" : "max-w-3xl"}`}>
                 <span className="text-sm font-semibold uppercase tracking-widest text-teal-700">Step {i + 1}</span>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-balance">{s.title}</h2>
                 <p className="mt-3 text-lg text-slate-700">{s.text}</p>
@@ -94,9 +109,12 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
                   ))}
                 </ul>
               </div>
-              <div className="min-w-0 flex-[1_1_420px]">
-                <FeatureShot file={s.shot.file} alt={s.shot.alt} />
-              </div>
+              {s.shot && hasShot(s.shot.file) && (
+                <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
+                  <FeatureShot file={s.shot.file} alt={s.shot.alt} />
+                  {s.extra && hasShot(s.extra.file) && <FeatureShot file={s.extra.file} alt={s.extra.alt} />}
+                </div>
+              )}
             </div>
           ))}
         </div>
