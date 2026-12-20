@@ -5,7 +5,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import JsonLd from "@/components/JsonLd";
 import FeatureIcon from "@/components/pet/marketing/FeatureIcon";
+import { featureBreadcrumb } from "@/app/lib/petSchema";
 import FeatureShot from "@/components/pet/marketing/FeatureShot";
 import { FeatureCard } from "@/components/pet/marketing/PetFeatureCards";
 import { INDUSTRIES, pricingHref, setupHref } from "@/app/lib/industries";
@@ -32,7 +34,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: f.meta.title,
     description: f.meta.description,
     alternates: { canonical: url },
-    openGraph: { title: f.meta.title, description: f.meta.description, url, type: "website" },
+    openGraph: {
+      title: f.meta.title,
+      description: f.meta.description,
+      url,
+      siteName: "SimpleBookMe",
+      type: "website",
+      images: [{ url: `https://simplebookme.com/images/pet/og-${f.slug}.jpg`, width: 1200, height: 630, alt: f.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: f.meta.title,
+      description: f.meta.description,
+      images: [`https://simplebookme.com/images/pet/og-${f.slug}.jpg`],
+    },
+    robots: { index: true, follow: true },
   };
 }
 
@@ -64,6 +80,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
+      <JsonLd data={featureBreadcrumb(f.slug, f.title)} />
       {/* Hero */}
       <section className="mx-auto flex max-w-6xl flex-wrap items-center gap-12 px-6 pb-16 pt-12 md:pt-16">
         <div className={`flex min-w-0 flex-[1_1_440px] flex-col gap-5 ${hasShot(`${f.slug}-hero.webp`) ? "" : "max-w-3xl"}`}>

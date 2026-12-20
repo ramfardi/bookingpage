@@ -23,6 +23,8 @@ export type IndustryLandingContent = {
     description: string;
     keywords: string[];
     ogDescription: string;
+    /* Share image (1200x630), path under public/. */
+    ogImage?: string;
   };
   badge: string; // "for detailers"
   eyebrow: string;
@@ -187,10 +189,14 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
 
   "pet-grooming": {
     meta: {
-      title: "Dog Grooming Booking Software with Rebook Reminders | SimpleBookMe",
+      title: "Dog Grooming Software for Mobile Groomers | SimpleBookMe",
       description:
-        "Online booking for mobile and home-based dog groomers, with automatic rebook reminders and an instant price estimate by size, coat and add-ons.",
+        "Dog grooming software for mobile groomers: online booking, rebook reminders, route optimization, pet profiles and invoices",
       keywords: [
+        "dog grooming software",
+        "pet grooming software",
+        "mobile grooming software",
+        "dog grooming route optimization",
         "dog grooming booking software",
         "mobile dog grooming software",
         "pet grooming scheduling software",
@@ -204,11 +210,12 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         "home dog grooming business software",
       ],
       ogDescription:
-        "Owners book online, get an instant price estimate for their dog, and get a reminder when it's time for the next groom. Built for mobile and home-based groomers.",
+        "Online booking, rebook reminders, route optimization, pet profiles, invoices and a shop, on your own grooming website. Built for mobile and home-based dog groomers.",
+      ogImage: "/images/pet/og-pet-grooming.jpg",
     },
     badge: "for groomers",
-    eyebrow: "For mobile and home-based groomers",
-    h1: "Fill your calendar without answering every text.",
+    eyebrow: "Dog grooming software for mobile and home-based groomers",
+    h1: "Fill your grooming calendar without answering every text.",
     intro:
       "Pet parents get an instant price for their dog, pick an open slot and get a reminder when the next groom is due. They book you directly, with no marketplace in between.",
     chips: ["Zone days & route map for mobile groomers", "Automatic rebook reminders"],
@@ -344,6 +351,18 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         {
           q: "What if an owner needs to change the time?",
           a: "They can reschedule from their confirmation, and so can you. Both of you get the update.",
+        },
+        {
+          q: "Does it plan my route as a mobile groomer?",
+          a: "Yes, on Pro. Your day shows on a map in visiting order, and Optimize my route finds a shorter order at least 3 days ahead. You review the new times first, clients accept or keep their time with one tap, and the km saved and travel fees update for you.",
+        },
+        {
+          q: "Can clients buy products when they book?",
+          a: "Yes, on Pro. Add the shampoos, brushes and bandanas you recommend, and clients add them to their booking or to the reminder email for the service they booked. You get a note of what to bring, and the items go on the invoice.",
+        },
+        {
+          q: "Does it work for grooming salons too?",
+          a: "Yes. Leave travel off and clients book at your salon with the same services, packages, reminders, client history and invoices.",
         },
       ],
     },

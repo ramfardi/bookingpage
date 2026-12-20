@@ -4,6 +4,7 @@ import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
 import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
+import { petBreadcrumb, petSoftwareSchema } from "@/app/lib/petSchema";
 import {
   planSummary,
   pricingHref,
@@ -48,6 +49,8 @@ export default function IndustryLanding({
 
   return (
     <div className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
+      {isPet && <JsonLd data={petSoftwareSchema()} />}
+      {isPet && <JsonLd data={petBreadcrumb()} />}
       <JsonLd
         data={{
           "@context": "https://schema.org",

@@ -8,7 +8,10 @@ export function industryLandingMetadata(slug: IndustrySlug): Metadata {
   const industry = INDUSTRIES[slug];
   const { meta } = INDUSTRY_LANDING_CONTENT[slug];
   const url = `${BASE}${industry.path}`;
-  const description = `${meta.description} ${planSummary(industry.plan)}.`;
+  const description = `${meta.description}. ${planSummary(industry.plan)}.`.replace("..", ".");
+  const images = meta.ogImage
+    ? [{ url: `${BASE}${meta.ogImage}`, width: 1200, height: 630, alt: meta.title.replace(" | SimpleBookMe", "") }]
+    : undefined;
 
   return {
     title: meta.title,
@@ -21,11 +24,13 @@ export function industryLandingMetadata(slug: IndustrySlug): Metadata {
       url,
       siteName: "SimpleBookMe",
       type: "website",
+      ...(images ? { images } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title: meta.title,
       description: meta.ogDescription,
+      ...(images ? { images: images.map((i) => i.url) } : {}),
     },
     robots: { index: true, follow: true },
   };
