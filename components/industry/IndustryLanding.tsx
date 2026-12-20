@@ -2,6 +2,8 @@ import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
+import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
+import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import {
   planSummary,
   pricingHref,
@@ -34,6 +36,7 @@ export default function IndustryLanding({
   const setup = setupHref(industry);
   const pricing = pricingHref(industry);
   const trialChip = `${plan.trialDays} days free`;
+  const isPet = industry.slug === "pet-grooming";
 
   const faqItems = [
     ...content.faq.items,
@@ -81,12 +84,13 @@ export default function IndustryLanding({
               Create your free booking page
             </Link>
             <a
-              href="#how"
+              href={isPet ? "#top-features" : "#how"}
               className="rounded-xl border border-slate-300 bg-white px-5 py-4 font-semibold text-slate-900 transition hover:border-slate-400"
             >
-              How it works
+              {isPet ? "See the features" : "How it works"}
             </a>
           </div>
+          {isPet && <p className="-mt-1 text-[15px] font-medium text-slate-700">✓ {CREATE_NOTE}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-slate-600">
             <span>{trialChip}</span>
             {content.chips.map((chip) => (
@@ -120,6 +124,9 @@ export default function IndustryLanding({
           )}
         </div>
       </section>
+
+      {/* Pet grooming: six headline features, each with its own page */}
+      {isPet && <PetFeatureCards />}
 
       {/* ================= INDUSTRY-ONLY FEATURES ================= */}
       {content.spotlight && (
@@ -245,7 +252,7 @@ export default function IndustryLanding({
             Create your free booking page
           </Link>
           <span className="text-[15px] text-slate-300">
-            {trialChip} · Set up in minutes
+            {isPet ? CREATE_NOTE : `${trialChip} · Set up in minutes`}
           </span>
         </div>
       </section>
