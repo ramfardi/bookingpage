@@ -88,7 +88,7 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", title: "Sale prices on any service or package", text: "Put a service on sale by a percentage: the old price is crossed out and the sale price shown beside it.", isNew: true },
   { audience: "all", plan: "pro", title: "Cancel any appointment in one tap, client told automatically", text: "Reminders, invoices and texts for it stop, the waitlist hears about the free time, and the client gets an email.", isNew: true },
 
-  { audience: "all", plan: "pro", title: "Shop: sell your favourite products, brought to the visit", text: "Shampoo, bandanas, brushes: clients add them when they book or to their next groom, you bring them, and they're on the invoice. Or use your own Buy now link.", isNew: true },
+  { audience: "all", plan: "pro", title: "Shop: sell your favourite products, brought to the visit", text: "Shampoo, bandanas, brushes: clients add them when they book, to their next groom, or from a suggestion in their reminder email. You bring them, and they're on the invoice.", isNew: true },
 
   /* ---- mobile groomers, Pro ---- */
   { audience: "mobile", plan: "pro", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },

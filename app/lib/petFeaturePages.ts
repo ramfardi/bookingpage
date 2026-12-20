@@ -332,16 +332,17 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-rose-500 shadow-rose-200",
     chip: "Ready in minutes",
     chipClass: "bg-rose-50 text-rose-700",
+    isNew: true,
     title: "A website that wins new clients",
-    card: "Your own grooming website with services, a gallery with before-and-after sliders, Google reviews and report cards that bring clients back.",
+    card: "Your own grooming website with services, before-and-after gallery and Google reviews, plus a shop: clients add your products to their groom and you bring them.",
     meta: {
-      title: "Dog Grooming Website Builder with Online Booking | SimpleBookMe",
+      title: "Dog Grooming Website Builder with Online Booking & Shop | SimpleBookMe",
       description:
-        "A professional dog grooming website in minutes: services and prices, before-and-after gallery, Google reviews, report cards and online booking built in.",
+        "A professional dog grooming website in minutes: services and prices, before-and-after gallery, Google reviews, report cards, online booking and a shop for your products.",
     },
     h1: "A professional grooming website, ready in minutes",
     intro:
-      "Answer a few questions and your website is live: your services and prices, your photos, your reviews and a Book Now button on every page. No designer, no tech skills.",
+      "Answer a few questions and your website is live: your services and prices, your photos, your reviews, a shop for your favourite products and a Book Now button on every page. No designer, no tech skills.",
     sections: [
       {
         title: "Everything a pet parent looks for",
@@ -374,6 +375,17 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
         ],
         shot: { file: "grooming-website-3.webp", alt: "Grooming report card email with photos" },
       },
+      {
+        title: "A shop that sells while you groom",
+        text: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them when they book or to their next groom, and you bring them in the van. No shipping, no extra app.",
+        bullets: [
+          "\"Add items to your booking\" right on your Services page",
+          "Products suggested in the reminder email for the services they booked",
+          "One tap to add, and you get a \"Bring to this visit\" note",
+          "Items go on the invoice automatically, or use your own Buy now link",
+        ],
+        shot: { file: "grooming-website-4.webp", alt: "Shop pop-up on the Services page with products added to a booking" },
+      },
     ],
     included: [
       { text: "Your own website and booking link", plan: "basic" },
@@ -381,6 +393,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       { text: "Review requests after each visit", plan: "basic" },
       { text: "Photos on service cards and gallery captions", plan: "pro" },
       { text: "Grooming report cards with photos", plan: "pro" },
+      { text: "Shop: products added to bookings and suggested in reminders", plan: "pro" },
       { text: "No SimpleBookMe branding", plan: "pro" },
     ],
   },
