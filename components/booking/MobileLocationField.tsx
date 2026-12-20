@@ -85,7 +85,7 @@ export default function MobileLocationField({
   const [loading, setLoading] = useState(false);
   const lastLookup = useRef("");
 
-  // Reset drive time when the field goes away (non-mobile service picked).
+  // Reset drive time if the field goes away.
   useEffect(() => () => onDriveMinutes(0), [onDriveMinutes]);
 
   const latest = useRef(0);
@@ -138,8 +138,8 @@ export default function MobileLocationField({
         Where should we come?
       </label>
       <p className="mt-0.5 text-xs text-teal-800">
-        This is a mobile service. Your full address is best; a postal code or neighbourhood is
-        enough for now.
+        We come to you, so we need to know where. Your full address is best; a postal code or
+        neighbourhood is enough for now. Required to book.
       </p>
       <input
         id="client_location"

@@ -958,10 +958,10 @@ function PetCard({
                 <button
                   type="button"
                   aria-label="Remove vaccine"
-                  className="px-1 text-lg text-gray-400 hover:text-red-600"
+                  className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => setForm({ ...form, vaccines: (form.vaccines ?? []).filter((_, j) => j !== i) })}
                 >
-                  ×
+                  Remove
                 </button>
               </div>
             ))}

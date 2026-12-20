@@ -245,7 +245,7 @@ export default function ShopSettings({
                       <button
                         type="button"
                         onClick={() => set({ items: cfg.items.filter((i) => i.id !== item.id) })}
-                        className="font-medium text-red-600 hover:underline"
+                        className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         Remove
                       </button>

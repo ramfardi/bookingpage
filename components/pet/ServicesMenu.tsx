@@ -7,6 +7,7 @@ import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol, salePercent, salePriceText } from "@/app/lib/servicePrice";
 import PriceTag from "@/components/pet/PriceTag";
 import ShopGrid, { SHOP_STORE } from "@/components/pet/ShopGrid";
+import { SERVICES_STORE, removedKeys, unnoteRemoved } from "@/app/lib/bookingSelection";
 import { linesCount, linesTotal, parseSelection, selectionParam, shopActive, shopLines } from "@/app/lib/shop";
 import { joinCombo, selectedFromParam, isPackage, isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 
@@ -56,7 +57,7 @@ export function menuItems(config: CustomerConfig): MenuItem[] {
     });
 }
 
-const STORE = "sbm-selected-services";
+const STORE = SERVICES_STORE;
 
 export function bookingUrl(services: string[], items = "") {
   return `/booking?service=${encodeURIComponent(joinCombo(services))}${items ? `&items=${encodeURIComponent(items)}` : ""}`;
@@ -81,7 +82,10 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
         // storage blocked
       }
     }
-    setShopSel(parseSelection(raw));
+    const sel = parseSelection(raw);
+    // Removed on the booking page: stays removed (also via the back button).
+    for (const id of removedKeys("items")) delete sel[id];
+    setShopSel(sel);
   }, [shopOn]);
   useEffect(() => {
     try {
@@ -89,6 +93,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
     } catch {
       // storage blocked
     }
+    unnoteRemoved("items", Object.keys(shopSel));
   }, [shopSel]);
   const lines = shopLines(customer, shopSel);
   const itemsTotal = linesTotal(lines);
@@ -105,7 +110,8 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
         // storage blocked
       }
     }
-    setSelected(start);
+    const removed = removedKeys("services");
+    setSelected(start.filter((l) => !removed.has(l)));
   }, [customer]);
 
   useEffect(() => {
@@ -114,6 +120,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
     } catch {
       // storage blocked
     }
+    unnoteRemoved("services", selected);
   }, [selected]);
 
   const toggle = (label: string) =>

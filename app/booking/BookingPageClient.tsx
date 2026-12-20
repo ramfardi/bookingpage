@@ -17,12 +17,13 @@ import MobileLocationField, {
   serviceOptionLabel,
   type ClientLocation,
 } from "@/components/booking/MobileLocationField";
-import { isMobileService } from "@/app/lib/mobileService";
+import { isMobileService, mobileEnabled } from "@/app/lib/mobileService";
 import { joinCombo, selectedFromParam } from "@/app/lib/serviceCombo";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
 import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib/shop";
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
+import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -95,8 +96,14 @@ useEffect(() => {
   if (customerConfig.templateId === "pet") {
     if (clearedRef.current) return; // the client removed everything: stay here
     const picked = selectedFromParam(customerConfig, serviceFromUrl);
-    if (picked.length) setSelectedService(joinCombo(picked));
-    else router.replace("/pricing");
+    if (picked.length) {
+      const items = parseSelection(new URLSearchParams(window.location.search).get("items"));
+      setSelectedService(joinCombo(picked));
+      // Same picks on the Services page; they were picked again, so not "removed".
+      unnoteRemoved("services", picked);
+      unnoteRemoved("items", Object.keys(items));
+      saveSelection(joinCombo(picked), selectionParam(items));
+    } else router.replace("/pricing");
     return;
   }
 
@@ -160,19 +167,24 @@ useEffect(() => {
   };
   const keepInUrl = (services: string, items: Record<string, number>) => {
     const q = new URLSearchParams(window.location.search);
-    q.set("service", services);
+    if (services) q.set("service", services);
+    else q.delete("service");
     const it = selectionParam(items);
     if (it) q.set("items", it);
     else q.delete("items");
     window.history.replaceState(null, "", `${window.location.pathname}?${q.toString()}`);
+    // The Services page shows the same picks (also after the back button).
+    saveSelection(services, it);
   };
   function removeService(name: string) {
+    noteRemoved("services", name);
     const rest = selectedFromParam(customerConfig, selectedService).filter((s) => s !== name);
     if (!rest.length) {
       // Nothing left: stay here and offer to pick services again.
       clearedRef.current = true;
       setCleared(true);
       setSelectedService("");
+      keepInUrl("", shopSel);
       return;
     }
     const next = joinCombo(rest);
@@ -180,6 +192,7 @@ useEffect(() => {
     keepInUrl(next, shopSel);
   }
   function removeItem(id: string) {
+    noteRemoved("items", id);
     const next = { ...shopSel };
     delete next[id];
     setShopSel(next);
@@ -726,7 +739,7 @@ appointment_at: appointmentAt,
 			  </p>
 			)}
           {/* Mobile service: where to go (travel fee + drive time) */}
-          {isMobileService(customerConfig, selectedService) && (
+          {mobileEnabled(customerConfig) && (
             <MobileLocationField
               siteId={siteKey || null}
               customer={customerConfig}

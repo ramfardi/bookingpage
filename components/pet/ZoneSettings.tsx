@@ -109,7 +109,7 @@ export default function ZoneSettings({
                 <button
                   type="button"
                   onClick={() => onChange({ zones: zones.filter((x) => x.id !== z.id) })}
-                  className="self-end rounded-lg px-2 py-2 text-sm text-red-600 hover:bg-red-50"
+                  className="self-end shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Remove
                 </button>

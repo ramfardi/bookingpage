@@ -111,16 +111,16 @@ export default function ReportCardForm({
       <div>
         <div className="flex flex-wrap gap-2">
           {photos.map((url) => (
-            <div key={url} className="relative">
+            <div key={url} className="flex flex-col items-center gap-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt="" className="h-20 w-20 rounded-lg object-cover" />
               <button
                 type="button"
                 aria-label="Remove photo"
                 onClick={() => setPhotos(photos.filter((p) => p !== url))}
-                className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-white text-sm shadow ring-1 ring-gray-200"
+                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
               >
-                ×
+                Remove
               </button>
             </div>
           ))}

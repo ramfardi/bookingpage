@@ -13,7 +13,7 @@ import MobileLocationField, {
   serviceOptionLabel,
   type ClientLocation,
 } from "@/components/booking/MobileLocationField";
-import { isMobileService } from "@/app/lib/mobileService";
+import { isMobileService, mobileEnabled } from "@/app/lib/mobileService";
 import { activeDeposit } from "@/app/lib/deposit";
 
 type BookingService = {
@@ -197,7 +197,7 @@ export default function BookingPage() {
             ))}
           </select>
 
-          {isMobileService(customerConfig, selectedService) && (
+          {mobileEnabled(customerConfig) && (
             <MobileLocationField
               siteId={customerKey}
               customer={customerConfig}

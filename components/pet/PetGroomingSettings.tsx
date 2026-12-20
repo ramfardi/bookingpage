@@ -21,7 +21,7 @@ const field =
 const input = `${field} min-w-0 flex-1`;
 const priceInput = `${field} w-20 shrink-0`;
 const removeButton =
-  "shrink-0 rounded-lg px-2 py-1 text-sm text-gray-400 hover:bg-red-50 hover:text-red-600";
+  "shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40";
 const addButton = "text-sm font-medium text-teal-700 hover:text-teal-900";
 
 function num(value: string): number {
@@ -155,7 +155,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove size"
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               ))}
@@ -221,7 +221,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove service"
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               ))}
@@ -283,7 +283,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove coat condition"
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               ))}
@@ -342,7 +342,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove add-on"
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               ))}

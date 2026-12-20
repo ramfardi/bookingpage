@@ -1475,7 +1475,7 @@ const galleryImages = (
 
                   <button
                     type="button"
-                    className="text-red-600 hover:text-red-700 px-2"
+                    className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       if (!confirm("Remove this service?")) return;
 
@@ -1491,7 +1491,7 @@ const galleryImages = (
                       });
                     }}
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
 
@@ -1839,7 +1839,7 @@ const galleryImages = (
 
       <button
         type="button"
-        className="text-red-600 px-2"
+        className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
         onClick={() => {
           setCustomer({
             ...customer,
@@ -1852,7 +1852,7 @@ const galleryImages = (
           });
         }}
       >
-        ✕
+        Remove
       </button>
     </div>
   ))}

@@ -8,7 +8,7 @@ import { MAX_QTY, itemPrice, shopItems } from "@/app/lib/shop";
  * "Add items to your booking" pop-up (Services page) and on the Shop page.
  */
 
-export const SHOP_STORE = "sbm-shop-items";
+export { SHOP_STORE } from "@/app/lib/bookingSelection";
 
 export default function ShopGrid({
   customer,

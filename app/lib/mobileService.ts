@@ -1,5 +1,4 @@
 import type { CustomerConfig, MobileZone, ScheduleDay } from "./customerConfig";
-import { splitCombo } from "./serviceCombo";
 
 /*
  * Mobile services (mainly mobile groomers).
@@ -45,9 +44,6 @@ const num = (value: unknown, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
-const sameName = (a?: string | null, b?: string | null) =>
-  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-
 /* The owner travels to clients ("I travel to clients" is on). */
 export function mobileEnabled(config?: Pick<CustomerConfig, "mobile" | "entitlements"> | null): boolean {
   // Pro feature: off when the site's plan doesn't include it.
@@ -55,30 +51,22 @@ export function mobileEnabled(config?: Pick<CustomerConfig, "mobile" | "entitlem
   return Boolean(config?.mobile?.enabled);
 }
 
-/* Every service is mobile: switched on with no services ticked. */
+/*
+ * Every service is mobile when the owner travels to clients: every
+ * booking needs at least an approximate location, so drive times, the
+ * travel fee and route optimization always work. (An older per-service
+ * list, mobile.services, is ignored.)
+ */
 export function allServicesMobile(config?: Pick<CustomerConfig, "mobile" | "entitlements"> | null): boolean {
-  return mobileEnabled(config) && !(config!.mobile!.services ?? []).some((s) => s?.trim());
+  return mobileEnabled(config);
 }
 
-/* Is this service done at the client's place? */
+/* Is this booking done at the client's place? (Yes for every service when mobile is on.) */
 export function isMobileService(
   config: Pick<CustomerConfig, "mobile" | "entitlements"> | null | undefined,
   service: string | null | undefined
 ): boolean {
-  if (!mobileEnabled(config) || !service?.trim()) return false;
-  if (allServicesMobile(config)) return true;
-  const mobile = config!.mobile!.services;
-  const items = (config as Pick<CustomerConfig, "pricing">).pricing?.items ?? [];
-  // A service is mobile if it's ticked; a package is mobile if any service in it is.
-  const partMobile = (name: string) => {
-    if (mobile.some((s) => sameName(s, name))) return true;
-    const pkg = items.find((i) => sameName(i.label, name) && Array.isArray(i.includes) && i.includes.length);
-    return Boolean(pkg?.includes?.some((inc) => mobile.some((s) => sameName(s, inc))));
-  };
-  if (partMobile(service)) return true;
-  // Several services booked together: mobile if any of them is.
-  const parts = splitCombo(config as Pick<CustomerConfig, "pricing">, service);
-  return parts.length > 1 && parts.some(partMobile);
+  return mobileEnabled(config) && Boolean(service?.trim());
 }
 
 export function unitOf(config?: Pick<CustomerConfig, "mobile"> | null): DistanceUnit {
