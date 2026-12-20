@@ -58,7 +58,7 @@ export default function SalesNavbar() {
           {industry && (
             <Link
               href={industry.path}
-              className={`hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline ${industry.accent.soft} ${industry.accent.softText}`}
+              className={`hidden whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold sm:inline ${industry.accent.soft} ${industry.accent.softText}`}
             >
               for {industry.shortName}
             </Link>
@@ -66,12 +66,12 @@ export default function SalesNavbar() {
         </div>
 
         {/* Desktop menu */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden lg:flex items-center gap-6 xl:gap-8">
           {menu.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-gray-700 hover:text-black"
+              className="whitespace-nowrap text-sm font-medium text-gray-700 hover:text-black"
             >
               {item.label}
             </Link>
@@ -79,7 +79,7 @@ export default function SalesNavbar() {
 
           <Link
             href={getStartedHref}
-            className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition"
+            className="whitespace-nowrap bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition"
           >
             Get started
           </Link>
@@ -87,7 +87,7 @@ export default function SalesNavbar() {
 
         {/* Mobile menu button */}
         <button
-          className="md:hidden flex items-center justify-center w-10 h-10 rounded-lg border"
+          className="lg:hidden flex items-center justify-center w-10 h-10 rounded-lg border"
           onClick={() => setOpen(!open)}
           aria-label="Toggle menu"
           aria-expanded={open}
@@ -98,7 +98,7 @@ export default function SalesNavbar() {
 
       {/* Mobile dropdown */}
       {open && (
-        <div className="md:hidden border-t bg-white px-4 py-4 flex flex-col gap-4">
+        <div className="lg:hidden border-t bg-white px-4 py-4 flex flex-col gap-4">
           {menu.map((item) => (
             <Link
               key={item.href}

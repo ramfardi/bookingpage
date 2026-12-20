@@ -101,7 +101,7 @@ export default function IndustryLanding({
 
         <div className="flex min-w-0 flex-[1_1_400px] justify-center">
           {content.heroBeforeAfter ? (
-            <figure className="flex w-full max-w-[400px] flex-col gap-3">
+            <figure className="flex w-full max-w-[320px] flex-col gap-3 lg:max-w-[400px]">
               <LandingBeforeAfter
                 beforeImage={content.heroBeforeAfter.before}
                 afterImage={content.heroBeforeAfter.after}

@@ -35,7 +35,9 @@ export default function FeatureShot({ file, alt, priority = false }: { file: str
       alt={alt}
       loading={priority ? "eager" : "lazy"}
       onError={() => setMissing(true)}
-      className="w-full rounded-3xl border border-slate-200 bg-white object-cover shadow-xl shadow-slate-200/60"
+      // Natural size, never wider than the column and never taller than 600px
+      // (tall phone screenshots would otherwise fill a whole tablet screen).
+      className="mx-auto block h-auto max-h-[600px] w-auto max-w-full rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60"
     />
   );
 }
