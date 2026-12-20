@@ -16,6 +16,7 @@ import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
+import ShopSettings from "@/components/pet/ShopSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import AgreementSettings from "@/components/pet/AgreementSettings";
@@ -596,6 +597,26 @@ if (cleanedTimeZone) {
 
   const updatedCustomer = {
     ...customer,
+    // Shop: keep products with a name; links must be https.
+    ...(customer.shop
+      ? {
+          shop: {
+            ...customer.shop,
+            title: customer.shop.title?.trim() || undefined,
+            intro: customer.shop.intro?.trim() || undefined,
+            items: customer.shop.items
+              .filter((i) => i.name.trim())
+              .map((i) => ({
+                ...i,
+                name: i.name.trim().slice(0, 80),
+                price: i.price.trim().slice(0, 30),
+                description: i.description?.trim().slice(0, 300) || undefined,
+                buyUrl: (i.buyUrl?.trim() ?? "").toLowerCase().startsWith("https://") ? i.buyUrl!.trim() : undefined,
+                discountPercent: Number(i.discountPercent) > 0 ? Number(i.discountPercent) : undefined,
+              })),
+          },
+        }
+      : {}),
     about: { ...customer.about, galleryCaptions: captionsKept },
 	timeZone: cleanedTimeZone || undefined,
 
@@ -1724,6 +1745,19 @@ const galleryImages = (
     )}
     </EditorBlock>
   </section>
+)}
+{customer.templateId === "pet" && (
+  <EditorBlock id="shop" keywords={BLOCK_KEYWORDS.shop} shown={shown("shop", "shop")}>
+    <section className="mb-8">
+      <ShopSettings
+        shop={customer.shop}
+        onChange={(shop) => setCustomer({ ...customer, shop })}
+        locked={!hasPro}
+        onUpgrade={() => setBillingOpen(true)}
+        onMessage={notify}
+      />
+    </section>
+  </EditorBlock>
 )}
 <EditorBlock id="about" keywords={BLOCK_KEYWORDS.about} shown={shown("about", "about")}>
           {/* -------- ABOUT -------- */}
@@ -2875,7 +2909,7 @@ const galleryImages = (
    Editor tabs + search
 ===================================================== */
 
-type EditorTab = "branding" | "hero" | "services" | "booking" | "mobile" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+type EditorTab = "branding" | "hero" | "services" | "booking" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
 
 type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
 
@@ -2885,6 +2919,7 @@ const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean }
   { id: "services", label: "Services & prices", icon: "🏷️" },
   { id: "booking", label: "Booking & payments", icon: "💳", pet: true },
   { id: "mobile", label: "Mobile & area", icon: "📍", pet: true },
+  { id: "shop", label: "Shop", icon: "🛍", pet: true },
   { id: "about", label: "About", icon: "👋" },
   { id: "gallery", label: "Gallery", icon: "📸" },
   { id: "reviews", label: "Reviews", icon: "⭐" },
@@ -2899,6 +2934,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   services: ["services", "quote"],
   booking: ["booking"],
   mobile: ["mobile"],
+  shop: ["shop"],
   about: ["about"],
   gallery: ["gallery"],
   reviews: ["reviews"],
@@ -2914,6 +2950,7 @@ const BLOCK_KEYWORDS = {
   quote: "instant quote ask the groomer question message enquiry inquiry",
   booking: "booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
+  shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team",
   gallery: "gallery photos pictures images videos before after slider captions portfolio work",
   reviews: "reviews testimonials google review link qr stars ratings feedback",

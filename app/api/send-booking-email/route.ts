@@ -7,6 +7,7 @@ import { signToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { clientHistoryFor, petCareFor } from "@/app/lib/clients";
+import { parseSelection, shopLines } from "@/app/lib/shop";
 import { activeDeposit } from "@/app/lib/deposit";
 import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { weekdayOf } from "@/app/lib/bookingSlots";
@@ -211,6 +212,7 @@ const {
   agreement_version,
   client_location,
   company,
+  shop_items,
 } = body;
 
     /* =====================
@@ -396,6 +398,9 @@ const {
       ...(site.data as CustomerConfig),
       entitlements: toPublicEntitlements(entitlements),
     };
+
+    // Shop items to bring (only real products, at the shop's prices).
+    const shopItemLines = shopLines(customer, parseSelection(typeof shop_items === "string" ? shop_items : ""));
 
     const businessTimeZone = customer.timeZone?.trim() ?? "";
     let normalizedAppointmentAt: string;
@@ -699,6 +704,9 @@ const token = signToken({
   // Mobile service: where to go + estimated distance / drive / fee.
   ...(travel ? { travel } : {}),
 
+  // Shop items the groomer brings to the visit.
+  ...(shopItemLines.length ? { shop_items: shopItemLines } : {}),
+
   eventUID,
 });
 
@@ -929,6 +937,7 @@ if (quota.duplicate) {
     const requestEmail = bookingRequestEmail({
       clientHistory,
       petCare,
+      shopItems: shopItemLines,
       customer,
       service: cleanService,
       date: cleanDate,

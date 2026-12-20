@@ -12,6 +12,8 @@ import ReportPanel from "./ReportPanel";
 import RouteOptimizer from "./RouteOptimizer";
 import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
+import BringItems from "./BringItems";
+import type { ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
 import { driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
@@ -52,6 +54,7 @@ type Stop = {
   depositPaid: boolean;
   cancelRequested?: boolean;
   petCare?: PetCare | null;
+  shopItems?: ShopLine[];
 };
 
 type Day = {
@@ -499,6 +502,7 @@ export default function RoutePanel({
                             {stop.service}
                           </p>
                           <PetCareBadges care={stop.petCare} compact />
+                          <BringItems items={stop.shopItems} currency={stop.currency ?? "$"} />
                           {stop.vaccineAlert && (
                                 <p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stop.vaccineAlert.level === "expired" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
                                   💉 {stop.vaccineAlert.text}
@@ -592,6 +596,7 @@ function StopCard({
           ))}
       </dl>
       <PetCareBadges care={stop.petCare} />
+      <BringItems items={stop.shopItems} currency={stop.currency ?? "$"} />
       {stop.note && <p className="mt-2 whitespace-pre-line rounded-lg bg-gray-50 p-2 text-sm text-gray-700">{stop.note}</p>}
 
       <TextButtons

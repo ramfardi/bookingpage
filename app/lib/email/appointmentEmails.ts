@@ -5,6 +5,7 @@ import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
 import { currencySymbol } from "@/app/lib/servicePrice";
 import { petCareLines, type PetCare } from "@/app/lib/petCare";
+import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import { formatPhone } from "@/app/lib/phone";
 import {
   directionsUrl,
@@ -56,7 +57,23 @@ export type AppointmentInfo = {
   travel?: BookingTravel | null;
   /* Client emails: "Need to cancel?" request link (app/lib/cancelLinks.ts). */
   cancelRequestUrl?: string | null;
+  /* Shop items added to this visit (the groomer brings them). */
+  shopItems?: ShopLine[];
 };
+
+/* "🛍 2× Oatmeal shampoo · $36" lines + total, for the shop items box. */
+function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: ShopLine[] | undefined, forBusiness: boolean) {
+  if (!items?.length) return;
+  const sym = currencySymbol(customer);
+  const fmt = (n: number) => `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
+  const lines = items.map((l) => `🛍 ${l.qty > 1 ? `${l.qty}× ` : ""}${l.name} · ${fmt(l.total)}`);
+  lines.push(`Items total: ${fmt(linesTotal(items))}`);
+  e.callout(
+    lines.join("\n"),
+    forBusiness ? "warning" : "info",
+    forBusiness ? "Bring to this visit" : "Items we'll bring to your appointment"
+  );
+}
 
 type Email = { subject: string; html: string; text: string };
 
@@ -186,6 +203,7 @@ export function bookingRequestEmail(
   e.heading("New booking request");
   e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
   if (info.clientHistory) clientHistoryCallout(e, info.customer, info.clientHistory);
+  shopItemsCallout(e, info.customer, info.shopItems, true);
   if (info.petCare) {
     e.callout(
       petCareLines(info.petCare).join("\n"),
@@ -258,6 +276,7 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
     )
   );
   e.details(appointmentRows(info, pet, false));
+  shopItemsCallout(e, customer, info.shopItems, false);
   if (message) e.callout(message, "info", "Your message");
 
   if (info.travel) {
@@ -322,6 +341,7 @@ export function confirmationToBusinessEmail(
     "The client has been sent a confirmation, and a reminder is scheduled for the day before."
   );
   e.details(appointmentRows(info, pet, true));
+  shopItemsCallout(e, info.customer, info.shopItems, true);
   if (message) e.callout(message, "info", "Message from the client");
   if (info.deposit) {
     e.callout(
@@ -376,6 +396,7 @@ export function reminderEmail(info: AppointmentInfo): Email {
   if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
   e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
   e.details(appointmentRows(info, "", false));
+  shopItemsCallout(e, customer, info.shopItems, false);
 
   if (info.deposit && !info.depositPaid) {
     e.callout(

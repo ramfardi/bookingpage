@@ -12,6 +12,7 @@ import { activeDeposit, isHttpsUrl } from "@/app/lib/deposit";
 import { createPaymentRequest, getPayment, refreshAccount } from "@/app/lib/payments";
 import { invoiceEmail } from "@/app/lib/email/appointmentEmails";
 import { applyTaxes, cleanTaxes } from "@/app/lib/taxes";
+import { cleanLines } from "@/app/lib/shop";
 
 /*
  * Invoices after a visit (supabase/phase5.sql).
@@ -94,6 +95,10 @@ export function defaultItems(customer: CustomerConfig, row: Record<string, unkno
     : [{ label: `${service}${pet}`, cents: Math.round((servicePrice(customer, service).amount ?? 0) * 100) }];
   const fee = Number(row.travel_fee);
   if (row.travel_fee != null && Number.isFinite(fee) && fee > 0) items.push({ label: "Travel fee", cents: Math.round(fee * 100) });
+  // Shop items brought to the visit.
+  for (const l of cleanLines(row.shop_items)) {
+    items.push({ label: `${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}`.slice(0, 80), cents: Math.round(l.total * 100) });
+  }
   const deposit = activeDeposit(customer);
   const depositAmount = deposit ? parsePrice(deposit.label) : null;
   if (row.deposit_paid && depositAmount) items.push({ label: "Deposit already paid", cents: -Math.round(depositAmount * 100), kind: "payment" });

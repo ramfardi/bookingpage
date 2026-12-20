@@ -9,6 +9,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { servicePrice } from "@/app/lib/servicePrice";
 import { clientTags, topSpendCutoff, type ClientStats, type ClientTag } from "@/app/lib/clientInsights";
 import { petCareFrom } from "@/app/lib/petCare";
+import { cleanLines, linesTotal, type ShopLine } from "@/app/lib/shop";
 
 /*
  * Client profiles for a business (Clients tab in the editor).
@@ -38,6 +39,7 @@ export type Visit = {
   agreementAt: string | null; // grooming policy accepted (ISO)
   reportSentAt: string | null; // grooming report card emailed (ISO)
   cancelRequested: boolean; // the client asked to cancel
+  shopItems: ShopLine[]; // shop items to bring
 };
 
 export type ClientPet = {
@@ -102,6 +104,7 @@ function toVisit(row: Record<string, unknown>): Visit {
     agreementAt: (row.agreement_accepted_at as string | null) ?? null,
     reportSentAt: (row.report_sent_at as string | null) ?? null,
     cancelRequested: Boolean(row.cancel_requested_at),
+    shopItems: cleanLines(row.shop_items),
     travelFee:
       row.travel_fee !== null && row.travel_fee !== undefined && Number(row.travel_fee) > 0
         ? `${String(row.travel_currency ?? "$")}${Number(row.travel_fee).toFixed(2).replace(/\.00$/, "")}`
@@ -166,7 +169,10 @@ async function clientStats(siteId: string, customer: CustomerConfig | null, rows
     const invoiced = invoiceBy.get(String(row.event_uid));
     const fee = Number(row.travel_fee);
     s.spent +=
-      invoiced ?? (servicePrice(customer, String(row.service ?? "")).amount ?? 0) + (Number.isFinite(fee) && fee > 0 ? fee : 0);
+      invoiced ??
+      (servicePrice(customer, String(row.service ?? "")).amount ?? 0) +
+        (Number.isFinite(fee) && fee > 0 ? fee : 0) +
+        linesTotal(cleanLines(row.shop_items));
   }
   for (const [key, n] of cancelledBy) if (!stats.has(key)) stats.set(key, { visits: 0, noShows: 0, cancellations: n, firstVisit: null, lastVisit: null, nextVisit: null, spent: 0 });
   for (const s of stats.values()) s.spent = Math.round(s.spent * 100) / 100;

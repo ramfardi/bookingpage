@@ -10,6 +10,7 @@ import { withEntitlements } from "@/app/lib/plan";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cancelRequestUrl } from "@/app/lib/cancelLinks";
+import { cleanLines } from "@/app/lib/shop";
 import {
   invoiceReadyEmail,
   leaveReminderEmail,
@@ -487,6 +488,7 @@ function buildReminderEmail({
     deposit: activeDeposit(customer),
     depositPaid: Boolean(row.deposit_paid),
     cancelRequestUrl: cancelRequestUrl(row.site_id, row.event_uid),
+    shopItems: cleanLines((row as { shop_items?: unknown }).shop_items),
   });
 }
 

@@ -24,6 +24,8 @@ import { cleanTravel } from "@/app/lib/mobileService";
 import { cleanPetType } from "@/app/lib/petType";
 import { withEntitlements } from "@/app/lib/plan";
 import { cancelRequestUrl } from "@/app/lib/cancelLinks";
+import { cleanLines } from "@/app/lib/shop";
+import { getSupabase as getDb } from "@/app/lib/supabase";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
 
@@ -990,6 +992,8 @@ const rescheduleUrl =
       message: cleanCustomerMessage,
       deposit: activeDeposit(customer),
       travel,
+      // Shop items the client added (the groomer brings them).
+      shopItems: cleanLines(data.shop_items),
     };
 
     const clientConfirmation = confirmationToClientEmail({
@@ -1264,6 +1268,19 @@ try {
     "Appointment automation setup failed:",
     automationError
   );
+}
+
+/* Shop items on the appointment (supabase/shop.sql; never blocks the confirmation). */
+{
+  const items = cleanLines(data.shop_items);
+  if (items.length) {
+    const { error: shopError } = await getDb()
+      .from("booking_appointments")
+      .update({ shop_items: items })
+      .eq("event_uid", String(data.eventUID))
+      .eq("site_id", String(data.siteId));
+    if (shopError) console.error("Saving shop items failed:", shopError.message);
+  }
 }
 
 /* =====================================================

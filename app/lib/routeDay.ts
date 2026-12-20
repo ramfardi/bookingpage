@@ -12,6 +12,7 @@ import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { normalizeEmail } from "@/app/lib/clients";
 import { vaccineAlert } from "@/app/lib/vaccines";
 import { petCareFrom, type PetCare } from "@/app/lib/petCare";
+import { cleanLines, type ShopLine } from "@/app/lib/shop";
 
 /*
  * One day of appointments for the editor's Route map (mobile groomers).
@@ -46,6 +47,7 @@ export type RouteStop = {
   vaccineAlert: { level: "expired" | "soon"; text: string } | null;
   cancelRequested: boolean; // the client asked to cancel
   petCare: PetCare | null; // pet card: difficulty, groom time, health
+  shopItems: ShopLine[]; // shop items to bring
 };
 
 export type RouteDay = {
@@ -168,6 +170,7 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, date),
       cancelRequested: Boolean(r.cancel_requested_at),
       petCare: petCareFrom(profilePet as Record<string, unknown> | undefined),
+      shopItems: cleanLines(r.shop_items),
     };
   });
 

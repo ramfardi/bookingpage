@@ -10,6 +10,7 @@ import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
 import { vaccineAlert } from "@/app/lib/vaccines";
 import { petCareFrom, type PetCare } from "@/app/lib/petCare";
+import { cleanLines, linesTotal, type ShopLine } from "@/app/lib/shop";
 
 /*
  * Upcoming tab in the editor: confirmed appointments that haven't
@@ -49,6 +50,8 @@ export type UpcomingAppointment = {
   cancelRequest: { at: string; note: string | null } | null;
   // Pet card: difficulty, usual groom time, health issues (null: none set).
   petCare: PetCare | null;
+  // Shop items to bring (already in total).
+  shopItems: ShopLine[];
 };
 
 export type UpcomingList = {
@@ -128,7 +131,8 @@ export async function getUpcoming(
     const price = servicePrice(customer, service);
     const fee = r.travel_fee === null || r.travel_fee === undefined ? null : Number(r.travel_fee);
     const travelFee = fee !== null && Number.isFinite(fee) ? fee : null;
-    const total = price.amount === null ? null : round2(price.amount + (travelFee ?? 0));
+    const shopItems = cleanLines(r.shop_items);
+    const total = price.amount === null ? null : round2(price.amount + (travelFee ?? 0) + linesTotal(shopItems));
     const start = local(startMs, timeZone);
     const profile = profileBy.get(email);
 
@@ -158,6 +162,7 @@ export async function getUpcoming(
       recurrenceWeeks: r.recurrence_weeks == null ? null : Number(r.recurrence_weeks),
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, timeZone ? start.date : String(r.appointment_date ?? start.date)),
       petCare: petCareFrom(profilePet as Record<string, unknown> | undefined),
+      shopItems,
       cancelRequest: r.cancel_requested_at
         ? { at: String(r.cancel_requested_at), note: (r.cancel_request_note as string | null) ?? null }
         : null,

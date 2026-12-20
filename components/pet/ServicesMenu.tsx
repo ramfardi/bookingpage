@@ -6,6 +6,8 @@ import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol, salePercent, salePriceText } from "@/app/lib/servicePrice";
 import PriceTag from "@/components/pet/PriceTag";
+import ShopGrid, { SHOP_STORE } from "@/components/pet/ShopGrid";
+import { linesCount, linesTotal, parseSelection, selectionParam, shopActive, shopLines } from "@/app/lib/shop";
 import { joinCombo, selectedFromParam, isPackage, isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 
 /*
@@ -56,14 +58,41 @@ export function menuItems(config: CustomerConfig): MenuItem[] {
 
 const STORE = "sbm-selected-services";
 
-export function bookingUrl(services: string[]) {
-  return `/booking?service=${encodeURIComponent(joinCombo(services))}`;
+export function bookingUrl(services: string[], items = "") {
+  return `/booking?service=${encodeURIComponent(joinCombo(services))}${items ? `&items=${encodeURIComponent(items)}` : ""}`;
 }
 
 export default function ServicesMenu({ customer }: { customer: CustomerConfig }) {
   const router = useRouter();
   const items = useMemo(() => menuItems(customer), [customer]);
   const [selected, setSelected] = useState<string[]>([]);
+  // Shop (Pro, optional): items to bring to the visit.
+  const shopOn = shopActive(customer);
+  const [shopSel, setShopSel] = useState<Record<string, number>>({});
+  const [shopOpen, setShopOpen] = useState(false);
+  useEffect(() => {
+    if (!shopOn) return;
+    const fromUrl = new URLSearchParams(window.location.search).get("items");
+    let raw = fromUrl;
+    if (raw === null) {
+      try {
+        raw = sessionStorage.getItem(SHOP_STORE);
+      } catch {
+        // storage blocked
+      }
+    }
+    setShopSel(parseSelection(raw));
+  }, [shopOn]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SHOP_STORE, selectionParam(shopSel));
+    } catch {
+      // storage blocked
+    }
+  }, [shopSel]);
+  const lines = shopLines(customer, shopSel);
+  const itemsTotal = linesTotal(lines);
+  const itemsCount = linesCount(lines);
 
   // Start with the services in the link (?service=...), else the last choice.
   useEffect(() => {
@@ -101,7 +130,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
       window.location.href = customer.booking.bookingLink;
       return;
     }
-    router.push(bookingUrl(selected));
+    router.push(bookingUrl(selected, selectionParam(shopSel)));
   }
 
   const packages = items.filter((i) => isPackage(i));
@@ -193,6 +222,24 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           </p>
         </div>
 
+        {/* Shop: add products to bring to the visit */}
+        {shopOn && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShopOpen(true)}
+              className="inline-flex items-center gap-2 rounded-2xl border-2 border-indigo-200 bg-white px-5 py-3 font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-400 hover:bg-indigo-50"
+            >
+              <span aria-hidden="true">🛍</span> Add items to your booking
+              {itemsCount > 0 && (
+                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">
+                  {itemsCount} · {sym}{Number.isInteger(itemsTotal) ? itemsTotal : itemsTotal.toFixed(2)}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
         {/* Book now: appears as soon as something is added */}
         {selected.length > 0 && (
           <div className="sticky top-20 z-30 mt-8">
@@ -207,8 +254,18 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
                 </span>
                 {" · "}
                 {formatDuration(totalMinutes)}
-                {total.text ? ` · ${total.text}` : ""}
-                <span className="block max-w-xl truncate text-indigo-100">{selected.join(", ")}</span>
+                {total.amount !== null
+                  ? ` · ${total.approximate ? "From " : ""}${sym}${(() => {
+                      const n = Math.round((total.amount + itemsTotal) * 100) / 100;
+                      return Number.isInteger(n) ? n : n.toFixed(2);
+                    })()}`
+                  : total.text
+                    ? ` · ${total.text}`
+                    : ""}
+                <span className="block max-w-xl truncate text-indigo-100">
+                  {selected.join(", ")}
+                  {itemsCount > 0 ? ` + ${itemsCount} item${itemsCount === 1 ? "" : "s"}` : ""}
+                </span>
               </span>
               <span className="text-2xl font-extrabold sm:text-3xl">Book now →</span>
             </button>
@@ -235,6 +292,40 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           )
         )}
       </div>
+      {shopOpen && (
+        <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Add items to your booking">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-t-3xl bg-gray-50 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between gap-3 border-b bg-white px-5 py-4 sm:rounded-t-3xl">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">{customer.shop?.title?.trim() || "Add items to your booking"}</h2>
+                <p className="text-sm text-gray-600">
+                  {customer.shop?.intro?.trim() || "We'll bring them to your appointment. You pay for them with your groom."}
+                </p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setShopOpen(false)} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
+                ×
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <ShopGrid customer={customer} selection={shopSel} onChange={setShopSel} />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t bg-white px-5 py-4 sm:rounded-b-3xl">
+              <p className="text-sm text-gray-700">
+                {itemsCount
+                  ? `${itemsCount} item${itemsCount === 1 ? "" : "s"} · ${sym}${Number.isInteger(itemsTotal) ? itemsTotal : itemsTotal.toFixed(2)}`
+                  : "No items added"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShopOpen(false)}
+                className="rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
+              >
+                {itemsCount ? "Add to my booking" : "Done"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

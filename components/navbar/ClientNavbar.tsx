@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { getCustomerConfigFromHost } from "@/app/lib/getCustomer";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { shopActive } from "@/app/lib/shop";
 
 export default function ClientNavbar({
   isPaid,
@@ -44,6 +45,8 @@ export default function ClientNavbar({
   const [customerKey, setCustomerKey] = useState<string | null>(null);
   // Pet grooming sites call the portfolio "Gallery".
   const [isPetSite, setIsPetSite] = useState(false);
+  // Pet grooming Pro: "Shop" in the menu when the shop is open.
+  const [hasShop, setHasShop] = useState(() => shopActive(initialCustomer));
   const galleryLabel = isPetSite ? "Gallery" : "Portfolio";
   // Pet grooming: the price list is the "Services" page, and bookings start there.
   const pricingLabel = isPetSite ? "Services" : "Pricing";
@@ -78,6 +81,7 @@ export default function ClientNavbar({
 		  setClientLogoUrl(customer.branding?.logoUrl || null);
 		  setClientBusinessName(customer.businessName || "");
 		  setIsPetSite(customer.templateId === "pet");
+		  setHasShop(shopActive(customer));
 		}
     }
 
@@ -191,6 +195,11 @@ export default function ClientNavbar({
 		>
 		  {galleryLabel}
 		</Link>
+		{hasShop && (
+		  <Link href={`${base}/shop`} className="py-3 text-base font-medium">
+		    Shop
+		  </Link>
+		)}
 		
 		<Link
 		  href={`${base}/schedule`}
@@ -228,6 +237,11 @@ export default function ClientNavbar({
 			>
 			  {galleryLabel}
 			</Link>
+			{hasShop && (
+			  <Link href={`${base}/shop`} className="py-3 text-base font-medium" onClick={() => setOpen(false)}>
+			    Shop
+			  </Link>
+			)}
 			
 			<Link
 		  href={`${base}/schedule`}

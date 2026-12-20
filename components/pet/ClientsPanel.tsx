@@ -9,6 +9,8 @@ import PaymentControl from "./PaymentControl";
 import ImportClients from "./ImportClients";
 import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
+import BringItems from "./BringItems";
+import type { ShopLine } from "@/app/lib/shop";
 import { petCareFrom } from "@/app/lib/petCare";
 import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientTag } from "@/app/lib/clientInsights";
 import { hasRealEmail } from "@/app/lib/csvImport";
@@ -74,6 +76,7 @@ type Visit = {
   agreementAt?: string | null;
   reportSentAt?: string | null;
   cancelRequested?: boolean;
+  shopItems?: ShopLine[];
 };
 
 type Stats = {
@@ -1230,6 +1233,7 @@ function VisitRow({
           </p>
           <p className="text-sm text-gray-500">{formatWhen(visit.appointmentAt, timeZone)}</p>
           {upcoming && <PetCareBadges care={care} />}
+          <BringItems items={visit.shopItems} />
           {visit.agreementAt && (
             <p className="text-xs text-emerald-700">✓ Agreed to your policy on {formatDay(visit.agreementAt, timeZone)}</p>
           )}

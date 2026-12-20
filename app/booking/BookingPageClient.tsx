@@ -20,7 +20,8 @@ import MobileLocationField, {
 import { isMobileService } from "@/app/lib/mobileService";
 import { joinCombo, selectedFromParam } from "@/app/lib/serviceCombo";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
-import { servicePrice } from "@/app/lib/servicePrice";
+import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
+import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib/shop";
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 
 type DirectBusinessContact = {
@@ -68,6 +69,11 @@ export default function BookingPage(props: HostConfigProps) {
   // Controlled service selection
   const [selectedService, setSelectedService] =
     useState<string>("");
+  // Shop items added on the Services page (?items=id:2,id2:1).
+  const [shopSel, setShopSel] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setShopSel(parseSelection(new URLSearchParams(window.location.search).get("items")));
+  }, []);
 
 // Preselect service when coming from the pricing page
 useEffect(() => {
@@ -217,6 +223,9 @@ appointment_at: appointmentAt,
 
   // "Text me a reminder" (only shown when the site sends texts).
   sms_consent: formData.get("sms_consent") === "on",
+
+  // Shop items to bring to the visit (checked again on the server).
+  shop_items: selectionParam(shopSel),
 
   // Grooming policy (when the groomer has one)
   agreement: formData.get("agreement"),
@@ -551,7 +560,7 @@ appointment_at: appointmentAt,
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-semibold text-indigo-900">Your services</p>
                   <a
-                    href={`/pricing?service=${encodeURIComponent(selectedService)}`}
+                    href={`/pricing?service=${encodeURIComponent(selectedService)}${Object.keys(shopSel).length ? `&items=${encodeURIComponent(selectionParam(shopSel))}` : ""}`}
                     className="text-sm font-semibold text-indigo-700 hover:underline"
                   >
                     Change
@@ -573,10 +582,38 @@ appointment_at: appointmentAt,
                     );
                   })}
                 </ul>
-                <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
-                  Total: {formatDuration(getServiceDuration(customerConfig, selectedService))}
-                  {servicePrice(customerConfig, selectedService).text ? ` · ${servicePrice(customerConfig, selectedService).text}` : ""}
-                </p>
+                {(() => {
+                  const lines = shopLines(customerConfig, shopSel);
+                  const sym = currencySymbol(customerConfig);
+                  const fmt = (n: number) => `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
+                  const price = servicePrice(customerConfig, selectedService);
+                  return (
+                    <>
+                      {lines.length > 0 && (
+                        <ul className="mt-2 space-y-1 border-t border-indigo-200 pt-2 text-sm text-gray-800">
+                          {lines.map((l) => (
+                            <li key={l.id} className="flex justify-between gap-3">
+                              <span>
+                                🛍 {l.qty > 1 ? `${l.qty}× ` : ""}
+                                {l.name}
+                              </span>
+                              <span className="shrink-0 text-gray-500">{fmt(l.total)}</span>
+                            </li>
+                          ))}
+                          <li className="text-xs text-indigo-700">We&apos;ll bring these to your appointment.</li>
+                        </ul>
+                      )}
+                      <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
+                        Total: {formatDuration(getServiceDuration(customerConfig, selectedService))}
+                        {price.amount !== null
+                          ? ` · ${price.approximate ? "From " : ""}${fmt(Math.round((price.amount + linesTotal(lines)) * 100) / 100)}`
+                          : price.text
+                            ? ` · ${price.text}`
+                            : ""}
+                      </p>
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <p className="text-center text-gray-500">Loading your services…</p>
