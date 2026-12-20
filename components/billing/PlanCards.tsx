@@ -1,6 +1,15 @@
 import type { ReactNode } from "react";
 
-import { PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
+import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
+
+/* Features marked new in the catalogue get a small badge. */
+const NEW_TITLES = new Set(PET_FEATURES.filter((f) => f.isNew).map((f) => f.title));
+const NewBadge = ({ title }: { title: string }) =>
+  NEW_TITLES.has(title) ? (
+    <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-800">
+      New
+    </span>
+  ) : null;
 
 /*
  * Basic / Pro (/ Pro Plus, when offered) cards with what each includes. Used on /pet-grooming/pricing
@@ -60,7 +69,10 @@ export default function PlanCards({
                   <span aria-hidden="true" className="font-bold text-teal-700">
                     ✓
                   </span>
-                  <span>{f}</span>
+                  <span>
+                    {f}
+                    <NewBadge title={f} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -75,7 +87,10 @@ export default function PlanCards({
                       <span aria-hidden="true" className="font-bold text-teal-700">
                         ✓
                       </span>
-                      <span>{f}</span>
+                      <span>
+                        {f}
+                        <NewBadge title={f} />
+                      </span>
                     </li>
                   ))}
                 </ul>

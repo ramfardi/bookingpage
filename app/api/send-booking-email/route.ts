@@ -8,6 +8,7 @@ import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { clientHistoryFor, petCareFor } from "@/app/lib/clients";
 import { parseSelection, shopLines } from "@/app/lib/shop";
+import { HOLD_HOURS, holdSlot, releaseHold } from "@/app/lib/bookingHolds";
 import { activeDeposit } from "@/app/lib/deposit";
 import { daysText, isMobileService, type BookingTravel } from "@/app/lib/mobileService";
 import { weekdayOf } from "@/app/lib/bookingSlots";
@@ -567,12 +568,19 @@ const {
       );
     }
 
+    // Same request again (same client, service and time) has the same ID:
+    // its own hold doesn't count as a clash.
+    const requestEventUID = `booking-${crypto
+      .createHash("sha1")
+      .update([cleanCustomerKey, clientEmail.toLowerCase(), cleanService.toLowerCase(), cleanDate, cleanTime].join("-"))
+      .digest("hex")}`;
+
     const conflict = await findConflict(
       cleanCustomerKey,
       customer,
       requestedStart,
       durationMinutes,
-      undefined,
+      requestEventUID,
       travel?.driveMinutes ?? 0
     );
 
@@ -644,18 +652,18 @@ const {
        Booking identity
     ===================== */
 
-    const eventUID = `booking-${crypto
-      .createHash("sha1")
-      .update(
-        [
-          cleanCustomerKey,
-          clientEmail.toLowerCase(),
-          cleanService.toLowerCase(),
-          cleanDate,
-          cleanTime,
-        ].join("-")
-      )
-      .digest("hex")}`;
+    const eventUID = requestEventUID;
+
+    // Hold this time while the groomer decides, so nobody else can book it.
+    await holdSlot({
+      siteId: cleanCustomerKey,
+      eventUID,
+      startMs: requestedStart,
+      durationMinutes,
+      travelMinutes: travel?.driveMinutes ?? null,
+      lat: travel?.lat ?? null,
+      lon: travel?.lon ?? null,
+    });
 
     /*
      * Store the optional name and message in the signed token.
@@ -935,6 +943,7 @@ if (quota.duplicate) {
       : null;
 
     const requestEmail = bookingRequestEmail({
+      holdHours: HOLD_HOURS,
       clientHistory,
       petCare,
       shopItems: shopItemLines,
@@ -1016,6 +1025,9 @@ from:
           errorMessage:
             providerErrorMessage,
         });
+
+      // The groomer never got it: free the time again.
+      await releaseHold(eventUID);
 
       return Response.json(
         {

@@ -200,6 +200,7 @@ export function bookingRequestEmail(
     rescheduleUrl: string;
     clientHistory?: (ClientStats & { tags: ClientTag[] }) | null;
     petCare?: PetCare | null; // the booked pet's card in Clients
+    holdHours?: number; // the time is held for the client this long
   }
 ): Email {
   const { pet, message } = splitPet(info);
@@ -247,6 +248,11 @@ export function bookingRequestEmail(
   }
   if (info.agreedPolicyTitle) {
     e.small(`✓ The client agreed to your ${info.agreedPolicyTitle.toLowerCase()} when booking.`);
+  }
+  if (info.holdHours) {
+    e.small(
+      `We're holding this time for ${info.holdHours} hours so nobody else can book it. Confirm or suggest another time before then, or it opens up again.`
+    );
   }
   e.small(
     "Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly."

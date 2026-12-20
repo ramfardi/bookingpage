@@ -25,6 +25,7 @@ import { cleanPetType } from "@/app/lib/petType";
 import { withEntitlements } from "@/app/lib/plan";
 import { cancelRequestUrl } from "@/app/lib/cancelLinks";
 import { cleanLines } from "@/app/lib/shop";
+import { releaseHold } from "@/app/lib/bookingHolds";
 import { getSupabase as getDb } from "@/app/lib/supabase";
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
@@ -1269,6 +1270,9 @@ try {
     automationError
   );
 }
+
+/* It's a real appointment now: the request's hold is no longer needed. */
+await releaseHold(String(data.eventUID)).catch(() => {});
 
 /* Shop items on the appointment (supabase/shop.sql; never blocks the confirmation). */
 {

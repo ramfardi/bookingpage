@@ -68,6 +68,29 @@ async function loadBusyRows(siteId: string, fromIso: string, toIso: string) {
   return query("event_uid, service, appointment_at");
 }
 
+type HoldRow = {
+  event_uid: string;
+  appointment_at: string;
+  duration_minutes: number | null;
+  travel_minutes: number | null;
+  client_lat: number | null;
+  client_lon: number | null;
+};
+
+/* Requested times still waiting for the groomer (supabase/booking_holds.sql). */
+async function loadHolds(siteId: string, fromIso: string, toIso: string): Promise<HoldRow[]> {
+  const { data, error } = await supabase
+    .from("booking_holds")
+    .select("event_uid, appointment_at, duration_minutes, travel_minutes, client_lat, client_lon")
+    .eq("site_id", siteId)
+    .gt("expires_at", new Date().toISOString())
+    .gte("appointment_at", fromIso)
+    .lt("appointment_at", toIso)
+    .limit(500);
+  // Table not created yet: no holds.
+  return error ? [] : ((data ?? []) as HoldRow[]);
+}
+
 /* Local business date + time -> epoch ms, or null if invalid / in a clock change. */
 export function localToEpoch(date: string, time: string, timeZone: string): number | null {
   try {
@@ -92,12 +115,10 @@ export async function getBusyIntervals(
   toMs: number,
   excludeEventUID?: string
 ): Promise<BusyInterval[]> {
-  const { data, error } = await loadBusyRows(
-    siteId,
-    new Date(fromMs - MAX_DURATION_MS).toISOString(),
-    // A later appointment's drive time can reach back into this window.
-    new Date(toMs + MAX_TRAVEL_MS).toISOString()
-  );
+  const fromIso = new Date(fromMs - MAX_DURATION_MS).toISOString();
+  // A later appointment's drive time can reach back into this window.
+  const toIso = new Date(toMs + MAX_TRAVEL_MS).toISOString();
+  const [{ data, error }, holds] = await Promise.all([loadBusyRows(siteId, fromIso, toIso), loadHolds(siteId, fromIso, toIso)]);
 
   if (error) {
     // Don't block bookings because of a lookup problem.
@@ -105,7 +126,27 @@ export async function getBusyIntervals(
     return [];
   }
 
-  return ((data ?? []) as unknown as BusyRow[])
+  const rows = (data ?? []) as unknown as BusyRow[];
+  const booked = new Set(rows.map((r) => r.event_uid));
+  // A held request counts as booked until the groomer decides.
+  const held: BusyInterval[] = holds
+    .filter((h) => h.event_uid !== excludeEventUID && !booked.has(h.event_uid))
+    .map((h) => {
+      const start = new Date(h.appointment_at).getTime();
+      const lat = Number(h.client_lat);
+      const lon = Number(h.client_lon);
+      return {
+        eventUID: h.event_uid,
+        service: "Requested",
+        start: start - travelBufferMinutes({ driveMinutes: h.travel_minutes ?? 0 }) * MINUTE,
+        end: start + Math.max(5, Number(h.duration_minutes) || 60) * MINUTE,
+        appointmentStart: start,
+        ...(h.client_lat != null && h.client_lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? { point: { lat, lon } } : {}),
+      };
+    })
+    .filter((b) => !Number.isNaN(b.start) && overlaps(b.start, b.end, fromMs, toMs));
+
+  return rows
     .filter((row) => row.event_uid !== excludeEventUID)
     .map((row) => {
       const start = new Date(row.appointment_at).getTime();
@@ -122,7 +163,8 @@ export async function getBusyIntervals(
           : {}),
       };
     })
-    .filter((b) => !Number.isNaN(b.start) && overlaps(b.start, b.end, fromMs, toMs));
+    .filter((b) => !Number.isNaN(b.start) && overlaps(b.start, b.end, fromMs, toMs))
+    .concat(held);
 }
 
 export async function findConflict(

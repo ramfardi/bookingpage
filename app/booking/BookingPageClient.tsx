@@ -140,13 +140,52 @@ useEffect(() => {
 
   const customerConfig =
     customer as CustomerConfig;
+  // The site's ID: from the page itself, or the browser lookup if that's all we have.
+  const siteKey = customerConfig.siteId || customerKey;
+
+  /* Pet grooming: change the picked services / items without leaving the page. */
+  const servicesHref = (services: string, items: Record<string, number>) => {
+    const q = new URLSearchParams();
+    if (services) q.set("service", services);
+    const it = selectionParam(items);
+    if (it) q.set("items", it);
+    const qs = q.toString();
+    const path = typeof window === "undefined" ? "/booking" : window.location.pathname;
+    const page = path.endsWith("/booking") ? `${path.slice(0, -"/booking".length)}/pricing` : "/pricing";
+    return `${page}${qs ? `?${qs}` : ""}`;
+  };
+  const keepInUrl = (services: string, items: Record<string, number>) => {
+    const q = new URLSearchParams(window.location.search);
+    q.set("service", services);
+    const it = selectionParam(items);
+    if (it) q.set("items", it);
+    else q.delete("items");
+    window.history.replaceState(null, "", `${window.location.pathname}?${q.toString()}`);
+  };
+  function removeService(name: string) {
+    const rest = selectedFromParam(customerConfig, selectedService).filter((s) => s !== name);
+    if (!rest.length) {
+      // Nothing left to book: back to the Services page (items kept).
+      router.push(servicesHref("", shopSel));
+      return;
+    }
+    const next = joinCombo(rest);
+    setSelectedService(next);
+    keepInUrl(next, shopSel);
+  }
+  function removeItem(id: string) {
+    const next = { ...shopSel };
+    delete next[id];
+    setShopSel(next);
+    keepInUrl(selectedService, next);
+  }
 
   async function handleSubmit(
     e: React.FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
 
-    if (!customerKey || !selectedService) {
+    if (!siteKey || !selectedService) {
       return;
     }
 
@@ -189,7 +228,7 @@ if (!businessTimeZone) {
 
 
 const payload = {
-  customerKey,
+  customerKey: siteKey,
 
   service:
     selectedService,
@@ -404,7 +443,7 @@ appointment_at: appointmentAt,
           const res = await fetch("/api/pay/save-card", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ siteId: customerKey, email: submittedEmail }),
+            body: JSON.stringify({ siteId: siteKey, email: submittedEmail }),
           });
           const json = await res.json().catch(() => null);
           if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open the card form.");
@@ -560,18 +599,29 @@ appointment_at: appointmentAt,
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-semibold text-indigo-900">Your services</p>
                   <a
-                    href={`/pricing?service=${encodeURIComponent(selectedService)}${Object.keys(shopSel).length ? `&items=${encodeURIComponent(selectionParam(shopSel))}` : ""}`}
-                    className="text-sm font-semibold text-indigo-700 hover:underline"
+                    href={servicesHref(selectedService, shopSel)}
+                    className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
                   >
-                    Change
+                    + Add more
                   </a>
                 </div>
                 <ul className="mt-2 space-y-1 text-sm text-gray-800">
                   {selectedFromParam(customerConfig, selectedService).map((s) => {
                     const price = servicePrice(customerConfig, s);
                     return (
-                      <li key={s} className="flex justify-between gap-3">
-                        <span>{s}</span>
+                      <li key={s} className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => removeService(s)}
+                            aria-label={`Remove ${s}`}
+                            title="Remove"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base leading-none text-gray-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            ×
+                          </button>
+                          <span className="truncate">{s}</span>
+                        </span>
                         <span className="shrink-0 text-gray-500">
                           {formatDuration(getServiceDuration(customerConfig, s))}
                           {price.text ? " · " : ""}
@@ -592,10 +642,21 @@ appointment_at: appointmentAt,
                       {lines.length > 0 && (
                         <ul className="mt-2 space-y-1 border-t border-indigo-200 pt-2 text-sm text-gray-800">
                           {lines.map((l) => (
-                            <li key={l.id} className="flex justify-between gap-3">
-                              <span>
-                                🛍 {l.qty > 1 ? `${l.qty}× ` : ""}
-                                {l.name}
+                            <li key={l.id} className="flex items-center justify-between gap-3">
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => removeItem(l.id)}
+                                  aria-label={`Remove ${l.name}`}
+                                  title="Remove"
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base leading-none text-gray-400 hover:bg-red-50 hover:text-red-600"
+                                >
+                                  ×
+                                </button>
+                                <span className="truncate">
+                                  🛍 {l.qty > 1 ? `${l.qty}× ` : ""}
+                                  {l.name}
+                                </span>
                               </span>
                               <span className="shrink-0 text-gray-500">{fmt(l.total)}</span>
                             </li>
@@ -656,7 +717,7 @@ appointment_at: appointmentAt,
           {/* Mobile service: where to go (travel fee + drive time) */}
           {isMobileService(customerConfig, selectedService) && (
             <MobileLocationField
-              siteId={customerKey}
+              siteId={siteKey || null}
               customer={customerConfig}
               onDriveMinutes={setDriveMinutes}
               onLocation={setClientLocation}
@@ -664,7 +725,7 @@ appointment_at: appointmentAt,
           )}
           {/* Date + open times (booked times are blocked) */}
           <TimePicker
-            siteId={customerKey}
+            siteId={siteKey || null}
             service={selectedService}
             refreshKey={slotRefresh}
             travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
@@ -672,7 +733,7 @@ appointment_at: appointmentAt,
           />
 
           {/* Pro: no time that works? Join the waitlist */}
-          <WaitlistForm siteId={customerKey} customer={customerConfig} service={selectedService} />
+          <WaitlistForm siteId={siteKey || null} customer={customerConfig} service={selectedService} />
 
           {/* Customer name */}
           <input

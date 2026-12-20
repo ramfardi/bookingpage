@@ -123,13 +123,14 @@ export default function MobileLocationField({
     }
   }
 
-  // Show the cost shortly after the client stops typing (not per keystroke).
+  // Show the cost shortly after the client stops typing (not per keystroke),
+  // and as soon as the site is known if they typed before the page finished loading.
   useEffect(() => {
-    if (value.trim().length < 3) return;
+    if (value.trim().length < 3 || !siteId) return;
     const timer = setTimeout(lookUp, 1200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, siteId]);
 
   return (
     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">

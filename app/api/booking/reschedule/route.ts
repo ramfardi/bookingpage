@@ -6,6 +6,7 @@ import { Resend } from "resend";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { Temporal } from "@js-temporal/polyfill";
+import { releaseHold } from "@/app/lib/bookingHolds";
 
 const supabase = getSupabase();
 const resend = new Resend(process.env.RESEND_API_KEY!);
@@ -1523,6 +1524,9 @@ The client must accept the proposed time before it is confirmed.
           status: 200,
         });
       }
+
+      // The groomer offered another time: the original request's time opens up again.
+      await releaseHold(eventUID);
 
       return createMessageResponse({
         title:

@@ -36,9 +36,12 @@ export function industryPricingMetadata(slug: IndustrySlug): Metadata {
   const url = `${BASE}${industry.path}/pricing`;
   const who = industry.shortName;
   const title = `Pricing for ${who[0].toUpperCase()}${who.slice(1)} | SimpleBookMe`;
-  const description = `SimpleBookMe for ${who}: ${planSummary(
-    industry.plan
-  )}. Booking page, reminders, reviews and more. No contract, no commission, cancel anytime.`;
+  const description =
+    slug === "pet-grooming"
+      ? `Dog grooming software from $4.99/month, 14 days free. Online booking, reminders, client and pet profiles, payments and invoices, route optimization for mobile groomers and a shop. No commission.`
+      : `SimpleBookMe for ${who}: ${planSummary(
+          industry.plan
+        )}. Booking page, reminders, reviews and more. No contract, no commission, cancel anytime.`;
 
   return {
     title,

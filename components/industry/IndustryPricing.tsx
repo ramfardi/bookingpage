@@ -2,6 +2,7 @@ import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import PlanCards from "@/components/billing/PlanCards";
 import { PET_PLANS } from "@/app/lib/petPlans";
+import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import {
   formatMonthly,
   planSummary,
@@ -31,6 +32,22 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
         },
     ...(tiered
       ? [
+          {
+            q: "What's the difference between Basic and Pro?",
+            a: "Basic has everything to take bookings online: your website, smart calendar, confirmations and reminders, rebook reminders, deposits and cancellation requests. Pro adds the tools to run your business: client and pet profiles with full history, invoices and card payments with tips, recurring visits, report cards, your shop, and for mobile groomers the route map and route optimization.",
+          },
+          {
+            q: "Do you take a cut of my payments?",
+            a: "No. Card payments and tips go straight to your own Stripe account, and deposits and shop \"Buy now\" links use your own Stripe, Square or PayPal link. Only your payment provider's usual fees apply.",
+          },
+          {
+            q: "What happens if I move from Pro to Basic?",
+            a: "Your website, bookings, clients and visit history are all kept. Pro tools such as Clients, Route and your shop pause until you switch back, and everything is still there when you do.",
+          },
+          {
+            q: "Does it work for salons, not just mobile groomers?",
+            a: "Yes. Mobile features are optional: turn them off and you get the same booking, client and payment tools for a salon or home studio.",
+          },
           {
             q: "Can I switch plans or cancel?",
             a: "Yes, anytime from Billing in your editor. Switching is prorated, and if you cancel your plan stays on until the end of the month you paid for.",
@@ -113,6 +130,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
             ? `Try every Pro feature free for ${plan.trialDays} days, no card needed. Then pick the plan that fits: no contract, cancel anytime.`
             : `Start free for ${plan.trialDays} days. After that, one low monthly price with no contract and no commission on your bookings.`}
         </p>
+        {tiered && <p className="text-[15px] font-medium text-slate-700">✓ {CREATE_NOTE}</p>}
       </section>
 
       {tiered && (
