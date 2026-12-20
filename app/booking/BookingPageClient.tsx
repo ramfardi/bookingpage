@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useHostConfig,
@@ -69,6 +69,9 @@ export default function BookingPage(props: HostConfigProps) {
   // Controlled service selection
   const [selectedService, setSelectedService] =
     useState<string>("");
+  // The client removed every service on this page (shows "Choose services").
+  const clearedRef = useRef(false);
+  const [cleared, setCleared] = useState(false);
   // Shop items added on the Services page (?items=id:2,id2:1).
   const [shopSel, setShopSel] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -90,6 +93,7 @@ useEffect(() => {
   // Pet grooming: no service drop-down. The services come from the
   // Services page (one or several, "A + B"); without any, go pick them.
   if (customerConfig.templateId === "pet") {
+    if (clearedRef.current) return; // the client removed everything: stay here
     const picked = selectedFromParam(customerConfig, serviceFromUrl);
     if (picked.length) setSelectedService(joinCombo(picked));
     else router.replace("/pricing");
@@ -165,8 +169,10 @@ useEffect(() => {
   function removeService(name: string) {
     const rest = selectedFromParam(customerConfig, selectedService).filter((s) => s !== name);
     if (!rest.length) {
-      // Nothing left to book: back to the Services page (items kept).
-      router.push(servicesHref("", shopSel));
+      // Nothing left: stay here and offer to pick services again.
+      clearedRef.current = true;
+      setCleared(true);
+      setSelectedService("");
       return;
     }
     const next = joinCombo(rest);
@@ -605,29 +611,26 @@ appointment_at: appointmentAt,
                     + Add more
                   </a>
                 </div>
-                <ul className="mt-2 space-y-1 text-sm text-gray-800">
+                <ul className="mt-2 space-y-1.5 text-sm text-gray-800">
                   {selectedFromParam(customerConfig, selectedService).map((s) => {
                     const price = servicePrice(customerConfig, s);
                     return (
-                      <li key={s} className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => removeService(s)}
-                            aria-label={`Remove ${s}`}
-                            title="Remove"
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base leading-none text-gray-400 hover:bg-red-50 hover:text-red-600"
-                          >
-                            ×
-                          </button>
-                          <span className="truncate">{s}</span>
-                        </span>
+                      <li key={s} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
+                        <span className="min-w-0 flex-1 font-medium text-gray-900">{s}</span>
                         <span className="shrink-0 text-gray-500">
                           {formatDuration(getServiceDuration(customerConfig, s))}
                           {price.text ? " · " : ""}
                           {price.originalText && <s className="mr-1 text-gray-400">{price.originalText}</s>}
                           {price.text && <span className={price.originalText ? "font-semibold text-rose-600" : ""}>{price.text}</span>}
                         </span>
+                        <button
+                            type="button"
+                            onClick={() => removeService(s)}
+                            aria-label={`Remove ${s}`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 shadow-sm transition hover:border-red-400 hover:bg-red-50"
+                          >
+                            <span aria-hidden="true">✕</span> Remove
+                          </button>
                       </li>
                     );
                   })}
@@ -640,25 +643,22 @@ appointment_at: appointmentAt,
                   return (
                     <>
                       {lines.length > 0 && (
-                        <ul className="mt-2 space-y-1 border-t border-indigo-200 pt-2 text-sm text-gray-800">
+                        <ul className="mt-3 space-y-1.5 border-t border-indigo-200 pt-3 text-sm text-gray-800">
                           {lines.map((l) => (
-                            <li key={l.id} className="flex items-center justify-between gap-3">
-                              <span className="flex min-w-0 items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => removeItem(l.id)}
-                                  aria-label={`Remove ${l.name}`}
-                                  title="Remove"
-                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-base leading-none text-gray-400 hover:bg-red-50 hover:text-red-600"
-                                >
-                                  ×
-                                </button>
-                                <span className="truncate">
-                                  🛍 {l.qty > 1 ? `${l.qty}× ` : ""}
-                                  {l.name}
-                                </span>
+                            <li key={l.id} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
+                              <span className="min-w-0 flex-1 text-gray-900">
+                                🛍 {l.qty > 1 ? `${l.qty}× ` : ""}
+                                {l.name}
                               </span>
                               <span className="shrink-0 text-gray-500">{fmt(l.total)}</span>
+                              <button
+                            type="button"
+                            onClick={() => removeItem(l.id)}
+                            aria-label={`Remove ${l.name}`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 shadow-sm transition hover:border-red-400 hover:bg-red-50"
+                          >
+                            <span aria-hidden="true">✕</span> Remove
+                          </button>
                             </li>
                           ))}
                           <li className="text-xs text-indigo-700">We&apos;ll bring these to your appointment.</li>
@@ -675,6 +675,17 @@ appointment_at: appointmentAt,
                     </>
                   );
                 })()}
+              </div>
+            ) : cleared ? (
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-center">
+                <p className="font-semibold text-indigo-900">No services in your booking</p>
+                <p className="mt-1 text-sm text-indigo-800">Pick the services you&apos;d like, then come back to choose a time.</p>
+                <a
+                  href={servicesHref("", shopSel)}
+                  className="mt-3 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
+                >
+                  Choose services
+                </a>
               </div>
             ) : (
               <p className="text-center text-gray-500">Loading your services…</p>
@@ -724,13 +735,15 @@ appointment_at: appointmentAt,
             />
           )}
           {/* Date + open times (booked times are blocked) */}
-          <TimePicker
-            siteId={siteKey || null}
-            service={selectedService}
-            refreshKey={slotRefresh}
-            travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
-            location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
-          />
+          {(!isPet || selectedService) && (
+            <TimePicker
+              siteId={siteKey || null}
+              service={selectedService}
+              refreshKey={slotRefresh}
+              travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
+              location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
+            />
+          )}
 
           {/* Pro: no time that works? Join the waitlist */}
           <WaitlistForm siteId={siteKey || null} customer={customerConfig} service={selectedService} />

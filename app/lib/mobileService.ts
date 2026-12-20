@@ -68,10 +68,17 @@ export function isMobileService(
   if (!mobileEnabled(config) || !service?.trim()) return false;
   if (allServicesMobile(config)) return true;
   const mobile = config!.mobile!.services;
-  if (mobile.some((s) => sameName(s, service))) return true;
+  const items = (config as Pick<CustomerConfig, "pricing">).pricing?.items ?? [];
+  // A service is mobile if it's ticked; a package is mobile if any service in it is.
+  const partMobile = (name: string) => {
+    if (mobile.some((s) => sameName(s, name))) return true;
+    const pkg = items.find((i) => sameName(i.label, name) && Array.isArray(i.includes) && i.includes.length);
+    return Boolean(pkg?.includes?.some((inc) => mobile.some((s) => sameName(s, inc))));
+  };
+  if (partMobile(service)) return true;
   // Several services booked together: mobile if any of them is.
   const parts = splitCombo(config as Pick<CustomerConfig, "pricing">, service);
-  return parts.length > 1 && parts.some((part) => mobile.some((s) => sameName(s, part)));
+  return parts.length > 1 && parts.some(partMobile);
 }
 
 export function unitOf(config?: Pick<CustomerConfig, "mobile"> | null): DistanceUnit {

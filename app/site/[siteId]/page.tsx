@@ -1699,6 +1699,7 @@ const galleryImages = (
       <MobileSettings
         mobile={customer.mobile}
         services={customer.services ?? []}
+        packages={(normalizedItems as { label: string; includes?: string[] }[]).filter((i) => Array.isArray(i.includes))}
         onChange={(mobile) => setCustomer({ ...customer, mobile })}
         siteId={siteId}
         editToken={editToken}

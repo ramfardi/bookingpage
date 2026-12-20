@@ -37,7 +37,10 @@ export default function MobileSettings({
   editToken,
   locked = false,
   onUpgrade,
+  packages = [],
 }: {
+  /* Packages and the services in them (a package is mobile if any of them is). */
+  packages?: { label: string; includes?: string[] }[];
   mobile?: Mobile | null;
   services: string[]; // the site's current service names
   onChange: (next: Mobile) => void;
@@ -56,6 +59,16 @@ export default function MobileSettings({
   const [checkError, setCheckError] = useState("");
 
   const selected = new Set(m.services ?? []);
+  // "All my services" (nothing ticked) or "Only some" (tick them).
+  const [pickSome, setPickSome] = useState((m.services ?? []).length > 0);
+  const notMobile =
+    pickSome && selected.size > 0
+      ? services.filter((s) => {
+          if (selected.has(s)) return false;
+          const pkg = packages.find((p) => p.label === s);
+          return !pkg?.includes?.some((inc) => selected.has(inc));
+        })
+      : [];
   const toggleService = (name: string, on: boolean) => {
     const next = new Set(selected);
     if (on) next.add(name);
@@ -83,7 +96,6 @@ export default function MobileSettings({
     }
   }
 
-  const allMobile = m.enabled && selected.size === 0;
   const missingBase = m.enabled && !m.baseAddress?.trim();
 
   return (
@@ -116,28 +128,56 @@ export default function MobileSettings({
       {m.enabled && (
         <div className="space-y-4">
           <div>
-            <span className={label}>Which services are mobile?</span>
-            {services.length === 0 ? (
-              <p className="text-sm text-gray-500">Add your services first.</p>
-            ) : (
-              <div className="grid gap-1 sm:grid-cols-2">
-                {services.map((name) => (
-                  <label key={name} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(name)}
-                      onChange={(e) => toggleService(name, e.target.checked)}
-                    />
-                    <span>{name}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <p className="mt-1 text-xs text-gray-500">
-              {allMobile
-                ? "Nothing ticked: every service is mobile. Tick some to make only those mobile."
-                : "Unticked services are at your fixed location (no address asked)."}
-            </p>
+            <span className={label}>Which services do you do at the client&apos;s place?</span>
+            <div className="space-y-2">
+              <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${!pickSome ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}>
+                <input
+                  type="radio"
+                  name="mobile-scope"
+                  className="mt-0.5"
+                  checked={!pickSome}
+                  onChange={() => {
+                    setPickSome(false);
+                    set({ services: [] });
+                  }}
+                />
+                <span>
+                  <span className="font-medium text-gray-900">All my services</span>
+                  <span className="block text-xs text-gray-600">Every booking asks for the client&apos;s address and shows the travel fee. Best for mobile groomers.</span>
+                </span>
+              </label>
+              <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${pickSome ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}>
+                <input type="radio" name="mobile-scope" className="mt-0.5" checked={pickSome} onChange={() => setPickSome(true)} />
+                <span>
+                  <span className="font-medium text-gray-900">Only some services</span>
+                  <span className="block text-xs text-gray-600">The others are done at your place, so no address is asked for them.</span>
+                </span>
+              </label>
+            </div>
+            {pickSome &&
+              (services.length === 0 ? (
+                <p className="mt-2 text-sm text-gray-500">Add your services first.</p>
+              ) : (
+                <>
+                  <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                    {services.map((name) => (
+                      <label key={name} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={selected.has(name)} onChange={(e) => toggleService(name, e.target.checked)} />
+                        <span>{name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {selected.size === 0 && (
+                    <p className="mt-1 text-xs text-gray-500">Tick the services you do at the client&apos;s place. Until you do, all of them are mobile.</p>
+                  )}
+                  {notMobile.length > 0 && (
+                    <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                      ⚠️ Clients booking only these won&apos;t be asked for their address: <strong>{notMobile.join(", ")}</strong>. Packages
+                      count as mobile when they include a mobile service.
+                    </p>
+                  )}
+                </>
+              ))}
           </div>
 
           <div>
