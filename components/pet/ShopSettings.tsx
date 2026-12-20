@@ -24,7 +24,9 @@ export default function ShopSettings({
   locked,
   onUpgrade,
   onMessage,
+  services = [],
 }: {
+  services?: string[]; // service + package names, for "Suggest with"
   shop?: ShopConfig;
   onChange: (shop: ShopConfig) => void;
   locked: boolean; // Basic plan
@@ -69,8 +71,8 @@ export default function ShopSettings({
       </h3>
       <p className="mt-1 text-sm text-gray-600">
         Sell a few products you love: shampoo, bandanas, brushes, treats. Clients add them when they book or to their next
-        groom, and you bring them to the visit. They&apos;re added to the invoice. You can also add your own payment link
-        for a &quot;Buy now&quot; button.
+        groom, and you bring them to the visit. They&apos;re added to the invoice. Pick services for a product and it&apos;s
+        suggested in those clients&apos; reminder email, with a one-tap &quot;Add to my appointment&quot; button.
       </p>
 
       {locked ? (
@@ -183,6 +185,38 @@ export default function ShopSettings({
                         </span>
                       )}
                     </div>
+
+                    {/* Suggested in the reminder email of clients booking these services */}
+                    {services.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-xs font-medium text-gray-500">
+                          Suggest with these services <span className="font-normal">(in the client&apos;s reminder email)</span>
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {services.map((name) => {
+                            const on = (item.suggestFor ?? []).includes(name);
+                            return (
+                              <button
+                                key={name}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() =>
+                                  setItem(item.id, {
+                                    suggestFor: on ? (item.suggestFor ?? []).filter((n) => n !== name) : [...(item.suggestFor ?? []), name],
+                                  })
+                                }
+                                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                                  on ? "border-indigo-600 bg-indigo-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:border-indigo-400"
+                                }`}
+                              >
+                                {on ? "✓ " : "+ "}
+                                {name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-2">
                       <input

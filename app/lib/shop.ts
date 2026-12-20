@@ -1,5 +1,6 @@
 import type { CustomerConfig } from "./customerConfig";
 import { parsePrice, salePercent, salePriceText, currencySymbol } from "./servicePrice";
+import { splitCombo } from "./serviceCombo";
 
 /*
  * Shop (pet grooming, Pro, optional): a few products the groomer sells,
@@ -17,6 +18,7 @@ export type ShopItem = {
   imageUrl?: string;
   discountPercent?: number; // sale, like services
   buyUrl?: string; // the groomer's own Stripe / Square / PayPal link
+  suggestFor?: string[]; // service names: suggested in those clients' reminder email
 };
 
 export type ShopConfig = {
@@ -120,6 +122,25 @@ export function mergeLines(current: ShopLine[], added: ShopLine[]): ShopLine[] {
     } else out.push({ ...a });
   }
   return out.slice(0, MAX_SHOP_ITEMS);
+}
+
+/*
+ * Products the groomer suggests with the booked service(s), for the
+ * reminder email: not already on the appointment, at most `max`.
+ */
+export function suggestedItems(
+  config: CustomerConfig | null | undefined,
+  service: string | null | undefined,
+  existing: ShopLine[] = [],
+  max = 3
+): ShopItem[] {
+  if (!config || !shopActive(config)) return [];
+  const booked = new Set(splitCombo(config, service).map((s) => s.trim().toLowerCase()));
+  if (!booked.size) return [];
+  const have = new Set(existing.map((l) => l.id));
+  return shopItems(config)
+    .filter((i) => !have.has(i.id) && (i.suggestFor ?? []).some((s) => booked.has(s.trim().toLowerCase())))
+    .slice(0, max);
 }
 
 export const linesTotal = (lines: ShopLine[]) => round2(lines.reduce((s, l) => s + l.total, 0));

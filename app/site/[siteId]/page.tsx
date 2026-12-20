@@ -613,6 +613,8 @@ if (cleanedTimeZone) {
                 description: i.description?.trim().slice(0, 300) || undefined,
                 buyUrl: (i.buyUrl?.trim() ?? "").toLowerCase().startsWith("https://") ? i.buyUrl!.trim() : undefined,
                 discountPercent: Number(i.discountPercent) > 0 ? Number(i.discountPercent) : undefined,
+                // Only services that still exist.
+                suggestFor: (i.suggestFor ?? []).filter((n) => cleanedItems.some((s: { label?: string }) => s.label === n)),
               })),
           },
         }
@@ -1755,6 +1757,7 @@ const galleryImages = (
         locked={!hasPro}
         onUpgrade={() => setBillingOpen(true)}
         onMessage={notify}
+        services={normalizedItems.map((i: { label?: string }) => i.label?.trim() ?? "").filter(Boolean)}
       />
     </section>
   </EditorBlock>

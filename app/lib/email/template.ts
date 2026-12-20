@@ -233,6 +233,27 @@ export class EmailBuilder {
     return this;
   }
 
+  /* A product with a small photo and a button (shop suggestions). Photo: https only. */
+  product(p: { name: string; price: string; oldPrice?: string | null; description?: string | null; imageUrl?: string | null; button: { label: string; href: string } }) {
+    const img =
+      p.imageUrl && p.imageUrl.toLowerCase().startsWith("https://")
+        ? `<td style="width:84px;padding:0 14px 0 0;vertical-align:top;"><img src="${escapeHtml(p.imageUrl)}" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:10px;object-fit:cover;border:0;" /></td>`
+        : "";
+    const price = p.oldPrice
+      ? `<span style="color:#9ca3af;text-decoration:line-through;font-weight:400;margin-right:6px;">${escapeHtml(p.oldPrice)}</span><span style="color:#e11d48;">${escapeHtml(p.price)}</span>`
+      : escapeHtml(p.price);
+    this.htmlParts.push(
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid #e5e7eb;border-radius:12px;border-collapse:separate;"><tr><td style="padding:14px;">` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${img}<td style="vertical-align:top;font-family:${FONT};">` +
+        `<p style="margin:0;font-size:15px;font-weight:700;color:#111827;">${escapeHtml(p.name)} <span style="font-weight:700;color:#111827;">· ${price}</span></p>` +
+        (p.description ? `<p style="margin:4px 0 0;font-size:13px;line-height:1.5;color:#6b7280;">${escapeHtml(p.description)}</p>` : "") +
+        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px;"><tr><td style="border-radius:8px;background:${this.theme.accent};"><a href="${escapeHtml(p.button.href)}" style="display:inline-block;padding:8px 14px;font-family:${FONT};font-size:13px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(p.button.label)}</a></td></tr></table>` +
+        `</td></tr></table></td></tr></table>`
+    );
+    this.textParts.push(`${p.name} · ${p.price}${p.description ? ` – ${p.description}` : ""}`, `${p.button.label}: ${p.button.href}`, "");
+    return this;
+  }
+
   divider() {
     this.htmlParts.push(`<hr style="border:0;border-top:1px solid #e5e7eb;margin:22px 0;" />`);
     this.textParts.push("", "---", "");

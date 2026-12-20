@@ -59,6 +59,15 @@ export type AppointmentInfo = {
   cancelRequestUrl?: string | null;
   /* Shop items added to this visit (the groomer brings them). */
   shopItems?: ShopLine[];
+  /* Reminder: products the groomer suggests with this service, each with a one-tap add link. */
+  suggestedProducts?: {
+    name: string;
+    price: string;
+    oldPrice?: string | null;
+    description?: string | null;
+    imageUrl?: string | null;
+    addUrl: string;
+  }[];
 };
 
 /* "🛍 2× Oatmeal shampoo · $36" lines + total, for the shop items box. */
@@ -397,6 +406,22 @@ export function reminderEmail(info: AppointmentInfo): Email {
   e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
   e.details(appointmentRows(info, "", false));
   shopItemsCallout(e, customer, info.shopItems, false);
+
+  // Products the groomer recommends with this service (Shop, Pro).
+  if (info.suggestedProducts?.length) {
+    e.subheading(`Recommended for your ${info.service}`);
+    e.small(`Add any of these and ${business} will bring them tomorrow. You pay for them with your groom.`);
+    for (const p of info.suggestedProducts) {
+      e.product({
+        name: p.name,
+        price: p.price,
+        oldPrice: p.oldPrice,
+        description: p.description,
+        imageUrl: p.imageUrl,
+        button: { label: "Add to my appointment", href: p.addUrl },
+      });
+    }
+  }
 
   if (info.deposit && !info.depositPaid) {
     e.callout(

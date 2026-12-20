@@ -10,7 +10,8 @@ import { withEntitlements } from "@/app/lib/plan";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { activeDeposit } from "@/app/lib/deposit";
 import { cancelRequestUrl } from "@/app/lib/cancelLinks";
-import { cleanLines } from "@/app/lib/shop";
+import { cleanLines, itemPrice, suggestedItems } from "@/app/lib/shop";
+import { signToken } from "@/app/lib/bookingTokens";
 import {
   invoiceReadyEmail,
   leaveReminderEmail,
@@ -489,6 +490,28 @@ function buildReminderEmail({
     depositPaid: Boolean(row.deposit_paid),
     cancelRequestUrl: cancelRequestUrl(row.site_id, row.event_uid),
     shopItems: cleanLines((row as { shop_items?: unknown }).shop_items),
+    suggestedProducts: reminderSuggestions(row, customer),
+  });
+}
+
+/*
+ * Shop (Pro): products the groomer assigned to the booked service(s), each
+ * with a one-tap link that adds it to this appointment (/api/shop/confirm).
+ */
+function reminderSuggestions(row: AppointmentAutomationRow, customer: CustomerConfig) {
+  const base = (process.env.NEXT_PUBLIC_BASE_URL ?? "https://simplebookme.com").replace(/\/$/, "");
+  const existing = cleanLines((row as { shop_items?: unknown }).shop_items);
+  return suggestedItems(customer, row.service, existing).map((item) => {
+    const price = itemPrice(customer, item);
+    const token = signToken({ a: "shop", s: row.site_id, e: row.event_uid, i: `${item.id}:1`, n: `r-${item.id}` });
+    return {
+      name: item.name,
+      price: price.text,
+      oldPrice: price.originalText,
+      description: item.description ?? null,
+      imageUrl: item.imageUrl ?? null,
+      addUrl: `${base}/api/shop/confirm?t=${encodeURIComponent(token)}`,
+    };
   });
 }
 
