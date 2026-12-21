@@ -7,6 +7,7 @@ import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import {
   pricingHref,
   setupHref,
+  toolsHref,
 } from "@/app/lib/industries";
 
 /*
@@ -34,7 +35,9 @@ export default function SalesNavbar() {
     ? MENU.map((item) =>
         item.href === "/pricing"
           ? { ...item, href: pricingHref(industry) }
-          : item
+          : item.href === "/tools"
+            ? { ...item, href: toolsHref(industry) }
+            : item
       )
     : MENU;
   const getStartedHref = industry ? setupHref(industry) : "/setup";

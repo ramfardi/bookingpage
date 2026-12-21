@@ -53,6 +53,13 @@ export default function PetFeatureCards() {
             <FeatureCard key={f.slug} f={f} />
           ))}
         </div>
+        <p className="mt-10 text-center text-slate-600">
+          Growing your business? Try our{" "}
+          <Link href="/pet-grooming/tools" className="font-semibold text-teal-700 underline hover:text-teal-900">
+            free tools for groomers
+          </Link>
+          : review QR codes, Instagram booking links, flyers and more.
+        </p>
       </div>
     </section>
   );
