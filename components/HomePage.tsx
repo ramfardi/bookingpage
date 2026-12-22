@@ -26,6 +26,7 @@ import { FaInstagram, FaTiktok, FaLinkedin } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
+import PetGroomingPromo from "@/components/PetGroomingPromo";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
 import RecentWork from "@/components/pet/RecentWork";
@@ -1085,6 +1086,9 @@ return (
       {/* ================= SALES ONLY ================= */}
       {mode === "sales" && (
         <>
+{/* -------- PET GROOMING (links to /pet-grooming) -------- */}
+<PetGroomingPromo />
+
 {/* -------- EVERYTHING INCLUDED -------- */}
 <section className="bg-white py-28 border-b">
   <div className="max-w-7xl mx-auto px-6">

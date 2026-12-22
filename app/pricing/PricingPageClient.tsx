@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import ServicesMenu from "@/components/pet/ServicesMenu";
+import { PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 
 // The public product paths on simplebookme.com.
 const products = [
@@ -163,6 +164,54 @@ export default function PricingPage(props: HostConfigProps) {
                 </div>
               </article>
             ))}
+          </div>
+        </section>
+
+        {/* Pet grooming has its own monthly plans: link to them. */}
+        <section aria-label="Pet grooming software pricing" className="px-5 pb-14 sm:px-8">
+          <div className="mx-auto grid max-w-7xl items-center gap-8 rounded-2xl border border-teal-200 bg-teal-50/50 p-6 sm:p-8 lg:grid-cols-[1.2fr_1fr]">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-teal-800">🐾 For dog groomers</span>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">Pet grooming software</h2>
+              <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+                A grooming website with smart booking, route planning for mobile groomers, deposits and invoices, client and
+                pet history, and automatic reminders. Every plan starts with a {TRIAL_DAYS}-day free trial of Pro.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/pet-grooming/pricing"
+                  className="flex min-h-12 items-center rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+                >
+                  See pet grooming pricing<span className="ml-2" aria-hidden="true">→</span>
+                </Link>
+                <Link
+                  href="/pet-grooming"
+                  className="flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:border-teal-300 hover:bg-teal-50"
+                >
+                  Explore the features
+                </Link>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(["basic", "pro"] as const).map((key) => {
+                const plan = PET_PLANS[key];
+                return (
+                  <Link
+                    key={key}
+                    href="/pet-grooming/pricing"
+                    className={`rounded-2xl border bg-white p-5 transition hover:shadow-md ${key === "pro" ? "border-teal-300" : "border-slate-200"}`}
+                  >
+                    <p className="text-sm font-semibold text-slate-500">{plan.name}</p>
+                    <p className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
+                      {formatPlanPrice(plan)}
+                      <span className="text-sm font-medium text-slate-500"> /month</span>
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-slate-500">USD or CAD</p>
+                    <p className="mt-3 text-sm leading-6 text-slate-600">{plan.tagline}</p>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
 
