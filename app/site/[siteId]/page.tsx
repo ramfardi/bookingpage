@@ -34,6 +34,7 @@ import {
   formatDuration,
   getServiceDuration,
 } from "@/app/lib/bookingSlots";
+import { AMENITIES, AMENITY_GROUPS } from "@/app/lib/petAmenities";
 
 
 export default function SitePage({
@@ -1799,6 +1800,22 @@ const galleryImages = (
               }
             />
 
+            {customer.templateId === "pet" && (
+              <label className="mb-2 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={customer.homepage?.showAbout === true}
+                  onChange={(e) =>
+                    setCustomer({
+                      ...customer,
+                      homepage: { ...(customer.homepage || {}), showAbout: e.target.checked },
+                    })
+                  }
+                />
+                Show About us on my homepage, under the Book Now button
+              </label>
+            )}
+
             <div className="mt-3">
               <OwnerPhotoUpload
                 photoUrl={customer.about.ownerPhoto}
@@ -1879,6 +1896,44 @@ const galleryImages = (
 </section>			
 			
 </EditorBlock>
+{customer.templateId === "pet" && (
+  <EditorBlock id="amenities" keywords={BLOCK_KEYWORDS.amenities} shown={shown("about", "amenities")}>
+    {/* -------- AMENITIES (pet grooming homepage) -------- */}
+    <section className="mb-8 rounded-2xl border bg-white p-4">
+      <h3 className="font-medium">Amenities</h3>
+      <p className="mt-1 mb-4 text-sm text-gray-500">
+        Optional. Tick what applies to you; it shows on your homepage under your prices.
+      </p>
+      {AMENITY_GROUPS.map((g) => (
+        <div key={g.id} className="mb-4">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{g.label}</h4>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {AMENITIES.filter((a) => a.group === g.id).map((a) => {
+              const ticked = (customer.homepage?.amenities ?? []).includes(a.id);
+              return (
+                <label key={a.id} className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={ticked}
+                    onChange={(e) => {
+                      const rest = (customer.homepage?.amenities ?? []).filter((id) => id !== a.id);
+                      setCustomer({
+                        ...customer,
+                        homepage: { ...(customer.homepage || {}), amenities: e.target.checked ? [...rest, a.id] : rest },
+                      });
+                    }}
+                  />
+                  <span aria-hidden="true">{a.emoji}</span>
+                  {a.label}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </section>
+  </EditorBlock>
+)}
 <EditorBlock id="gallery" keywords={BLOCK_KEYWORDS.gallery} shown={shown("gallery", "gallery")}>
 {/* -------- GALLERY -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
@@ -2939,7 +2994,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   booking: ["booking"],
   mobile: ["mobile"],
   shop: ["shop"],
-  about: ["about"],
+  about: ["about", "amenities"],
   gallery: ["gallery"],
   reviews: ["reviews"],
   contact: ["contact", "social"],
@@ -2955,7 +3010,8 @@ const BLOCK_KEYWORDS = {
   booking: "booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
-  about: "about bio story description highlights owner groomer photo picture team",
+  about: "about bio story description highlights owner groomer photo picture team homepage about us",
+  amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",
   gallery: "gallery photos pictures images videos before after slider captions portfolio work",
   reviews: "reviews testimonials google review link qr stars ratings feedback",
   contact: "contact phone number email address location map hide address city",

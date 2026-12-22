@@ -31,6 +31,9 @@ import PetQuoteModal from "@/components/pet/PetQuoteModal";
 import PriceList from "@/components/pet/PriceList";
 import RecentWork from "@/components/pet/RecentWork";
 import ContactRow from "@/components/pet/ContactRow";
+import AboutRow from "@/components/pet/AboutRow";
+import QuickActions from "@/components/pet/QuickActions";
+import AmenitiesSection from "@/components/pet/AmenitiesSection";
 import ServiceAreaSection from "@/components/pet/ServiceAreaSection";
 import SectionTitle from "@/components/pet/SectionTitle";
 
@@ -70,6 +73,15 @@ export default function HomePage({
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [petQuoteOpen, setPetQuoteOpen] = useState(false);
+  // Pet grooming, phones: a Book Now bar stays at the bottom of the screen
+  // once the hero's Book Now button has scrolled away.
+  const [showStickyBook, setShowStickyBook] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShowStickyBook(window.scrollY > 450);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const [quoteSubmitting, setQuoteSubmitting] =
     useState(false);
@@ -289,6 +301,16 @@ function handleBookAppointment() {
     }
 	// Pet grooming: bookings start on the Services page (pick services first).
 	router.push(customerConfig.templateId === "pet" ? "/pricing" : "/booking");
+  }
+
+  // Opens the "Ask the groomer" / Instant Quote message box.
+  function openQuoteBox() {
+    setQuoteOpen(true);
+    setQuoteSent(false);
+    setQuoteError("");
+    setQuoteUnavailableMessage("");
+    setQuoteDirectContact(null);
+    setQuoteRequestId(window.crypto.randomUUID());
   }
   
   async function handleInstantQuoteSubmit(
@@ -610,12 +632,17 @@ return (
   <div className="flex flex-col items-center gap-3">
     <button
       onClick={handleBookAppointment}
-      className="bg-indigo-600 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-lg"
+      className={
+        isPetSite
+          ? "bg-indigo-600 text-white px-12 py-5 rounded-2xl text-xl font-bold hover:bg-indigo-700 hover:scale-[1.03] transition shadow-[0_12px_40px_rgba(79,70,229,0.5)]"
+          : "bg-indigo-600 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-lg"
+      }
     >
       {isPetSite ? "Book Now" : "Book appointment"}
     </button>
 
-    {petQuote && (
+    {/* Pet grooming: estimate and message live in the Call / Message / Hours row. */}
+    {!isPetSite && petQuote && (
       <button
         type="button"
         onClick={() => setPetQuoteOpen(true)}
@@ -625,21 +652,10 @@ return (
       </button>
     )}
 
-    {instantQuoteEnabled && (
+    {!isPetSite && instantQuoteEnabled && (
       <button
         type="button"
-        onClick={() => {
-          setQuoteOpen(true);
-          setQuoteSent(false);
-          setQuoteError("");
-
-          setQuoteUnavailableMessage("");
-          setQuoteDirectContact(null);
-
-          setQuoteRequestId(
-            window.crypto.randomUUID()
-          );
-        }}
+        onClick={openQuoteBox}
         className={`${
           isPetSite ? "bg-teal-600 hover:bg-teal-700" : "bg-amber-500 hover:bg-amber-600"
         } text-white px-7 py-3 rounded-xl text-sm font-semibold transition shadow-lg`}
@@ -702,13 +718,21 @@ return (
         <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white to-transparent" />
       </section>
 
-{/* Pet grooming, under the booking button: recent work, the price list
-    (Select opens the Services page; the owner can switch it off), the
+{/* Pet grooming, under the booking button: About (optional), Call /
+    Message / Hours, the price list (Select opens the Services page; the
+    owner can switch it off), amenities (optional), recent work, the
     service area, reviews, then contact details and social links last. */}
 {mode === "client" && isPetSite && customerConfig && (
   <div className="[&>section:nth-of-type(odd)]:bg-[#eef0fd] [&>section:nth-of-type(even)]:bg-[#fcfbff]">
-    <RecentWork customer={customerConfig} />
+    <AboutRow customer={customerConfig} />
+    <QuickActions
+      customer={customerConfig}
+      onMessage={instantQuoteEnabled ? openQuoteBox : undefined}
+      onEstimate={petQuote ? () => setPetQuoteOpen(true) : undefined}
+    />
     {customerConfig.homepage?.showPriceList !== false && <PriceList customer={customerConfig} />}
+    <AmenitiesSection customer={customerConfig} />
+    <RecentWork customer={customerConfig} />
     {/* Pro, mobile groomers: service area + travel fee check (can be switched off) */}
     <ServiceAreaSection customer={customerConfig} />
     <Testimonials config={customerConfig} pet />
@@ -863,6 +887,27 @@ return (
       </a>
     </div>
   </footer>
+)}
+
+{/* PET GROOMING: BOOK NOW STAYS ON SCREEN (phones) */}
+{/* Room at the bottom so the bar never covers the footer. */}
+{mode === "client" && isPetSite && <div aria-hidden="true" className="h-24 md:hidden" />}
+{mode === "client" && isPetSite && (
+  <div
+    className={`fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] backdrop-blur transition-transform duration-300 md:hidden ${
+      showStickyBook ? "translate-y-0" : "pointer-events-none translate-y-full"
+    }`}
+    aria-hidden={!showStickyBook}
+  >
+    <button
+      type="button"
+      onClick={handleBookAppointment}
+      tabIndex={showStickyBook ? 0 : -1}
+      className="w-full rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg transition hover:bg-indigo-700"
+    >
+      Book Now
+    </button>
+  </div>
 )}
 
 {/* PET GROOMING PRICE ESTIMATE */}

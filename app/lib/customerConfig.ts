@@ -212,6 +212,8 @@ sms?: {
 // Homepage sections the owner can switch off.
 homepage?: {
   showPriceList?: boolean; // pet grooming price list (default on)
+  showAbout?: boolean; // pet grooming: About row under the hero (default off)
+  amenities?: string[]; // pet grooming: ticked amenity ids (app/lib/petAmenities.ts)
 };
 
 socialLinks?: {
