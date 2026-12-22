@@ -190,7 +190,8 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
           "Add or remove items, change the price",
           "Clients pay from the invoice, then it's marked paid",
         ],
-        shot: { file: "payments-2.webp", alt: "Invoice with services, travel fee and taxes" },
+        shot: { file: "payments-2.webp", alt: "Invoice editor with services, quick add-ons and a Send to client button" },
+        extra: { file: "payments-2_2.webp", alt: "Invoice email the client gets, with a Pay button" },
       },
       {
         title: "Card payments, tips and no-show fees",
