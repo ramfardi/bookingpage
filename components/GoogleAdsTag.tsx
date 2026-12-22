@@ -21,6 +21,19 @@ const PRIVATE_ROUTES: RegExp[] = [
   /^\/product-activation(\/|$)/,
 ];
 
+/*
+ * Google Ads conversion for "created a booking site" (the sign-up).
+ * Set NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL to the label from Google Ads
+ * (Goals > Conversions > the action > Tag setup: send_to "AW-.../LABEL").
+ * Does nothing until the label is set or if the tag is blocked.
+ */
+export function trackSignupConversion(): void {
+  const label = process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL;
+  if (!label || typeof window === "undefined") return;
+  const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+  gtag?.("event", "conversion", { send_to: `${GOOGLE_ADS_ID}/${label}` });
+}
+
 export function isPrivateRoute(pathname: string): boolean {
   return PRIVATE_ROUTES.some((route) => route.test(pathname));
 }

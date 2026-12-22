@@ -19,6 +19,7 @@ import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import SiteReady from "@/components/setup/SiteReady";
+import { trackSignupConversion } from "@/components/GoogleAdsTag";
 import AgreementSettings from "@/components/pet/AgreementSettings";
 import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agreement";
 import { capitalizeWords } from "@/app/lib/textFormat";
@@ -1158,6 +1159,8 @@ const activationUrl =
   `&subdomain=${encodeURIComponent(cleanedSubdomain)}`;
 */
 
+
+trackSignupConversion();
 
 // Site created: close the saved setup (cancels tomorrow's reminder).
 try {
