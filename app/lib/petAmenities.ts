@@ -1,6 +1,7 @@
 /*
  * Pet grooming homepage "Amenities": the owner ticks the ones that apply
  * in the editor (About tab); they're saved as ids in homepage.amenities and
+ * DEFAULT_AMENITIES are ticked until the owner changes the list. They're
  * shown as a row of badges (components/pet/AmenitiesSection.tsx).
  * Add new ones at the end; never reuse or rename an id.
  */
@@ -43,8 +44,14 @@ export const AMENITY_GROUPS: { id: Amenity["group"]; label: string }[] = [
   { id: "pay", label: "Payments" },
 ];
 
+/* Ticked until the owner changes the list (homepage.amenities not saved yet). */
+export const DEFAULT_AMENITIES = ["certified", "credit-card", "debit", "e-transfer"];
+
+/* The ticked ids: the saved list, or the defaults if none is saved ([] = none). */
+export const amenityIds = (saved?: string[]) => saved ?? DEFAULT_AMENITIES;
+
 /* The ticked amenities, in list order (unknown ids are skipped). */
-export const chosenAmenities = (ids?: string[]) => {
-  const set = new Set(ids ?? []);
+export const chosenAmenities = (saved?: string[]) => {
+  const set = new Set(amenityIds(saved));
   return AMENITIES.filter((a) => set.has(a.id));
 };

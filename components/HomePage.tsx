@@ -73,15 +73,6 @@ export default function HomePage({
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [petQuoteOpen, setPetQuoteOpen] = useState(false);
-  // Pet grooming, phones: a Book Now bar stays at the bottom of the screen
-  // once the hero's Book Now button has scrolled away.
-  const [showStickyBook, setShowStickyBook] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setShowStickyBook(window.scrollY > 450);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   const [quoteSubmitting, setQuoteSubmitting] =
     useState(false);
@@ -634,7 +625,7 @@ return (
       onClick={handleBookAppointment}
       className={
         isPetSite
-          ? "bg-indigo-600 text-white px-12 py-5 rounded-2xl text-xl font-bold hover:bg-indigo-700 hover:scale-[1.03] transition shadow-[0_12px_40px_rgba(79,70,229,0.5)]"
+          ? "hidden md:inline-flex bg-indigo-600 text-white px-12 py-5 rounded-2xl text-xl font-bold hover:bg-indigo-700 hover:scale-[1.03] transition shadow-[0_12px_40px_rgba(79,70,229,0.5)]"
           : "bg-indigo-600 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-lg"
       }
     >
@@ -889,20 +880,15 @@ return (
   </footer>
 )}
 
-{/* PET GROOMING: BOOK NOW STAYS ON SCREEN (phones) */}
+{/* PET GROOMING: BOOK NOW ALWAYS ON SCREEN (phones; the hero button is desktop only) */}
 {/* Room at the bottom so the bar never covers the footer. */}
 {mode === "client" && isPetSite && <div aria-hidden="true" className="h-24 md:hidden" />}
 {mode === "client" && isPetSite && (
   <div
-    className={`fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] backdrop-blur transition-transform duration-300 md:hidden ${
-      showStickyBook ? "translate-y-0" : "pointer-events-none translate-y-full"
-    }`}
-    aria-hidden={!showStickyBook}
-  >
+    className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] backdrop-blur md:hidden">
     <button
       type="button"
       onClick={handleBookAppointment}
-      tabIndex={showStickyBook ? 0 : -1}
       className="w-full rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg transition hover:bg-indigo-700"
     >
       Book Now

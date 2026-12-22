@@ -6,7 +6,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle from "@/components/pet/SectionTitle";
 
 /*
- * Pet grooming homepage, right under the hero (optional, homepage.showAbout):
+ * Pet grooming homepage, right under the hero (on unless homepage.showAbout is false):
  * the owner's About text and photo from the About section of the editor, in
  * one row, with a link to the full About page.
  */
@@ -14,7 +14,7 @@ export default function AboutRow({ customer }: { customer: CustomerConfig }) {
   const base = useSiteBase();
   const about = customer.about;
   const text = about?.description?.trim() ?? "";
-  if (customer.homepage?.showAbout !== true || !text) return null;
+  if (customer.homepage?.showAbout === false || !text) return null;
 
   const title = about.title?.trim() || "About Us";
   const photo = about.ownerPhoto?.trim();

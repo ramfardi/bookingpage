@@ -34,7 +34,7 @@ import {
   formatDuration,
   getServiceDuration,
 } from "@/app/lib/bookingSlots";
-import { AMENITIES, AMENITY_GROUPS } from "@/app/lib/petAmenities";
+import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
 
 
 export default function SitePage({
@@ -1804,7 +1804,7 @@ const galleryImages = (
               <label className="mb-2 flex items-center gap-2 text-sm text-gray-700">
                 <input
                   type="checkbox"
-                  checked={customer.homepage?.showAbout === true}
+                  checked={customer.homepage?.showAbout !== false}
                   onChange={(e) =>
                     setCustomer({
                       ...customer,
@@ -1909,14 +1909,14 @@ const galleryImages = (
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{g.label}</h4>
           <div className="grid gap-2 sm:grid-cols-2">
             {AMENITIES.filter((a) => a.group === g.id).map((a) => {
-              const ticked = (customer.homepage?.amenities ?? []).includes(a.id);
+              const ticked = amenityIds(customer.homepage?.amenities).includes(a.id);
               return (
                 <label key={a.id} className="flex items-center gap-2 text-sm text-gray-700">
                   <input
                     type="checkbox"
                     checked={ticked}
                     onChange={(e) => {
-                      const rest = (customer.homepage?.amenities ?? []).filter((id) => id !== a.id);
+                      const rest = amenityIds(customer.homepage?.amenities).filter((id) => id !== a.id);
                       setCustomer({
                         ...customer,
                         homepage: { ...(customer.homepage || {}), amenities: e.target.checked ? [...rest, a.id] : rest },
