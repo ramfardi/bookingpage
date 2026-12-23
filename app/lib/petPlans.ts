@@ -63,6 +63,7 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record." },
 
   { audience: "all", plan: "basic", title: "Clients can request a cancellation; you approve in one tap", text: "A link in every confirmation and reminder lets clients ask to cancel. You approve it, the time opens up and their reminders stop.", isNew: true },
+  { audience: "all", plan: "basic", title: "Get paid your way: cash, card machine, e-Transfer or online", text: "Choose how clients pay you; they only get a payment link if you take online payments, and confirmations say how to pay.", isNew: true },
   { audience: "all", plan: "basic", title: "Service rules: new-pet questions decide who can book each service", text: "Weight, breed, coat, matting, age and behaviour: pets a service can't take are asked to contact you instead of booking.", isNew: true },
   { audience: "all", plan: "basic", title: "Pet profile shared with the owner", text: "Owners fill in vaccines, vet and health after the first booking; you both see the history, and you're emailed when they change it.", isNew: true },
   { audience: "all", plan: "basic", title: "Homepage About us, Call / Message / Hours and amenities", text: "Clients call or message in one tap, see if you're open now, and see what you offer, with Book Now always on screen on phones.", isNew: true },
@@ -82,7 +83,7 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email." },
   { audience: "all", plan: "pro", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link." },
   { audience: "all", plan: "pro", title: "Waitlist that fills cancellations automatically", text: "When you cancel, people waiting for that day get an email with a link straight to the free time." },
-  { audience: "all", plan: "pro", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with your payment link." },
+  { audience: "all", plan: "pro", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with a Pay button or your ways to pay." },
   { audience: "all", plan: "pro", title: "Card payments with tips (pay link or QR code)", text: "Clients pay and tip on their phone; the money goes straight to your own Stripe account, no cut taken." },
   { audience: "all", plan: "pro", title: "Card on file and no-show fees", text: "Clients can save a card when booking, so you can charge your no-show fee in one tap." },
 

@@ -288,17 +288,28 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-emerald-600 shadow-emerald-200",
     chip: "Get paid faster",
     chipClass: "bg-emerald-50 text-emerald-700",
-    title: "Integrated payments & invoices",
-    card: "Deposits, card payments with tips, invoices with your taxes and no-show fees, paid straight into your own account.",
+    isNew: true,
+    title: "Get paid your way",
+    card: "Cash, your own card machine, e-Transfer, card online with tips or your own payment link: you choose, and invoices show clients exactly how to pay you.",
     meta: {
       title: "Payments, Deposits & Invoices for Groomers | SimpleBookMe",
       description:
-        "Take deposits, card payments with tips and no-show fees, and send invoices with GST/PST/HST after each groom. Money goes straight to your own Stripe account.",
+        "Get paid by cash, card machine, e-Transfer, card online or your own link. Deposits, invoices with GST/PST/HST, tips and no-show fees for dog groomers.",
     },
     h1: "Get paid for every groom, without chasing anyone",
     intro:
-      "Ask for a deposit when they book, send the invoice when the visit ends, and let clients pay and tip from their phone. The money goes straight to you, with no cut taken.",
+      "Choose how clients pay you, ask for a deposit when they book, and send the invoice when the visit ends. Clients only get a payment link if you take online payments, and the money goes straight to you, with no cut taken.",
     sections: [
+      {
+        title: "You choose how clients pay",
+        text: "When you set up your site, tick every way you take payment. Cash only? Clients never get a payment link: their confirmation and invoice simply say how to pay. Take payments online? They get a Pay button.",
+        bullets: [
+          "Cash, or card on your own machine (Square, Clover, Moneris…)",
+          "Interac e-Transfer, with your email or phone on the invoice",
+          "Card online with tips, or your own PayPal.me, Square or Stripe link",
+          "\"How to pay\" in every booking confirmation; change it any time",
+        ],
+      },
       {
         title: "Deposits that cut no-shows",
         text: "Ask for a deposit with your own Stripe, Square or PayPal link. Clients see it in their confirmation, and you tick it off as paid.",
@@ -311,18 +322,19 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       },
       {
         title: "Invoices after every visit",
-        text: "When a visit ends, you get its invoice by email: the services, the travel fee, the deposit taken off and your taxes added. Adjust it and send it in one tap.",
+        text: "When a visit ends, you get its invoice by email: the services, the travel fee, the deposit taken off and your taxes added. Adjust it and send it in one tap. It shows a Pay button or your other ways to pay, based on what you chose.",
         bullets: [
           "GST / PST / HST added for you",
           "Add or remove items, change the price",
-          "Clients pay from the invoice, then it's marked paid",
+          "A Pay button only if you take online payments",
+          "Paid online? It's marked paid automatically",
         ],
         shot: { file: "payments-2.webp", alt: "Invoice editor with services, quick add-ons and a Send to client button" },
         extra: { file: "payments-2_2.webp", alt: "Invoice email the client gets, with a Pay button" },
       },
       {
         title: "Card payments, tips and no-show fees",
-        text: "Connect Stripe once. Clients pay and tip on their phone with a link or a QR code in the van, and you can charge a no-show fee to a saved card.",
+        text: "Want card payments online? Connect Stripe once. Clients pay and tip on their phone with a link or a QR code in the van, and you can charge a no-show fee to a saved card.",
         bullets: [
           "Pay link or QR code, with tips",
           "Card on file and no-show fees in one tap",
@@ -332,8 +344,10 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       },
     ],
     included: [
+      { text: "Choose how you get paid: cash, card machine, e-Transfer or online", plan: "basic" },
+      { text: "\"How to pay\" in booking confirmations", plan: "basic" },
       { text: "Deposits with your own Stripe, Square or PayPal link", plan: "basic" },
-      { text: "Invoices you review and send after each visit", plan: "pro" },
+      { text: "Invoices with a Pay button or your ways to pay", plan: "pro" },
       { text: "GST / PST / HST on invoices", plan: "pro" },
       { text: "Card payments with tips (pay link or QR code)", plan: "pro" },
       { text: "Card on file and no-show fees", plan: "pro" },

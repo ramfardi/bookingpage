@@ -361,6 +361,14 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
           a: "Yes, on Pro. Your day shows on a map in visiting order, and Optimize my route finds a shorter order at least 3 days ahead. You review the new times first, clients accept or keep their time with one tap, and the km saved and travel fees update for you.",
         },
         {
+          q: "I only take cash or e-Transfer. Will clients still get a payment link?",
+          a: "No. When you set up your site you choose how you get paid: cash, card on your own machine, Interac e-Transfer, card online with tips, or your own payment link. Clients only get a Pay button if you choose an online method; otherwise their confirmation and invoice simply say how to pay you.",
+        },
+        {
+          q: "Does it work where I have no signal?",
+          a: "Yes, on Pro. Turn on My day and your visits, addresses, phone numbers and pet notes are saved on your phone, locked with a PIN, so they open in dead zones and underground parking. You can also get your whole day by email every morning.",
+        },
+        {
           q: "Can clients buy products when they book?",
           a: "Yes, on Pro. Add the shampoos, brushes and bandanas you recommend, and clients add them to their booking or to the reminder email for the service they booked. You get a note of what to bring, and the items go on the invoice.",
         },
