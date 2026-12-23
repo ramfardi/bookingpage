@@ -66,6 +66,7 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Get paid your way: cash, card machine, e-Transfer or online", text: "Choose how clients pay you; they only get a payment link if you take online payments, and confirmations say how to pay.", isNew: true },
   { audience: "all", plan: "basic", title: "Service rules: new-pet questions decide who can book each service", text: "Weight, breed, coat, matting, age and behaviour: pets a service can't take are asked to contact you instead of booking.", isNew: true },
   { audience: "all", plan: "basic", title: "Pet profile shared with the owner", text: "Owners fill in vaccines, vet and health after the first booking; you both see the history, and you're emailed when they change it.", isNew: true },
+  { audience: "all", plan: "basic", title: "Instagram posts made for you: sale, open spots and price list", text: "Your logo, prices and open times on a ready-to-share image with a caption. Pro removes the small SimpleBookMe credit.", isNew: true },
   { audience: "all", plan: "basic", title: "Homepage About us, Call / Message / Hours and amenities", text: "Clients call or message in one tap, see if you're open now, and see what you offer, with Book Now always on screen on phones.", isNew: true },
   { audience: "all", plan: "basic", title: "Know who's booking: new, returning and top-spending clients", text: "Each booking request says if it's a new client, how many times they've been before and roughly what they've spent.", isNew: true },
 

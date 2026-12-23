@@ -488,11 +488,11 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     chipClass: "bg-rose-50 text-rose-700",
     isNew: true,
     title: "A website that wins new clients",
-    card: "Your own grooming website with your story, one-tap Call and Message, services and prices, a before-and-after gallery and Google reviews.",
+    card: "Your own grooming website with your story, one-tap Call and Message, prices, gallery and reviews, plus Instagram posts made for you in one tap.",
     meta: {
       title: "Dog Grooming Website Builder with Booking | SimpleBookMe",
       description:
-        "A dog grooming website in minutes: About us, one-tap Call and Message, open-now hours, prices, amenities, gallery, Google reviews and online booking.",
+        "A dog grooming website in minutes: About us, Call and Message buttons, open-now hours, prices, gallery, reviews, booking and ready-made Instagram posts.",
     },
     h1: "A professional grooming website, ready in minutes",
     intro:
@@ -524,6 +524,17 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
         extra: { file: "grooming-website-2_2.webp", alt: "Before-and-after slider" },
       },
       {
+        title: "Instagram posts in one tap",
+        text: "Open Marketing in your editor and your next post is ready: a sale with the old price crossed out, this week's open spots from your real schedule, or your price list. Your logo, prices and booking link are already on it. Pick a photo, darken it so the text stands out, and share it to Instagram with a caption written for you.",
+        bullets: [
+          "Sale posts from the sales on your price list",
+          "\"Open spots this week\" from your real open times, with your zone for each day",
+          "Your price list as one clean image",
+          "Post or story size, a caption with local hashtags, share or download",
+        ],
+        shot: { file: "grooming-website-5.webp", alt: "Instagram stories made in SimpleBookMe: a 20% off sale and a price list" },
+      },
+      {
         title: "Know every pet before you arrive",
         text: "Every client who books gets a profile with their pets. Rate how each pet is to groom with three coloured squares, save how long their groom takes, and note any health issues. When they book again, it's all shown on the appointment, so you're reminded before you arrive.",
         bullets: [
@@ -538,6 +549,8 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     included: [
       { text: "Your own website and booking link", plan: "basic" },
       { text: "About us, Call / Message / Hours row and amenities", plan: "basic" },
+      { text: "Instagram posts: sale, open spots and price list, with captions", plan: "basic" },
+      { text: "Instagram posts without the SimpleBookMe credit", plan: "pro" },
       { text: "Gallery and before-and-after slider", plan: "basic" },
       { text: "Review requests after each visit", plan: "basic" },
       { text: "Photos on service cards and gallery captions", plan: "pro" },

@@ -212,6 +212,7 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         "dog grooming software that works offline",
         "pet grooming shop software",
         "mobile groomer fuel saving route planner",
+        "dog grooming instagram post maker",
       ],
       ogDescription:
         "Online booking, reminders, pet profiles, invoices and a shop on your own grooming website, plus route optimization and offline mode for mobile groomers.",
@@ -363,6 +364,10 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         {
           q: "I only take cash or e-Transfer. Will clients still get a payment link?",
           a: "No. When you set up your site you choose how you get paid: cash, card on your own machine, Interac e-Transfer, card online with tips, or your own payment link. Clients only get a Pay button if you choose an online method; otherwise their confirmation and invoice simply say how to pay you.",
+        },
+        {
+          q: "Can it make Instagram posts for my grooming business?",
+          a: "Yes, on every plan. Open Marketing in your editor and get a ready-to-share post or story: a sale with the old price crossed out, this week's open spots from your real schedule, or your price list, with your logo, booking link and a caption. Pro removes the small SimpleBookMe credit.",
         },
         {
           q: "Does it work where I have no signal?",

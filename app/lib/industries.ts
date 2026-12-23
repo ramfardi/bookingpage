@@ -123,6 +123,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
       "Route optimization to save fuel, for mobile groomers (Pro)",
       "Your day without signal: offline mode and morning email (Pro)",
       "Gallery, before-and-after slider and Google reviews",
+      "Instagram posts made for you: sales, open spots, price list",
       "Your logo, colours and service area",
     ],
     accent: {
