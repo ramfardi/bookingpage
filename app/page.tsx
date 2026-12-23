@@ -12,6 +12,7 @@ import { generateSeo } from "./lib/generateSeo";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import JsonLd from "@/components/JsonLd";
+import { faqItems } from "@/components/pet/FaqSection";
 import { buildLocalBusinessSchema } from "./lib/localBusinessSchema";
 import { getRequestHostname } from "./lib/getHostCustomer";
 
@@ -299,9 +300,20 @@ if (customer) {
     await getRequestHostname()
   );
 
+  // Pet grooming: the owner's questions and answers as FAQ structured data.
+  const faq = customer.templateId === "pet" ? faqItems(customer) : [];
+  const faqSchema = faq.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+      }
+    : null;
+
   return (
     <>
       {businessSchema && <JsonLd data={businessSchema} />}
+      {faqSchema && <JsonLd data={faqSchema} />}
       <HomePage
         activeCustomer={customer}
       />

@@ -36,6 +36,7 @@ import {
 } from "@/app/lib/bookingSlots";
 import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
 import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
+import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import { serviceNames } from "@/app/lib/serviceCombo";
@@ -1925,6 +1926,76 @@ const galleryImages = (
 			
 </EditorBlock>
 {customer.templateId === "pet" && (
+  <EditorBlock id="faq" keywords={BLOCK_KEYWORDS.faq} shown={shown("about", "faq")}>
+    {/* -------- FAQ (end of the pet grooming homepage) -------- */}
+    <section className="mb-8 rounded-2xl border bg-white p-4">
+      <h3 className="font-medium">Questions &amp; answers</h3>
+      <p className="mt-1 mb-4 text-sm text-gray-500">
+        Optional. Add up to {MAX_FAQ} questions clients often ask. They show at the end of your homepage; clients tap the + to read
+        the answer. A question shows only when it has an answer.
+      </p>
+      <div className="space-y-3">
+        {(customer.homepage?.faq ?? []).map((f, i) => {
+          const list = customer.homepage?.faq ?? [];
+          const setItem = (patch: Partial<{ q: string; a: string }>) =>
+            setCustomer({
+              ...customer,
+              homepage: { ...(customer.homepage || {}), faq: list.map((x, j) => (j === i ? { ...x, ...patch } : x)) },
+            });
+          return (
+            <div key={i} className="space-y-2 rounded-xl border bg-gray-50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Question {i + 1}</span>
+                <button
+                  type="button"
+                  className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                  onClick={() =>
+                    setCustomer({
+                      ...customer,
+                      homepage: { ...(customer.homepage || {}), faq: list.filter((_, j) => j !== i) },
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+              <input
+                className="w-full rounded-md border bg-white p-2 text-sm"
+                placeholder={["e.g. Do you groom cats?", "e.g. How long does a groom take?", "e.g. What if my dog is matted?", "e.g. Do I need to be home?", "e.g. How do I pay?"][i] ?? "Question"}
+                maxLength={150}
+                value={f.q}
+                onChange={(e) => setItem({ q: e.target.value })}
+              />
+              <textarea
+                className="w-full rounded-md border bg-white p-2 text-sm"
+                rows={3}
+                placeholder="Your answer"
+                maxLength={800}
+                value={f.a}
+                onChange={(e) => setItem({ a: e.target.value })}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {(customer.homepage?.faq ?? []).length < MAX_FAQ && (
+        <button
+          type="button"
+          className="mt-3 text-sm font-medium text-indigo-600"
+          onClick={() =>
+            setCustomer({
+              ...customer,
+              homepage: { ...(customer.homepage || {}), faq: [...(customer.homepage?.faq ?? []), { q: "", a: "" }] },
+            })
+          }
+        >
+          + Add a question
+        </button>
+      )}
+    </section>
+  </EditorBlock>
+)}
+{customer.templateId === "pet" && (
   <EditorBlock id="amenities" keywords={BLOCK_KEYWORDS.amenities} shown={shown("about", "amenities")}>
     {/* -------- AMENITIES (pet grooming homepage) -------- */}
     <section className="mb-8 rounded-2xl border bg-white p-4">
@@ -3024,7 +3095,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   rules: ["rules"],
   mobile: ["mobile"],
   shop: ["shop"],
-  about: ["about", "amenities"],
+  about: ["about", "amenities", "faq"],
   gallery: ["gallery"],
   reviews: ["reviews"],
   contact: ["contact", "social"],
@@ -3042,6 +3113,7 @@ const BLOCK_KEYWORDS = {
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",
   rules: "service rules new pet first time questions breed weight size coat matted matting puppy kitten senior age aggressive bite biting anxiety behaviour behavior dog cat allow block restrict",
+  faq: "faq questions answers frequently asked q&a help",
   amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",
   gallery: "gallery photos pictures images videos before after slider captions portfolio work",
   reviews: "reviews testimonials google review link qr stars ratings feedback",

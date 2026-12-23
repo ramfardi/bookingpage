@@ -226,6 +226,7 @@ homepage?: {
   showPriceList?: boolean; // pet grooming price list (default on)
   showAbout?: boolean; // pet grooming: About row under the hero (default on)
   amenities?: string[]; // pet grooming: ticked amenity ids; unset = DEFAULT_AMENITIES (app/lib/petAmenities.ts)
+  faq?: { q: string; a: string }[]; // pet grooming: up to 5 questions at the end of the homepage (components/pet/FaqSection.tsx)
 };
 
 socialLinks?: {

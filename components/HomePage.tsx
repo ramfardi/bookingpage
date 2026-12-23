@@ -34,6 +34,7 @@ import ContactRow from "@/components/pet/ContactRow";
 import AboutRow from "@/components/pet/AboutRow";
 import QuickActions from "@/components/pet/QuickActions";
 import AmenitiesSection from "@/components/pet/AmenitiesSection";
+import FaqSection from "@/components/pet/FaqSection";
 import ServiceAreaSection from "@/components/pet/ServiceAreaSection";
 import SectionTitle from "@/components/pet/SectionTitle";
 
@@ -728,6 +729,8 @@ return (
     <ServiceAreaSection customer={customerConfig} />
     <Testimonials config={customerConfig} pet />
     <ContactRow customer={customerConfig} />
+    {/* The owner's questions and answers, last (optional). */}
+    <FaqSection customer={customerConfig} />
   </div>
 )}
 
