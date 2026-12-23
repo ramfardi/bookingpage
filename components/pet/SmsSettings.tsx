@@ -20,10 +20,12 @@ const CHECKOUT_HINT = "Upgrade in Billing to turn it on.";
 export default function SmsSettings({
   sms,
   hasProPlus,
+  proPlusUntil,
   onChange,
 }: {
   sms: CustomerConfig["sms"];
   hasProPlus: boolean; // entitlements.autoTexts
+  proPlusUntil?: string | null; // Pro Plus given as a trial, until then
   onChange: (next: NonNullable<CustomerConfig["sms"]>) => void;
 }) {
   // Nothing to choose until Twilio is set up, and (while Pro Plus isn't
@@ -55,6 +57,12 @@ export default function SmsSettings({
   return (
     <div className="mt-6 rounded-2xl border bg-white p-4">
       <h3 className="font-medium text-gray-900">Text reminders</h3>
+      {proPlusUntil && (
+        <p className="mt-2 rounded-lg bg-indigo-50 p-2 text-sm text-indigo-900">
+          🎁 You have Pro Plus free until {new Date(proPlusUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}.
+          Turn on the automatic reminder below to try it.
+        </p>
+      )}
       <div className="mt-3 space-y-2">
         {option(
           false,

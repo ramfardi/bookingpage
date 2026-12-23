@@ -49,7 +49,14 @@ export default function PlanCards({
               </span>
             )}
 
-            <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>
+            <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900">
+              {plan.name}
+              {plus && (
+                <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 ring-1 ring-red-200">
+                  <span aria-hidden="true">🇨🇦</span> Canada only
+                </span>
+              )}
+            </h3>
             <p className="mt-1 text-sm text-slate-600">{plan.tagline}</p>
             <div className="mt-4 flex items-baseline gap-1.5">
               <span className={`${compact ? "text-4xl" : "text-5xl"} font-extrabold tracking-tight text-slate-900`}>
@@ -60,6 +67,12 @@ export default function PlanCards({
             <p className="mt-1 text-xs text-slate-500">USD or CAD, plus applicable tax</p>
 
             <div className="mt-5">{action(key)}</div>
+            {plus && (
+              <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
+                <span aria-hidden="true">🇨🇦</span> For grooming businesses in Canada. Text reminders go to Canadian mobile numbers only.
+                Not included in the free trial.
+              </p>
+            )}
 
             {pro && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Basic, plus:</p>}
             {plus && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Pro, plus:</p>}

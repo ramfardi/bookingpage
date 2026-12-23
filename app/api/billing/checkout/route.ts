@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { businessInCanada } from "@/app/lib/canada";
 import { NextResponse } from "next/server";
 
 import { getSupabase } from "@/app/lib/supabase";
@@ -36,6 +37,8 @@ export async function GET(request: Request) {
     .eq("site_id", siteId)
     .maybeSingle();
   if (!site || !isPetSite(site.data as CustomerConfig)) return done("invalid");
+  // Pro Plus (automatic texts) is only for businesses in Canada (app/lib/canada.ts).
+  if (plan === "proplus" && !businessInCanada(site.data as CustomerConfig)) return done("canada-only", siteId);
 
   const price = priceIdFor(plan);
   if (!price) {

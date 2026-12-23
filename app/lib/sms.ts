@@ -4,6 +4,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { withEntitlements } from "@/app/lib/plan";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
+import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 
 /*
  * Automatic text reminders (Pro Plus, pet grooming), sent with Twilio.
@@ -22,6 +23,12 @@ import { cleanPhone, formatPhone } from "@/app/lib/phone";
  * Platform switch: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and
  * TWILIO_MESSAGING_SERVICE_SID must be set (and SMS_REMINDERS not "off").
  * SMS_MONTHLY_CAP (default 150) limits texts per site per month.
+ *
+ * Canada only (app/lib/canada.ts), so the bill can't run away:
+ * - only businesses in Canada send texts, and only to Canadian numbers;
+ * - SMS_PLATFORM_MONTHLY_CAP (default 3000) stops ALL texts once the whole
+ *   platform has sent that many this month;
+ * - also set Twilio Geo Permissions to Canada only (Twilio Console).
  * SQL: supabase/sms_vaccines.sql.
  */
 
@@ -42,6 +49,12 @@ export function smsConfigured(): boolean {
   );
 }
 
+/* Every site together, per calendar month (UTC). */
+export const platformMonthlyCap = () => {
+  const n = Number(process.env.SMS_PLATFORM_MONTHLY_CAP);
+  return Number.isFinite(n) && n >= 0 ? n : 3000;
+};
+
 export const monthlyCap = () => {
   const n = Number(process.env.SMS_MONTHLY_CAP);
   return Number.isFinite(n) && n >= 0 ? n : 150;
@@ -51,6 +64,7 @@ export const monthlyCap = () => {
 export function autoRemindersOn(customer: CustomerConfig | null | undefined): boolean {
   if (!customer || !smsConfigured()) return false;
   if (customer.templateId !== "pet" || customer.sms?.autoReminders !== true) return false;
+  if (!businessInCanada(customer)) return false; // Pro Plus is Canada only
   return customer.entitlements?.autoTexts === true;
 }
 
@@ -108,7 +122,9 @@ async function twilio(path: string, form: Record<string, string>): Promise<Twili
   }
 }
 
-export function sendText(to: string, body: string, sendAt?: Date) {
+export function sendText(to: string, body: string, sendAt?: Date): Promise<TwilioResult> {
+  // Last line of defence: nothing is ever sent outside Canada.
+  if (!isCanadianMobile(to)) return Promise.resolve({ ok: false, code: null, message: "Not a Canadian mobile number" });
   return twilio("/Messages.json", {
     To: to,
     MessagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID!,
@@ -152,16 +168,18 @@ async function log(row: Row, status: string, extra: { sid?: string; sendAt?: Dat
   if (error) console.error("Logging text failed:", error.message);
 }
 
-async function usedThisMonth(siteId: string): Promise<number> {
+/* Texts scheduled or sent this month: one site's, or every site's (siteId null). */
+async function usedThisMonth(siteId: string | null): Promise<number> {
   const start = new Date();
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await supabase()
+  let q = supabase()
     .from("sms_messages")
     .select("id", { count: "exact", head: true })
-    .eq("site_id", siteId)
     .in("status", ["scheduled", "sent"])
     .gte("created_at", start.toISOString());
+  if (siteId) q = q.eq("site_id", siteId);
+  const { count, error } = await q;
   if (error) throw new Error(`sms_messages: ${error.message}`);
   return count ?? 0;
 }
@@ -223,13 +241,27 @@ export async function ensureSmsReminder(row: Row, customerIn?: CustomerConfig | 
     return;
   } // else: booked inside the last day, text now
 
+  // Canada only: never text a number outside Canada (US needs carrier
+  // registration, overseas is expensive).
+  if (!isCanadianMobile(phone)) {
+    await log(row, "skipped", { error: "Not a Canadian mobile number" });
+    await save(row, { sid: null, at: null, state: "skipped" });
+    return;
+  }
+
   try {
     if ((await usedThisMonth(siteId)) >= monthlyCap()) {
       console.warn(`Text reminder skipped: ${siteId} reached ${monthlyCap()} texts this month.`);
       await save(row, { sid: null, at: null, state: "skipped" });
       return;
     }
+    if ((await usedThisMonth(null)) >= platformMonthlyCap()) {
+      console.error(`Text reminder skipped: the platform reached ${platformMonthlyCap()} texts this month (SMS_PLATFORM_MONTHLY_CAP).`);
+      await save(row, { sid: null, at: null, state: "skipped" });
+      return;
+    }
   } catch (error) {
+    // Can't count: don't send (never risk an unchecked bill).
     console.error("Text cap check failed:", error);
     return;
   }

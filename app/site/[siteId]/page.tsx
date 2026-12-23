@@ -40,6 +40,7 @@ import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
+import { businessInCanada } from "@/app/lib/canada";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
 
@@ -770,6 +771,7 @@ const galleryImages = (
         <BillingPanel
           siteId={siteId}
           editToken={editToken}
+          inCanada={businessInCanada(customer)}
           onClose={() => {
             setBillingOpen(false);
             setBillingRefresh((n) => n + 1);
@@ -1704,6 +1706,7 @@ const galleryImages = (
       <SmsSettings
         sms={customer.sms}
         hasProPlus={customer.entitlements?.autoTexts === true}
+        proPlusUntil={customer.entitlements?.proPlusUntil ?? null}
         onChange={(sms) => setCustomer({ ...customer, sms })}
       />
     </div>

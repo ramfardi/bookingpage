@@ -177,6 +177,8 @@ export type SubscriptionRow = {
   current_period_end?: string | null;
   cancel_at_period_end?: boolean | null;
   currency?: string | null;
+  // Pro Plus given by hand until this time (supabase/proplus_grants.sql), e.g. a 14-day trial.
+  proplus_until?: string | null;
 };
 
 export type Entitlements = {
@@ -189,6 +191,7 @@ export type Entitlements = {
   upcoming: boolean;
   removeBranding: boolean;
   autoTexts: boolean; // Pro Plus: automatic text reminders (app/lib/sms.ts)
+  proPlusUntil: string | null; // Pro Plus given by hand (trial), until then
   plan: PetPlanKey | null; // the paid plan, if any
   trialEndsAt: string | null;
   trialDaysLeft: number | null;
@@ -209,6 +212,7 @@ export const NOT_PET_ENTITLEMENTS: Entitlements = {
   upcoming: true,
   removeBranding: false,
   autoTexts: false,
+  proPlusUntil: null,
   plan: null,
   trialEndsAt: null,
   trialDaysLeft: null,
@@ -230,6 +234,8 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
   const paidPlan = subscribed ? (row!.plan as PetPlanKey) : null;
   const tier: Entitlements["tier"] = paidPlan ? (paidPlan === "basic" ? "basic" : "pro") : inTrial ? "pro" : "none";
   const pro = tier === "pro";
+  const grantEnd = row?.proplus_until ? new Date(row.proplus_until).getTime() : NaN;
+  const granted = Number.isFinite(grantEnd) && grantEnd > now;
 
   return {
     tier,
@@ -241,8 +247,10 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     upcoming: pro,
     // The trial includes every Pro feature, branding removal too.
     removeBranding: pro,
-    // The trial is Pro (one-tap texts); automatic texts need Pro Plus.
-    autoTexts: paidPlan === "proplus",
+    // The trial is Pro (one-tap texts); automatic texts need a paid Pro
+    // Plus plan, or Pro Plus given by hand (proplus_until) on a live plan.
+    autoTexts: paidPlan === "proplus" || (granted && tier !== "none"),
+    proPlusUntil: granted ? row!.proplus_until! : null,
     plan: paidPlan,
     trialEndsAt: row?.trial_ends_at ?? null,
     trialDaysLeft: inTrial ? Math.max(1, Math.ceil((trialEnd - now) / DAY)) : null,
@@ -256,8 +264,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
 /* What public pages may see (no Stripe details). */
 export type PublicEntitlements = Pick<Entitlements, "tier" | "bookingOpen" | "mobile" | "removeBranding"> & {
   autoTexts?: boolean;
+  proPlusUntil?: string | null;
 };
 
 export function toPublicEntitlements(e: Entitlements): PublicEntitlements {
-  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding, autoTexts: e.autoTexts };
+  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding, autoTexts: e.autoTexts, proPlusUntil: e.proPlusUntil };
 }

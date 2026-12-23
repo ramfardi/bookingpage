@@ -23,10 +23,12 @@ export default function BillingPanel({
   siteId,
   editToken,
   onClose,
+  inCanada = false,
 }: {
   siteId: string;
   editToken: string;
   onClose: () => void;
+  inCanada?: boolean; // Pro Plus is Canada only (app/lib/canada.ts)
 }) {
   const [ent, setEnt] = useState<Entitlements | null>(null);
   const [error, setError] = useState("");
@@ -157,7 +159,11 @@ export default function BillingPanel({
               compact
               current={subscribed ? ent.plan : null}
               action={(plan) =>
-                subscribed ? (
+                plan === "proplus" && !inCanada && ent.plan !== "proplus" ? (
+                  <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-500">
+                    🇨🇦 Available in Canada only
+                  </span>
+                ) : subscribed ? (
                   ent.plan === plan ? (
                     <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-600">
                       Current plan

@@ -11,9 +11,12 @@ export function cleanPhone(value: unknown): string | null {
   const plus = raw.startsWith("+");
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 7 || digits.length > 15) return null;
-  // 10-digit North American numbers get +1 so links work from any phone.
-  if (!plus && digits.length === 10) return `+1${digits}`;
-  if (!plus && digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  // North American numbers get +1 so links work from any phone. Only real
+  // ones: the area code and exchange never start with 0 or 1, so local
+  // numbers from elsewhere (e.g. South Africa's 082 123 4567) stay as typed.
+  const nanp = /^[2-9]\d{2}[2-9]\d{6}$/;
+  if (!plus && nanp.test(digits)) return `+1${digits}`;
+  if (!plus && digits.length === 11 && digits.startsWith("1") && nanp.test(digits.slice(1))) return `+${digits}`;
   return plus ? `+${digits}` : digits;
 }
 

@@ -47,6 +47,11 @@ const MESSAGES: Record<string, { title: string; body: string; tone: "ok" | "info
     body: "You left checkout before subscribing. You can choose a plan any time from your editor's Billing button or your trial emails.",
     tone: "info",
   },
+  "canada-only": {
+    title: "Pro Plus is available in Canada only",
+    body: "Automatic text reminders are only for grooming businesses in Canada for now. If your business is in Canada, set your country or province (Contact tab) or your Canadian time zone (Schedule tab) in your editor, save, and try again. Pro includes everything else, with one-tap texts from your own phone.",
+    tone: "info",
+  },
   invalid: {
     title: "This link isn't valid",
     body: "Plans are available for SimpleBookMe pet grooming websites. Open your editor and click Billing to choose a plan.",
