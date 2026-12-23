@@ -35,6 +35,8 @@ import {
   getServiceDuration,
 } from "@/app/lib/bookingSlots";
 import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
+import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
+import { serviceNames } from "@/app/lib/serviceCombo";
 
 
 export default function SitePage({
@@ -1764,6 +1766,16 @@ const galleryImages = (
     </section>
   </EditorBlock>
 )}
+{customer.templateId === "pet" && (
+  <EditorBlock id="rules" keywords={BLOCK_KEYWORDS.rules} shown={shown("rules", "rules")}>
+    {/* -------- SERVICE RULES (new-pet questions, who can book what) -------- */}
+    <ServiceRulesSettings
+      rules={customer.serviceRules}
+      services={serviceNames(customer)}
+      onChange={(serviceRules) => setCustomer({ ...customer, serviceRules })}
+    />
+  </EditorBlock>
+)}
 <EditorBlock id="about" keywords={BLOCK_KEYWORDS.about} shown={shown("about", "about")}>
           {/* -------- ABOUT -------- */}
           <section className="mb-8">
@@ -2968,7 +2980,7 @@ const galleryImages = (
    Editor tabs + search
 ===================================================== */
 
-type EditorTab = "branding" | "hero" | "services" | "booking" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+type EditorTab = "branding" | "hero" | "services" | "booking" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
 
 type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
 
@@ -2977,6 +2989,7 @@ const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean }
   { id: "hero", label: "Hero", icon: "🖼️" },
   { id: "services", label: "Services & prices", icon: "🏷️" },
   { id: "booking", label: "Booking & payments", icon: "💳", pet: true },
+  { id: "rules", label: "Service rules", icon: "🐾", pet: true },
   { id: "mobile", label: "Mobile & area", icon: "📍", pet: true },
   { id: "shop", label: "Shop", icon: "🛍", pet: true },
   { id: "about", label: "About", icon: "👋" },
@@ -2992,6 +3005,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   hero: ["hero"],
   services: ["services", "quote"],
   booking: ["booking"],
+  rules: ["rules"],
   mobile: ["mobile"],
   shop: ["shop"],
   about: ["about", "amenities"],
@@ -3011,6 +3025,7 @@ const BLOCK_KEYWORDS = {
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",
+  rules: "service rules new pet first time questions breed weight size coat matted matting puppy kitten senior age aggressive bite biting anxiety behaviour behavior dog cat allow block restrict",
   amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",
   gallery: "gallery photos pictures images videos before after slider captions portfolio work",
   reviews: "reviews testimonials google review link qr stars ratings feedback",

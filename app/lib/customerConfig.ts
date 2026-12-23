@@ -170,6 +170,8 @@ instantQuote?: {
   // Pet grooming (templateId "pet"), see app/lib/petGrooming.ts.
   rebookReminder?: RebookReminderConfig;
   petQuote?: PetQuoteConfig;
+  // Pet grooming: questions for new pets + which services they may book online (app/lib/serviceRules.ts).
+  serviceRules?: import("./serviceRules").ServiceRulesConfig;
   // Pet grooming (Pro, optional): products clients can add to a visit (app/lib/shop.ts).
   shop?: import("./shop").ShopConfig;
 

@@ -24,6 +24,8 @@ import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
 import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib/shop";
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
+import NewPetCheck from "@/components/booking/NewPetCheck";
+import { rulesActive, type IntakeAnswers } from "@/app/lib/serviceRules";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -75,6 +77,9 @@ export default function BookingPage(props: HostConfigProps) {
   const [cleared, setCleared] = useState(false);
   // Shop items added on the Services page (?items=id:2,id2:1).
   const [shopSel, setShopSel] = useState<Record<string, number>>({});
+  // Service rules (pet grooming): passed the new-pet questions, with the
+  // answers (new pet) or null (returning pet).
+  const [petCheck, setPetCheck] = useState<{ done: boolean; answers: IntakeAnswers | null }>({ done: false, answers: null });
   useEffect(() => {
     setShopSel(parseSelection(new URLSearchParams(window.location.search).get("items")));
   }, []);
@@ -282,6 +287,9 @@ appointment_at: appointmentAt,
   // "Text me a reminder" (only shown when the site sends texts).
   sms_consent: formData.get("sms_consent") === "on",
 
+  // New pet's answers to the Service rules questions (checked again on the server).
+  ...(petCheck.answers ? { pet_intake: petCheck.answers } : {}),
+
   // Shop items to bring to the visit (checked again on the server).
   shop_items: selectionParam(shopSel),
 
@@ -360,7 +368,9 @@ appointment_at: appointmentAt,
         result?.code ===
           "EMAIL_QUOTA_UNAVAILABLE" ||
         // Pet grooming plan: trial ended without a plan.
-        result?.code === "BOOKING_PAUSED"
+        result?.code === "BOOKING_PAUSED" ||
+        // Service rules: this service can't be booked online for this pet.
+        result?.code === "SERVICE_NOT_AVAILABLE"
       ) {
         setBookingUnavailableMessage(
           result.error ||
@@ -598,6 +608,14 @@ appointment_at: appointmentAt,
 
         <MobileBanner customer={customerConfig} />
 
+        {/* Service rules: new pets answer a few questions first. */}
+        {isPet && selectedService && rulesActive(customerConfig) && !petCheck.done ? (
+          <NewPetCheck
+            customer={customerConfig}
+            service={selectedService}
+            onPass={(answers) => setPetCheck({ done: true, answers })}
+          />
+        ) : (
         <form
           onSubmit={handleSubmit}
           className="mt-8 space-y-4"
@@ -784,7 +802,7 @@ appointment_at: appointmentAt,
               <select
                 name="pet_type"
                 aria-label="Type of pet"
-                defaultValue="dog"
+                defaultValue={petCheck.answers?.species ?? "dog"}
                 className="select-chevron w-28 shrink-0 border rounded-xl p-3 pr-10"
               >
                 <option value="dog">Dog</option>
@@ -853,6 +871,7 @@ appointment_at: appointmentAt,
               : "Request appointment"}
           </button>
         </form>
+        )}
       </div>
     </main>
   );

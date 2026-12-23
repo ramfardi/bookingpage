@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { blockedServices, cleanAnswers, intakeSummary, rulesActive } from "@/app/lib/serviceRules";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { Resend } from "resend";
@@ -214,6 +215,7 @@ const {
   client_location,
   company,
   shop_items,
+  pet_intake,
 } = body;
 
     /* =====================
@@ -300,7 +302,7 @@ const {
     // Dog / cat / other (pet sites): map icon + pet profile.
     const cleanPetTypeValue = cleanPetType(pet_type);
 
-    const cleanCustomerMessage = cleanPetName
+    let cleanCustomerMessage = cleanPetName
       ? [`Pet: ${cleanPetName}`, rawCustomerMessage]
           .filter(Boolean)
           .join("\n")
@@ -399,6 +401,31 @@ const {
       ...(site.data as CustomerConfig),
       entitlements: toPublicEntitlements(entitlements),
     };
+
+    /*
+     * Service rules (pet grooming): a new pet's answers. A service the
+     * owner doesn't allow for this pet can't be booked online; otherwise
+     * the answers go at the top of the message for the groomer.
+     */
+    const intake = rulesActive(customer) ? cleanAnswers(pet_intake) : null;
+    if (intake) {
+      if (blockedServices(customer, cleanService, intake).length) {
+        return Response.json(
+          {
+            error: "Based on the information you gave, this service isn't available to book online. Please contact the groomer directly.",
+            code: "SERVICE_NOT_AVAILABLE",
+            contact: {
+              businessName: customer.businessName ?? null,
+              phone: customer.contact?.phone?.trim() || null,
+              email: customer.contact?.email?.trim() || null,
+            },
+          },
+          { status: 403 }
+        );
+      }
+      const summary = intakeSummary(customer.serviceRules, intake);
+      if (summary) cleanCustomerMessage = [summary, cleanCustomerMessage].filter(Boolean).join("\n\n");
+    }
 
     // Shop items to bring (only real products, at the shop's prices).
     const shopItemLines = shopLines(customer, parseSelection(typeof shop_items === "string" ? shop_items : ""));

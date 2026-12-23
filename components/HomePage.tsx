@@ -911,8 +911,8 @@ return (
 
 {/* INSTANT QUOTE MODAL */}
 {mode === "client" && quoteOpen && instantQuoteEnabled && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-    <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+  <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/60 sm:items-center sm:px-4">
+    <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">
@@ -935,7 +935,7 @@ return (
             setQuoteUnavailableMessage("");
             setQuoteRequestId(null);
           }}
-          className="rounded-full bg-gray-100 px-3 py-1 text-gray-600 hover:bg-gray-200"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-2xl leading-none text-gray-700 hover:bg-gray-200"
           aria-label="Close instant quote form"
         >
           ×

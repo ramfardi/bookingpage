@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
   calculatePetEstimate,
@@ -171,14 +171,18 @@ export default function PetQuoteModal({
   }
 
   return (
+    // Above the site's fixed navbar (z-[9999]); on phones a sheet from the
+    // bottom that fits the screen, with the title and close button pinned.
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-6"
+      className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/60 sm:items-center sm:px-4 sm:py-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pet-quote-title"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
+      <EscapeToClose onClose={onClose} />
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-5 pb-6 shadow-2xl sm:max-h-full sm:rounded-3xl sm:px-6">
+        <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 sm:pt-6">
           <div>
             <h2 id="pet-quote-title" className="text-2xl font-bold text-slate-900">
               Grooming price estimate
@@ -190,7 +194,7 @@ export default function PetQuoteModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-slate-100 px-3 py-1 text-slate-600 hover:bg-slate-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xl leading-none text-slate-700 hover:bg-slate-200"
             aria-label="Close price estimate"
           >
             ×
@@ -384,4 +388,14 @@ export default function PetQuoteModal({
       </div>
     </div>
   );
+}
+
+/* Escape closes the window. */
+function EscapeToClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return null;
 }
