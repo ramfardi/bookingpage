@@ -55,6 +55,8 @@ export type AppointmentInfo = {
   depositPaid?: boolean;
   /* Mobile service: client's location + estimated drive / fee. */
   travel?: BookingTravel | null;
+  /* Shared pet profile link (app/lib/petProfileLinks.ts): the client's or the groomer's. */
+  petProfileUrl?: string | null;
   /* Client emails: "Need to cancel?" request link (app/lib/cancelLinks.ts). */
   cancelRequestUrl?: string | null;
   /* Shop items added to this visit (the groomer brings them). */
@@ -221,6 +223,7 @@ export function bookingRequestEmail(
       `About ${pet || "this pet"} (from your notes)`
     );
   }
+  if (info.petProfileUrl) e.paragraph(join("🐾 ", link(`Open ${pet || "the pet"}'s profile`, info.petProfileUrl), " (history, vaccines, owner's notes)"));
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
   if (info.travel) {
@@ -313,6 +316,15 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
     e.button("Pay deposit", info.deposit.url);
   }
 
+  if (petSite && info.petProfileUrl) {
+    e.callout(
+      `Keep ${pet || "your pet"}'s details up to date: vaccinations, vet, health and anything we should know. You can open it any time from this email.`,
+      "info",
+      `${pet ? `${pet}'s` : "Your pet's"} profile`
+    );
+    e.button(`Open ${pet ? `${pet}'s` : "your pet's"} profile`, info.petProfileUrl);
+  }
+
   if (petSite) {
     e.callout(
       "A short walk before the appointment helps most dogs settle. Let us know about any matting, skin sensitivities or behaviour we should be aware of.",
@@ -358,6 +370,7 @@ export function confirmationToBusinessEmail(
   e.details(appointmentRows(info, pet, true));
   shopItemsCallout(e, info.customer, info.shopItems, true);
   if (message) e.callout(message, "info", "Message from the client");
+  if (info.petProfileUrl) e.paragraph(join("🐾 ", link(`Open ${pet || "the pet"}'s profile`, info.petProfileUrl), " (history, vaccines, owner's notes)"));
   if (info.deposit) {
     e.callout(
       `The client was sent your deposit link (${info.deposit.label}). Once it shows up in your payment app, mark it as paid in Clients.`,
@@ -412,6 +425,9 @@ export function reminderEmail(info: AppointmentInfo): Email {
   e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
   e.details(appointmentRows(info, "", false));
   shopItemsCallout(e, customer, info.shopItems, false);
+  if (petSite && info.petProfileUrl) {
+    e.paragraph(join("🐾 Anything changed since last time? ", link(`Update ${info.petName?.trim() ? `${info.petName.trim()}'s` : "your pet's"} profile`, info.petProfileUrl), "."));
+  }
 
   // Products the groomer recommends with this service (Shop, Pro).
   if (info.suggestedProducts?.length) {
@@ -919,5 +935,63 @@ export function invoiceEmail(info: {
   return {
     subject: clean(`Invoice from ${business} – ${total}`),
     ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+  };
+}
+
+/* =====================================================
+   Shared pet profile
+===================================================== */
+
+/* -> client, after a new pet's first booking is confirmed. */
+export function petProfileRequestEmail(info: {
+  customer: CustomerConfig;
+  clientName?: string;
+  petName: string;
+  prefilled: boolean;
+  profileUrl: string;
+}): Email {
+  const { customer } = info;
+  const business = customer.businessName || "your groomer";
+  const pet = info.petName.trim() || "your pet";
+  const e = new EmailBuilder(themeFor(customer), `Help ${business} get ready for ${pet}'s first groom.`);
+  e.heading(`Tell us about ${pet}`);
+  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  e.paragraph(
+    bold(
+      `Thanks for booking ${pet}'s first groom with **${business}**. A few details help us plan the right groom and keep ${pet} safe and comfortable.`
+    )
+  );
+  e.steps([
+    "Vaccination records and expiry dates",
+    "Your vet, and any health conditions or medications",
+    "Allergies, preferred cut, and anything else we should know",
+  ]);
+  if (info.prefilled) e.small("We've already filled in what you told us when booking, so you only need to add the rest.");
+  e.button(`Fill in ${pet}'s profile`, info.profileUrl);
+  e.small(`It takes about 2 minutes. You can come back and update it any time; ${business} sees the same profile.`);
+  return {
+    subject: clean(`Tell us about ${pet} before the first groom`),
+    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+  };
+}
+
+/* -> groomer, when the pet's owner changes the profile. */
+export function petProfileUpdatedEmail(info: {
+  customer: CustomerConfig;
+  petName: string;
+  clientEmail: string;
+  changes: string[];
+  profileUrl: string;
+  isNew: boolean;
+}): Email {
+  const e = new EmailBuilder(themeFor(info.customer), `${info.petName}'s owner ${info.isNew ? "filled in" : "updated"} the pet profile.`);
+  e.heading(`${info.petName}'s profile was ${info.isNew ? "filled in" : "updated"}`);
+  e.paragraph(bold(`**${info.clientEmail}** ${info.isNew ? "filled in" : "changed"} ${info.petName}'s profile:`));
+  e.callout(info.changes.slice(0, 30).join("\n"), "info", "What changed");
+  e.button("Open the profile", info.profileUrl);
+  e.small("Your private notes (difficulty, health issues, groom time) are never shown to the client.");
+  return {
+    subject: clean(`${info.petName}'s profile was ${info.isNew ? "filled in" : "updated"} by the owner`),
+    ...e.build({ footer: ["You're receiving this because a client updated their pet's profile on your SimpleBookMe site.", POWERED_BY] }),
   };
 }

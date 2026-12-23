@@ -25,7 +25,7 @@ import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 import NewPetCheck from "@/components/booking/NewPetCheck";
-import { rulesActive, type IntakeAnswers } from "@/app/lib/serviceRules";
+import type { IntakeAnswers } from "@/app/lib/serviceRules";
 
 type DirectBusinessContact = {
   businessName: string | null;
@@ -77,9 +77,9 @@ export default function BookingPage(props: HostConfigProps) {
   const [cleared, setCleared] = useState(false);
   // Shop items added on the Services page (?items=id:2,id2:1).
   const [shopSel, setShopSel] = useState<Record<string, number>>({});
-  // Service rules (pet grooming): passed the new-pet questions, with the
-  // answers (new pet) or null (returning pet).
-  const [petCheck, setPetCheck] = useState<{ done: boolean; answers: IntakeAnswers | null }>({ done: false, answers: null });
+  // Pet grooming: "first groom with us?" answered, plus the new pet's
+  // answers when Service rules are on.
+  const [petCheck, setPetCheck] = useState<{ done: boolean; answers: IntakeAnswers | null; firstVisit: boolean }>({ done: false, answers: null, firstVisit: false });
   useEffect(() => {
     setShopSel(parseSelection(new URLSearchParams(window.location.search).get("items")));
   }, []);
@@ -289,6 +289,8 @@ appointment_at: appointmentAt,
 
   // New pet's answers to the Service rules questions (checked again on the server).
   ...(petCheck.answers ? { pet_intake: petCheck.answers } : {}),
+  // First groom for this pet: the client is asked to fill in its profile once confirmed.
+  ...(petCheck.firstVisit ? { first_visit: true } : {}),
 
   // Shop items to bring to the visit (checked again on the server).
   shop_items: selectionParam(shopSel),
@@ -608,12 +610,12 @@ appointment_at: appointmentAt,
 
         <MobileBanner customer={customerConfig} />
 
-        {/* Service rules: new pets answer a few questions first. */}
-        {isPet && selectedService && rulesActive(customerConfig) && !petCheck.done ? (
+        {/* Pet grooming: first groom? (new pets answer the Service rules questions). */}
+        {isPet && selectedService && !petCheck.done ? (
           <NewPetCheck
             customer={customerConfig}
             service={selectedService}
-            onPass={(answers) => setPetCheck({ done: true, answers })}
+            onPass={(answers, firstVisit) => setPetCheck({ done: true, answers, firstVisit })}
           />
         ) : (
         <form

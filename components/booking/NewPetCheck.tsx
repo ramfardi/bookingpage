@@ -4,16 +4,18 @@ import { useState, type ReactNode } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
   AGES, COATS, MIXED, SPECIES, WEIGHTS,
-  answersComplete, askedQuestions, blockedServices, breedsFor,
+  answersComplete, askedQuestions, blockedServices, breedsFor, rulesActive,
   type IntakeAnswers,
 } from "@/app/lib/serviceRules";
 
 /*
- * Booking page, pet grooming sites with Service rules on: "Is this your
- * pet's first groom with us?" Returning pets go straight to the form. New
- * pets answer a few questions; if a picked service isn't allowed for them,
- * online booking stops and the client is asked to contact the groomer.
- * onPass(answers) with the answers (new pet) or null (returning pet).
+ * Booking page, every pet grooming site: "Is this your pet's first groom
+ * with us?" Returning pets go straight to the form. New pets get a
+ * "fill in the pet profile" email once the booking is confirmed; with
+ * Service rules on, they first answer a few questions, and if a picked
+ * service isn't allowed for them, online booking stops and the client is
+ * asked to contact the groomer.
+ * onPass(answers, firstVisit): answers only for new pets with rules on.
  */
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -50,7 +52,7 @@ export default function NewPetCheck({
 }: {
   customer: CustomerConfig;
   service: string; // the picked service(s), "A + B"
-  onPass: (answers: IntakeAnswers | null) => void;
+  onPass: (answers: IntakeAnswers | null, firstVisit: boolean) => void;
 }) {
   const cfg = customer.serviceRules;
   const asked = new Set(askedQuestions(cfg));
@@ -68,10 +70,10 @@ export default function NewPetCheck({
       <div className="mt-8 text-center">
         <p className="text-lg font-semibold text-gray-900">Is this your pet&apos;s first groom with us?</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => setStep("form")} className="rounded-2xl bg-indigo-600 px-5 py-4 text-base font-semibold text-white transition hover:bg-indigo-700">
+          <button type="button" onClick={() => (rulesActive(customer) ? setStep("form") : onPass(null, true))} className="rounded-2xl bg-indigo-600 px-5 py-4 text-base font-semibold text-white transition hover:bg-indigo-700">
             Yes, first time
           </button>
-          <button type="button" onClick={() => onPass(null)} className="rounded-2xl border border-gray-300 bg-white px-5 py-4 text-base font-semibold text-gray-900 transition hover:bg-gray-50">
+          <button type="button" onClick={() => onPass(null, false)} className="rounded-2xl border border-gray-300 bg-white px-5 py-4 text-base font-semibold text-gray-900 transition hover:bg-gray-50">
             No, we&apos;ve been before
           </button>
         </div>
@@ -111,7 +113,7 @@ export default function NewPetCheck({
   function next() {
     if (!complete) return;
     if (blockedServices(customer, service, a).length) setStep("blocked");
-    else onPass(a);
+    else onPass(a, true);
   }
 
   return (

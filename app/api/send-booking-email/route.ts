@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { petProfileUrl } from "@/app/lib/petProfileLinks";
 import { blockedServices, cleanAnswers, intakeSummary, rulesActive } from "@/app/lib/serviceRules";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -216,6 +217,7 @@ const {
   company,
   shop_items,
   pet_intake,
+  first_visit,
 } = body;
 
     /* =====================
@@ -742,6 +744,11 @@ const token = signToken({
   // Shop items the groomer brings to the visit.
   ...(shopItemLines.length ? { shop_items: shopItemLines } : {}),
 
+  // Pet grooming: first groom for this pet (profile email once confirmed),
+  // and its answers to the Service rules questions (go onto its profile).
+  ...(first_visit === true ? { first_visit: true } : {}),
+  ...(intake ? { pet_intake: intake } : {}),
+
   eventUID,
 });
 
@@ -991,6 +998,11 @@ if (quota.duplicate) {
       rescheduleUrl,
       deposit: activeDeposit(customer),
       travel,
+      // Returning pet: the groomer can open its shared profile.
+      petProfileUrl:
+        customer.templateId === "pet" && cleanPetName && first_visit !== true
+          ? petProfileUrl({ siteId: cleanCustomerKey, email: clientEmail, petName: cleanPetName, groomer: true })
+          : null,
     });
 
     const {

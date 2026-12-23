@@ -1,4 +1,5 @@
 import { trackEmailUsage } from "@/app/lib/emailUsage";
+import { petProfileUrl } from "@/app/lib/petProfileLinks";
 import { Resend } from "resend";
 import { Temporal } from "@js-temporal/polyfill";
 
@@ -489,6 +490,8 @@ function buildReminderEmail({
     deposit: activeDeposit(customer),
     depositPaid: Boolean(row.deposit_paid),
     cancelRequestUrl: cancelRequestUrl(row.site_id, row.event_uid),
+    petName: (row as { pet_name?: string | null }).pet_name || undefined,
+    petProfileUrl: customer.templateId === "pet" ? petProfileUrl({ siteId: row.site_id, eventUID: row.event_uid, groomer: false }) : null,
     shopItems: cleanLines((row as { shop_items?: unknown }).shop_items),
     suggestedProducts: reminderSuggestions(row, customer),
   });

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { petProfileUrl } from "@/app/lib/petProfileLinks";
 import { getSupabase } from "@/app/lib/supabase";
 import { cleanPetType, type PetType } from "@/app/lib/petType";
 import { cleanPhone } from "@/app/lib/phone";
@@ -61,6 +62,9 @@ export type ClientPet = {
   groom_minutes_at?: string | null;
   health_issues?: boolean;
   health_notes?: string | null;
+  // Shared pet profile (supabase/pet_profiles.sql)
+  owner_updated_at?: string | null;
+  profileUrl?: string;
 };
 
 export type PetDifficulty = "easy" | "medium" | "hard";
@@ -398,7 +402,11 @@ export async function getClient(siteId: string, email: string, customer: Custome
     name: p?.client_name || rows.find((r) => r.customer_name)?.customer_name || null,
     phone: p?.phone ?? null,
     notes: p?.notes ?? null,
-    pets: (check(pets, "pets") ?? []) as ClientPet[],
+    // Each pet's shared profile (groomer link), with what its owner added.
+    pets: ((check(pets, "pets") ?? []) as ClientPet[]).map((pet) => ({
+      ...pet,
+      profileUrl: petProfileUrl({ siteId, email: key, petName: pet.name, groomer: true }),
+    })),
     visits: rows.map(toVisit),
     stats: history,
     cancelled: (cancelledRows ?? []) as {

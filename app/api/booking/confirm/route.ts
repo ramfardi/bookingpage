@@ -1,5 +1,8 @@
 export const runtime = "nodejs";
 
+import { petProfileUrl } from "@/app/lib/petProfileLinks";
+import { applyIntakeToPet, sendPetProfileRequest } from "@/app/lib/petProfileServer";
+import { cleanAnswers } from "@/app/lib/serviceRules";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
@@ -997,15 +1000,20 @@ const rescheduleUrl =
       shopItems: cleanLines(data.shop_items),
     };
 
+    // Pet grooming: the shared pet profile, for the client and the groomer.
+    const petSite = customer.templateId === "pet";
+
     const clientConfirmation = confirmationToClientEmail({
       ...appointmentInfo,
       cancelRequestUrl: cancelRequestUrl(cleanSiteId, cleanEventUID),
+      petProfileUrl: petSite ? petProfileUrl({ siteId: cleanSiteId, eventUID: cleanEventUID, groomer: false }) : null,
     });
 
     const businessConfirmation = confirmationToBusinessEmail({
       ...appointmentInfo,
       googleCalendarUrl,
       cancelUrl,
+      petProfileUrl: petSite ? petProfileUrl({ siteId: cleanSiteId, eventUID: cleanEventUID, groomer: true }) : null,
     });
 
     const {
@@ -1315,6 +1323,25 @@ try {
     petName: String(data.pet_name || ""),
     petType: cleanPetType(data.pet_type),
   });
+  // Shared pet profile: the booking answers go onto it, and a first-time
+  // pet's owner is asked to fill in the rest (vaccines, vet, health...).
+  try {
+  const intake = cleanAnswers(data.pet_intake);
+  await applyIntakeToPet(String(data.siteId), String(data.customer_email).trim(), String(data.pet_name || ""), intake);
+  if (data.first_visit === true && customer.templateId === "pet") {
+    await sendPetProfileRequest({
+      siteId: String(data.siteId),
+      customer,
+      eventUID: String(data.eventUID),
+      clientEmail: String(data.customer_email).trim(),
+      clientName: String(data.customer_name || "").trim() || undefined,
+      petName: String(data.pet_name || ""),
+      prefilled: Boolean(intake),
+    });
+  }
+  } catch (profileError) {
+    console.error("Pet profile setup failed:", profileError);
+  }
   await recordAgreement({
     siteId: String(data.siteId),
     eventUID: String(data.eventUID),

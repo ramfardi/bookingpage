@@ -44,6 +44,8 @@ type ClientSummary = {
 type Pet = {
   id?: string;
   name: string;
+  profileUrl?: string; // shared pet profile (groomer link)
+  owner_updated_at?: string | null;
   breed: string | null;
   size: string | null;
   coat: string | null;
@@ -868,6 +870,16 @@ function PetCard({
             <p className="font-semibold">
               {pet.species === "cat" ? "🐱" : pet.species === "dog" ? "🐶" : "🐾"} {pet.name}
             </p>
+            {pet.profileUrl && (
+              <a href={pet.profileUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-block text-xs font-semibold text-indigo-700 hover:underline">
+                Full profile (shared with the owner) ↗
+              </a>
+            )}
+            {pet.owner_updated_at && (
+              <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                Owner updated {new Date(pet.owner_updated_at).toLocaleDateString()}
+              </span>
+            )}
             {records.length > 0 && (
               <ul className="mt-1 flex flex-wrap gap-1.5">
                 {records.map((v) => {

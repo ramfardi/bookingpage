@@ -24,6 +24,7 @@ const HIDDEN_ROUTES: RegExp[] = [
   /^\/activate(\/|$)/,
   /^\/product-activation(\/|$)/,
   /^\/(booking|gallery|schedule)(\/|$)/, // customer-site pages
+  /^\/pet-profile(\/|$)/, // a client's shared pet profile (from booking emails)
 ];
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
