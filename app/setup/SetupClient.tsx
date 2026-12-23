@@ -401,6 +401,11 @@ const [petQuote, setPetQuote] =
   // Pet grooming: how the groomer gets paid (app/lib/payMethods.ts).
   const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
   const [payError, setPayError] = useState("");
+  // Came from the Pro Plus card (?plan=proplus): offer "Activate Pro Plus" at the end.
+  const [wantsProPlus, setWantsProPlus] = useState(false);
+  useEffect(() => {
+    setWantsProPlus(new URLSearchParams(window.location.search).get("plan") === "proplus");
+  }, []);
 
   // Grooming policy (pet grooming): on by default with our template.
   const [agreement, setAgreement] = useState<NonNullable<CustomerConfig["agreement"]>>({
@@ -1442,6 +1447,7 @@ if (createdSiteId && createdSubdomain) {
       editUrl={editUrl}
       ownerEmail={form.email.trim()}
       pet={templateId === "pet"}
+      proPlus={templateId === "pet" && wantsProPlus && createdEditToken ? { siteId: createdSiteId, editToken: createdEditToken } : null}
     />
   );
 }

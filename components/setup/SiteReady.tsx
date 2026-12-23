@@ -1,5 +1,7 @@
 "use client";
 
+import CanadaFlag from "@/components/CanadaFlag";
+import ProPlusRequestButton from "@/components/billing/ProPlusRequestButton";
 import { useState } from "react";
 
 import { PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
@@ -15,12 +17,14 @@ export default function SiteReady({
   editUrl,
   ownerEmail,
   pet,
+  proPlus = null,
 }: {
   businessName: string;
   publicUrl: string;
   editUrl: string;
   ownerEmail: string;
   pet: boolean;
+  proPlus?: { siteId: string; editToken: string } | null; // came from the Pro Plus card
 }) {
   const [copied, setCopied] = useState(false);
   const host = publicUrl.replace(/^https?:\/\//, "");
@@ -133,6 +137,20 @@ export default function SiteReady({
                 more. No card needed. After the trial, plans start at {formatPlanPrice(PET_PLANS.basic)}/month (Pro{" "}
                 {formatPlanPrice(PET_PLANS.pro)}). Choose one anytime from <strong>Billing</strong> in your editor.
               </p>
+            </div>
+          )}
+
+          {/* Pro Plus (came from the Pro Plus card): ask us to switch it on */}
+          {pet && proPlus && (
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-sm text-indigo-950">
+              <p className="flex items-center gap-2 font-semibold">
+                <CanadaFlag className="h-2.5 w-5 rounded-[2px] ring-1 ring-indigo-200" /> Want automatic text reminders? Activate Pro Plus
+              </p>
+              <p className="mt-1">
+                Clients who tick &quot;Text me a reminder&quot; get a text the day before their groom, sent for you. For grooming
+                businesses in Canada. Tap the button and we&apos;ll switch it on for you.
+              </p>
+              <ProPlusRequestButton siteId={proPlus.siteId} editToken={proPlus.editToken} className="mt-3 max-w-xs" />
             </div>
           )}
 

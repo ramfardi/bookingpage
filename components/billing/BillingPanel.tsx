@@ -1,5 +1,6 @@
 "use client";
 
+import ProPlusRequestButton from "./ProPlusRequestButton";
 import CanadaFlag from "@/components/CanadaFlag";
 import { useCallback, useEffect, useState } from "react";
 
@@ -160,7 +161,14 @@ export default function BillingPanel({
               compact
               current={subscribed ? ent.plan : null}
               action={(plan) =>
-                plan === "proplus" && !inCanada && ent.plan !== "proplus" ? (
+                plan === "proplus" && ent.proPlusUntil ? (
+                  <span className="block rounded-xl bg-emerald-50 px-5 py-3 text-center text-sm font-semibold text-emerald-800">
+                    ✓ Active until {new Date(ent.proPlusUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                  </span>
+                ) : plan === "proplus" && inCanada && ent.plan !== "proplus" ? (
+                  // Pro Plus is switched on by hand: send us a request.
+                  <ProPlusRequestButton siteId={siteId} editToken={editToken} />
+                ) : plan === "proplus" && !inCanada && ent.plan !== "proplus" ? (
                   <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-500">
                     <CanadaFlag className="mr-1.5 h-2.5 w-5 rounded-[2px]" />Available in Canada only
                   </span>

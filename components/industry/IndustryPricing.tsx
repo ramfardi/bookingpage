@@ -138,14 +138,14 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
           <PlanCards
             action={(key) => (
               <Link
-                href={setupHref(industry)}
+                href={key === "proplus" ? `${setupHref(industry)}&plan=proplus` : setupHref(industry)}
                 className={`block rounded-xl px-6 py-4 text-center font-semibold transition ${
                   key === "pro"
                     ? `text-white ${accent.bg} ${accent.bgHover}`
                     : `border ${accent.border} ${accent.text} hover:bg-teal-50`
                 }`}
               >
-                {key === "proplus" ? `Start with a ${plan.trialDays}-day Pro trial` : `Start ${plan.trialDays}-day free trial`}
+                {key === "proplus" ? "Set up, then activate Pro Plus" : `Start ${plan.trialDays}-day free trial`}
               </Link>
             )}
           />
