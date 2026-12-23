@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 
+import { allowsCardOnline } from "@/app/lib/payMethods";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
@@ -95,7 +96,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
       ]);
       return NextResponse.json(
         {
-          chargesEnabled: Boolean(account?.charges_enabled),
+          // Pay link / QR only if the groomer takes card payments online.
+          chargesEnabled: allowsCardOnline(customer) && Boolean(account?.charges_enabled),
           currency: account?.currency ?? "usd",
           suggestedCents: visitAmountCents(customer, row),
           payments: payments.get(eventUID) ?? [],
@@ -108,6 +110,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
     }
 
     if (action === "request") {
+      if (!allowsCardOnline(customer)) {
+        return NextResponse.json(
+          { error: "Turn on \"Card online with SimpleBookMe\" in Booking & payments → How you get paid first." },
+          { status: 400, headers: noStore }
+        );
+      }
       const account = await refreshAccount(siteId);
       if (!account?.charges_enabled) {
         return NextResponse.json({ error: "Connect your Stripe account in Billing first." }, { status: 400, headers: noStore });

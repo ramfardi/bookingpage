@@ -1,5 +1,7 @@
 "use client";
 
+import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
+import { cleanMethods } from "@/app/lib/payMethods";
 import { useEffect, useRef, useState } from "react";
 import { templates } from "@/app/templates";
 import { petGrooming, type TemplateService } from "@/app/templates/pet/grooming";
@@ -396,6 +398,9 @@ const [petQuote, setPetQuote] =
 
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
+  // Pet grooming: how the groomer gets paid (app/lib/payMethods.ts).
+  const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
+  const [payError, setPayError] = useState("");
 
   // Grooming policy (pet grooming): on by default with our template.
   const [agreement, setAgreement] = useState<NonNullable<CustomerConfig["agreement"]>>({
@@ -430,7 +435,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile,
+    petQuote, deposit, agreement, mobile, payments,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -460,6 +465,7 @@ const [petQuote, setPetQuote] =
     if (d.rebookReminder) setRebookReminder(d.rebookReminder);
     if (d.petQuote) setPetQuote(d.petQuote);
     if (d.deposit) setDeposit(d.deposit);
+    if (d.payments && typeof d.payments === "object") setPayments(d.payments);
     if (d.agreement) setAgreement(d.agreement);
     if (d.mobile) setMobile(d.mobile);
     if (d.step && STEPS.includes(d.step)) setStep(d.step);
@@ -1110,6 +1116,16 @@ heroImage,
       : {}),
     deposit,
     ...(templateId === "pet" && agreement.enabled ? { agreement } : {}),
+    // How the groomer gets paid: only online methods give clients a Pay link.
+    ...(templateId === "pet" && cleanMethods(payments.methods)?.length
+      ? {
+          payments: {
+            methods: cleanMethods(payments.methods),
+            ...(cleanMethods(payments.methods)!.includes("link") && payments.invoiceLink?.trim() ? { invoiceLink: payments.invoiceLink.trim() } : {}),
+            ...(cleanMethods(payments.methods)!.includes("etransfer") && payments.etransferTo?.trim() ? { etransferTo: payments.etransferTo.trim().slice(0, 120) } : {}),
+          },
+        }
+      : {}),
     schedule,
     testimonials,
     contact,
@@ -1387,7 +1403,25 @@ async function handleActivate() {
   }
 
   function nextStep() {
+    // Pet grooming: "How do you get paid?" must be answered.
+    if (step === "booking" && templateId === "pet") {
+      const msg = payMethodsProblem();
+      setPayError(msg);
+      if (msg) {
+        document.getElementById("pay-methods")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
     setStep(steps[steps.indexOf(step) + 1]);
+  }
+
+  function payMethodsProblem(): string {
+    const m = cleanMethods(payments.methods) ?? [];
+    if (!m.length) return "Please choose at least one way clients can pay you.";
+    if (m.includes("link") && !/^https:\/\/\S+\.\S+/.test(payments.invoiceLink?.trim() ?? "")) {
+      return "Add your payment link (starting with https://), or untick \"My own payment link\".";
+    }
+    return "";
   }
 
   function prevStep() {
@@ -2334,6 +2368,21 @@ if (createdSiteId && createdSubdomain) {
 			</div>
 		  )}
 		</div>
+
+		{/* ---------------- HOW YOU GET PAID (pet grooming) ---------------- */}
+		{templateId === "pet" && (
+		  <div id="pay-methods" className="space-y-4 border-t pt-8">
+			<PayMethodsPicker
+			  payments={payments}
+			  where="setup"
+			  error={payError}
+			  onChange={(next) => {
+				setPayments(next);
+				if (payError) setPayError("");
+			  }}
+			/>
+		  </div>
+		)}
 
 		{/* ---------------- PET GROOMING ---------------- */}
 		{templateId === "pet" && (

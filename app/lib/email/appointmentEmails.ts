@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { paymentSummary } from "@/app/lib/payMethods";
 import type { ActiveDeposit } from "@/app/lib/deposit";
 import { formatDuration } from "@/app/lib/bookingSlots";
 import { PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
@@ -296,6 +297,9 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
   e.details(appointmentRows(info, pet, false));
   shopItemsCallout(e, customer, info.shopItems, false);
   if (message) e.callout(message, "info", "Your message");
+  // How the groomer takes payment (only the methods they chose).
+  const paySummary = petSite ? paymentSummary(customer) : null;
+  if (paySummary) e.small(`💳 How to pay: ${paySummary}.`);
 
   if (info.travel) {
     e.callout(

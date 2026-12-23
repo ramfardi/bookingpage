@@ -37,6 +37,7 @@ import {
 import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
 import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
+import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
 
@@ -1659,6 +1660,9 @@ const galleryImages = (
   <section className="mb-8">
     <EditorBlock id="booking" keywords={BLOCK_KEYWORDS.booking} shown={shown("booking", "booking")}>
     <h3 className="font-medium mb-3">Booking &amp; payments</h3>
+    <div className="mb-6 rounded-2xl border bg-white p-4">
+      <PayMethodsPicker payments={customer.payments} onChange={(payments) => setCustomer({ ...customer, payments })} />
+    </div>
     <PetGroomingSettings
       rebookReminder={customer.rebookReminder}
       onRebookReminderChange={(rebookReminder) =>
@@ -3033,7 +3037,7 @@ const BLOCK_KEYWORDS = {
   hero: "hero header headline title banner background cover image photo picture subheader subtitle animation animate typing top of page",
   services: "services prices pricing price list menu packages package duration time length description photo picture sale discount percent off",
   quote: "instant quote ask the groomer question message enquiry inquiry",
-  booking: "my day morning email offline no signal today daily schedule phone pin dead zone booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
+  booking: "how you get paid payment methods cash card machine reader terminal e-transfer etransfer interac paypal payment link my day morning email offline no signal today daily schedule phone pin dead zone booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",

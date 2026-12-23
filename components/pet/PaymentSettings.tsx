@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanMethods } from "@/app/lib/payMethods";
 import { useCallback, useEffect, useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -33,6 +34,10 @@ export default function PaymentSettings({
   onUpgrade?: () => void;
 }) {
   const p: Payments = payments ?? {};
+  // "How you get paid" (PayMethodsPicker): Stripe only with "Card online";
+  // the own-link field lives in the picker once methods are chosen.
+  const methods = cleanMethods(p.methods);
+  const showStripe = !methods || methods.includes("card_online");
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -84,11 +89,11 @@ export default function PaymentSettings({
   return (
     <div className="space-y-3 rounded-2xl border bg-white p-4">
       <div>
-        <h3 className="font-semibold">Card payments &amp; tips</h3>
+        <h3 className="font-semibold">{showStripe ? "Card payments, invoices & taxes" : "Invoices & taxes"}</h3>
         <p className="mt-1 text-sm text-gray-500">
-          Get paid by card after each visit: email a pay link or show a QR code, and clients can add a tip. Optional:
-          clients save a card when booking so you can charge a no-show fee. Money goes straight to your own Stripe
-          account; SimpleBookMe takes no cut.
+          {showStripe
+            ? "Get paid by card after each visit: email a pay link or show a QR code, and clients can add a tip. Optional: clients save a card when booking so you can charge a no-show fee. Money goes straight to your own Stripe account; SimpleBookMe takes no cut."
+            : "Review and send an invoice after each visit. It shows the total and the ways to pay you chose above. To take card payments online, tick \"Card online with SimpleBookMe\" above."}
         </p>
       </div>
 
@@ -103,6 +108,7 @@ export default function PaymentSettings({
         </div>
       ) : (
         <>
+          {showStripe && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div className="text-sm">
               {!status ? (
@@ -126,8 +132,9 @@ export default function PaymentSettings({
               </button>
             )}
           </div>
+          )}
 
-          {status?.chargesEnabled && (
+          {showStripe && status?.chargesEnabled && (
             <div className="space-y-2">
               <label className="flex items-start gap-3 text-sm">
                 <input type="checkbox" className="mt-0.5" checked={Boolean(p.cardOnFile)} onChange={(e) => onChange({ ...p, cardOnFile: e.target.checked })} />
@@ -168,7 +175,7 @@ export default function PaymentSettings({
                 </span>
               </span>
             </label>
-            {!status?.chargesEnabled && (
+            {!methods && !status?.chargesEnabled && (
               <div>
                 <span className="mb-1 block text-xs font-medium text-gray-600">Your payment link (used while Stripe isn&apos;t connected)</span>
                 <input
@@ -182,7 +189,9 @@ export default function PaymentSettings({
               </div>
             )}
             <div>
-              <span className="mb-1 block text-xs font-medium text-gray-600">Other ways to pay (optional, shown on invoices)</span>
+              <span className="mb-1 block text-xs font-medium text-gray-600">
+                {methods ? "Extra payment note (optional, shown on invoices)" : "Other ways to pay (optional, shown on invoices)"}
+              </span>
               <textarea
                 className={input}
                 rows={2}

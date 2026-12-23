@@ -160,6 +160,9 @@ instantQuote?: {
     invoiceEmail?: boolean;
     invoiceLink?: string;
     payInstructions?: string; // e.g. "Interac e-Transfer to pay@happypaws.ca"
+    // How the groomer gets paid (app/lib/payMethods.ts). Unset: old sites, everything as before.
+    methods?: import("./payMethods").PayMethod[];
+    etransferTo?: string; // e-Transfer email or phone
     // Sales taxes added to invoices, e.g. [{ name: "GST", rate: 5 }] (app/lib/taxes.ts).
     taxes?: { name: string; rate: number }[];
   };

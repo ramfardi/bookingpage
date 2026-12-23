@@ -174,12 +174,17 @@ export default function InvoiceEditor({
         {payWith ? (
           <>
             <strong>How the client pays:</strong> {payWith}
-            {instructions && <span className="mt-1 block whitespace-pre-line text-gray-600">Plus: {instructions}</span>}
+            {instructions && (
+              <span className="mt-1 block whitespace-pre-line text-gray-600">
+                {payWith.startsWith("No payment link") ? "" : "Other ways to pay: "}
+                {instructions}
+              </span>
+            )}
           </>
         ) : (
           <>
-            <strong>No payment method yet.</strong> Connect Stripe, or add your payment link or instructions, in your
-            editor under Pet grooming tools → Card payments. You can still save this invoice.
+            <strong>No payment method yet.</strong> In your editor, open Booking &amp; payments → How you get paid and
+            choose how clients pay you. You can still save this invoice.
           </>
         )}
       </div>

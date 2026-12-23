@@ -63,14 +63,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ token:
           clientEmail={String(row.customer_email)}
           payWith={
             stripe
-              ? "Your Stripe pay page: exact total, tips, marked paid automatically."
+              ? "A Pay button to your Stripe pay page: exact total, tips, marked paid automatically."
               : ownLink
-                ? `Your payment link (${ownLink.replace(/^https:\/\//, "")})${/paypal\.me/i.test(ownLink) ? " with the exact amount" : "; the email asks the client to enter the total"}.`
+                ? `A Pay button to your payment link (${ownLink.replace(/^https:\/\//, "")})${/paypal\.me/i.test(ownLink) ? " with the exact amount" : "; the email asks the client to enter the total"}.`
                 : instructions
-                  ? "Your payment instructions."
+                  ? "No payment link (you didn't choose an online method). The invoice tells them how to pay:"
                   : null
           }
-          instructions={!stripe ? instructions : null}
+          instructions={instructions}
         />
       </div>
     </main>

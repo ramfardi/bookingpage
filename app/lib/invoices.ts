@@ -1,4 +1,5 @@
 import { trackEmailUsage } from "@/app/lib/emailUsage";
+import { allowsCardOnline, allowsOwnLink, howToPay } from "@/app/lib/payMethods";
 import "server-only";
 
 import { Resend } from "resend";
@@ -157,11 +158,12 @@ export async function loadInvoicePage(token: string) {
     row,
     invoice,
     items: invoice?.items?.length ? invoice.items : defaultItems(customer, row),
-    stripe: Boolean(account?.charges_enabled),
+    // Only the payment methods the groomer chose (app/lib/payMethods.ts).
+    stripe: allowsCardOnline(customer) && Boolean(account?.charges_enabled),
     currency: account?.currency ?? "usd",
     taxes: cleanTaxes(customer.payments?.taxes),
-    ownLink: ownerPaymentLink(customer),
-    instructions: customer.payments?.payInstructions?.trim() || null,
+    ownLink: allowsOwnLink(customer) ? ownerPaymentLink(customer) : null,
+    instructions: howToPay(customer),
   };
 }
 
@@ -203,18 +205,21 @@ export async function saveInvoice(token: string, input: { items: unknown; note: 
   let payUrl: string | null = null;
   let method: Invoice["method"] = null;
   let paymentId: string | null = null;
-  if (account?.charges_enabled && total >= 100) {
+  // A Pay link only for the online methods the groomer chose: Stripe with
+  // "Card online", their own link with "My own payment link". Cash, card
+  // reader and e-Transfer are written out as "How to pay" instead.
+  if (allowsCardOnline(customer) && account?.charges_enabled && total >= 100) {
     const req = await createPaymentRequest(t.siteId, t.eventUID, total, currency);
     payUrl = req.url;
     paymentId = req.id;
     method = "stripe";
-  } else {
+  } else if (allowsOwnLink(customer)) {
     payUrl = ownLinkFor(ownerPaymentLink(customer), total);
-    method = "link";
+    method = payUrl ? "link" : null;
   }
-  const instructions = customer.payments?.payInstructions?.trim() || null;
+  const instructions = howToPay(customer);
   if (!payUrl && !instructions && total > 0) {
-    throw new Error("Add your payment link or payment instructions (Pet grooming tools → Card payments) first.");
+    throw new Error("Choose how you get paid (Booking & payments → How you get paid) first.");
   }
 
   const email = invoiceEmail({
@@ -227,7 +232,7 @@ export async function saveInvoice(token: string, input: { items: unknown; note: 
     currency,
     note,
     payUrl,
-    instructions: method === "link" ? instructions : null,
+    instructions,
     exactAmountInLink: method === "stripe" || Boolean(payUrl && /paypal\.me/i.test(payUrl)),
   });
   const sender = (customer.businessName || "Your groomer").replace(/[\r\n"<>]/g, " ").trim().slice(0, 60) || "Your groomer";
