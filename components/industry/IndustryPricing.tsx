@@ -145,7 +145,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
                     : `border ${accent.border} ${accent.text} hover:bg-teal-50`
                 }`}
               >
-                Start {plan.trialDays}-day free trial
+                {key === "proplus" ? `Start with a ${plan.trialDays}-day Pro trial` : `Start ${plan.trialDays}-day free trial`}
               </Link>
             )}
           />

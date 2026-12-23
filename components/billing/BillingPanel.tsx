@@ -1,5 +1,6 @@
 "use client";
 
+import CanadaFlag from "@/components/CanadaFlag";
 import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
@@ -161,7 +162,7 @@ export default function BillingPanel({
               action={(plan) =>
                 plan === "proplus" && !inCanada && ent.plan !== "proplus" ? (
                   <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-500">
-                    🇨🇦 Available in Canada only
+                    <CanadaFlag className="mr-1.5 h-2.5 w-5 rounded-[2px]" />Available in Canada only
                   </span>
                 ) : subscribed ? (
                   ent.plan === plan ? (
