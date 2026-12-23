@@ -39,6 +39,7 @@ import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
+import MarketingStudio from "@/components/pet/MarketingStudio";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
 
@@ -1783,6 +1784,12 @@ const galleryImages = (
     </section>
   </EditorBlock>
 )}
+{customer.templateId === "pet" && siteId && (
+  <EditorBlock id="marketing" keywords={BLOCK_KEYWORDS.marketing} shown={shown("marketing", "marketing")}>
+    {/* -------- MARKETING: Instagram posts from the site's own data -------- */}
+    <MarketingStudio siteId={siteId} customer={customer} hasPro={hasPro} />
+  </EditorBlock>
+)}
 {customer.templateId === "pet" && (
   <EditorBlock id="rules" keywords={BLOCK_KEYWORDS.rules} shown={shown("rules", "rules")}>
     {/* -------- SERVICE RULES (new-pet questions, who can book what) -------- */}
@@ -3067,7 +3074,7 @@ const galleryImages = (
    Editor tabs + search
 ===================================================== */
 
-type EditorTab = "branding" | "hero" | "services" | "booking" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+type EditorTab = "branding" | "hero" | "services" | "booking" | "rules" | "marketing" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
 
 type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
 
@@ -3077,6 +3084,7 @@ const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean }
   { id: "services", label: "Services & prices", icon: "🏷️" },
   { id: "booking", label: "Booking & payments", icon: "💳", pet: true },
   { id: "rules", label: "Service rules", icon: "🐾", pet: true },
+  { id: "marketing", label: "Marketing", icon: "📣", pet: true },
   { id: "mobile", label: "Mobile & area", icon: "📍", pet: true },
   { id: "shop", label: "Shop", icon: "🛍", pet: true },
   { id: "about", label: "About", icon: "👋" },
@@ -3093,6 +3101,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   services: ["services", "quote"],
   booking: ["booking"],
   rules: ["rules"],
+  marketing: ["marketing"],
   mobile: ["mobile"],
   shop: ["shop"],
   about: ["about", "amenities", "faq"],
@@ -3112,6 +3121,7 @@ const BLOCK_KEYWORDS = {
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",
+  marketing: "marketing instagram post story image sale discount promo promotion flyer open spots availability price list caption hashtags share social",
   rules: "service rules new pet first time questions breed weight size coat matted matting puppy kitten senior age aggressive bite biting anxiety behaviour behavior dog cat allow block restrict",
   faq: "faq questions answers frequently asked q&a help",
   amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",
