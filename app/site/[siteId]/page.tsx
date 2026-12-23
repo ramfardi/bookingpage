@@ -36,6 +36,7 @@ import {
 } from "@/app/lib/bookingSlots";
 import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
 import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
+import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
 
@@ -1695,6 +1696,17 @@ const galleryImages = (
         />
       </div>
     )}
+    {siteId && (
+      <DayPlanSettings
+        siteId={siteId}
+        dayPlan={customer.dayPlan}
+        timeZone={customer.timeZone?.trim() || undefined}
+        notifyEmail={customer.email?.bookingNotifications?.trim() || undefined}
+        onChange={(dayPlan) => setCustomer({ ...customer, dayPlan })}
+        locked={!hasPro}
+        onUpgrade={() => setBillingOpen(true)}
+      />
+    )}
     </EditorBlock>
     <EditorBlock id="mobile" keywords={BLOCK_KEYWORDS.mobile} shown={shown("mobile", "mobile")}>
     <h3 className="font-medium mb-3">Mobile service &amp; area</h3>
@@ -3021,7 +3033,7 @@ const BLOCK_KEYWORDS = {
   hero: "hero header headline title banner background cover image photo picture subheader subtitle animation animate typing top of page",
   services: "services prices pricing price list menu packages package duration time length description photo picture sale discount percent off",
   quote: "instant quote ask the groomer question message enquiry inquiry",
-  booking: "booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
+  booking: "my day morning email offline no signal today daily schedule phone pin dead zone booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",

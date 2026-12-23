@@ -47,7 +47,7 @@ export default function SalesNavbar() {
    * Never render SalesNavbar on client / preview routes
    * -------------------------------------------------- */
   // Shared pet profile: the client sees their groomer's page, not our menu.
-  if (pathname.startsWith("/site/") || pathname.startsWith("/pet-profile")) {
+  if (pathname.startsWith("/site/") || pathname.startsWith("/pet-profile") || pathname.startsWith("/today/")) {
     return null;
   }
 

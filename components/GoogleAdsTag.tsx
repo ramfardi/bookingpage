@@ -19,6 +19,8 @@ const PRIVATE_ROUTES: RegExp[] = [
   /^\/(availability|pricing_page|cleaning\/quote-gen)\/[^/]+\/edit\/?$/, // edit links
   /^\/activate(\/|$)/,
   /^\/product-activation(\/|$)/,
+  /^\/pet-profile(\/|$)/, // a client's pet profile (private data)
+  /^\/today(\/|$)/, // the groomer's day, saved offline (private data)
 ];
 
 /*

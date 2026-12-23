@@ -995,3 +995,58 @@ export function petProfileUpdatedEmail(info: {
     ...e.build({ footer: ["You're receiving this because a client updated their pet's profile on your SimpleBookMe site.", POWERED_BY] }),
   };
 }
+
+/* =====================================================
+   "My day" morning email -> groomer (Pro, opt-in)
+===================================================== */
+
+export function dayPlanEmail(info: {
+  customer: CustomerConfig;
+  date: string; // YYYY-MM-DD
+  preparedAt: string; // "9:00 PM yesterday"
+  visits: import("@/app/lib/dayPlan").DayVisit[];
+  todayUrl: string | null; // offline Today screen, when it's on
+  settingsNote: string;
+}): Email {
+  const { customer, visits } = info;
+  const n = visits.length;
+  const day = formatDate(info.date);
+  const e = new EmailBuilder(themeFor(customer), `${n} visit${n === 1 ? "" : "s"} today, first at ${formatTime(visits[0]?.time ?? "")}.`);
+  e.heading(`Your day: ${day}`);
+  e.paragraph(`${n} visit${n === 1 ? "" : "s"}, prepared ${info.preparedAt}. Keep this email: it opens even without signal.`);
+  if (info.todayUrl) e.paragraph(join("For bookings or changes after that, ", link("open Today", info.todayUrl), "."));
+
+  visits.forEach((v, i) => {
+    e.divider();
+    e.subheading(`${i + 1}. ${formatTime(v.time)}–${formatTime(v.endTime)} · ${v.petName || "Pet"}${v.clientName ? ` (${v.clientName})` : ""}`);
+    const p = v.pet;
+    e.details([
+      ["Service", v.service],
+      ["Phone", v.phone ? formatPhone(v.phone) : null],
+      ["Address", v.location],
+      ["Pet", [v.petType === "cat" ? "Cat" : v.petType === "dog" ? "Dog" : null, p.breed, p.size, p.coat].filter(Boolean).join(" · ") || null],
+      ["Preferred cut", p.preferredCut],
+      ["Allergies", p.allergies],
+      ["Health", [p.medical, p.medications && `Medications: ${p.medications}`].filter(Boolean).join(" · ") || null],
+      ["Behaviour", p.behaviour],
+      ["Vet", p.vet],
+      ["Total", v.total ? `${v.total}${v.depositPaid ? " (deposit paid)" : ""}` : null],
+      ["Bring", v.shopItems.join(", ") || null],
+    ]);
+    if (v.location && v.mapsUrl) e.paragraph(link("Open in Maps", v.mapsUrl));
+    if (v.vaccineAlert) e.callout(v.vaccineAlert, "warning");
+    if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", "Your notes");
+    if (p.ownerNotes) e.callout(p.ownerNotes, "info", "From the owner");
+    if (v.message) e.callout(v.message, "info", "Booking message");
+  });
+
+  e.divider();
+  e.small(
+    "Tip: download your area in Google Maps or Apple Maps once, so directions also work without signal. Phone calls and texts work with just cell signal."
+  );
+  e.small(info.settingsNote);
+  return {
+    subject: clean(`Your day: ${n} visit${n === 1 ? "" : "s"} on ${day}`),
+    ...e.build({ footer: ["You're receiving this because you turned on the morning email in your SimpleBookMe editor.", POWERED_BY] }),
+  };
+}

@@ -10,6 +10,7 @@ import { extendAllSeries } from "@/app/lib/recurring";
 import { getSupabase } from "@/app/lib/supabase";
 import { scheduleDueSmsReminders } from "@/app/lib/sms";
 import { settleOverdueRoutePlans } from "@/app/lib/routeProposals";
+import { scheduleDayPlanEmails } from "@/app/lib/dayPlanEmails";
 
 const supabase = getSupabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -210,8 +211,22 @@ export async function GET(request: Request) {
     routePlans = { error: error instanceof Error ? error.message : String(error) };
   }
 
+  /*
+   * "My day" morning emails (Pro, opt-in): tomorrow morning's visits,
+   * scheduled for each groomer's chosen hour. Isolated too.
+   */
+  let dayPlans: Awaited<ReturnType<typeof scheduleDayPlanEmails>> | { error: string } = { error: "not run" };
+
+  try {
+    dayPlans = await scheduleDayPlanEmails(now.getTime());
+  } catch (error) {
+    console.error("Daily day plan email error:", error);
+    dayPlans = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
+    dayPlans,
     sms,
     routePlans,
     trial,

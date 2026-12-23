@@ -170,6 +170,13 @@ instantQuote?: {
   // Pet grooming (templateId "pet"), see app/lib/petGrooming.ts.
   rebookReminder?: RebookReminderConfig;
   petQuote?: PetQuoteConfig;
+  // Pet grooming (Pro): "My day" morning email + offline Today screen (app/lib/dayPlan.ts).
+  dayPlan?: {
+    morningEmail?: boolean; // email the day's visits every morning (default off)
+    emailHour?: number; // local hour to send it, 5–9 (default 6)
+    emailPrivateNotes?: boolean; // include difficulty / health / private notes (default on)
+    offline?: boolean; // allow saving the day on the groomer's phones (default off)
+  };
   // Pet grooming: questions for new pets + which services they may book online (app/lib/serviceRules.ts).
   serviceRules?: import("./serviceRules").ServiceRulesConfig;
   // Pet grooming (Pro, optional): products clients can add to a visit (app/lib/shop.ts).
