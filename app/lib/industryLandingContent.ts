@@ -191,7 +191,7 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
     meta: {
       title: "Dog Grooming Software for Mobile Groomers | SimpleBookMe",
       description:
-        "Dog grooming software for mobile groomers: online booking, rebook reminders, route optimization, pet profiles and invoices",
+        "Grooming software with online booking, reminders, pet profiles, invoices, a shop, route optimization and offline mode",
       keywords: [
         "dog grooming software",
         "pet grooming software",
@@ -208,9 +208,13 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         "dog groomer website builder",
         "pet grooming online booking",
         "home dog grooming business software",
+        "mobile grooming app offline",
+        "dog grooming software that works offline",
+        "pet grooming shop software",
+        "mobile groomer fuel saving route planner",
       ],
       ogDescription:
-        "Online booking, rebook reminders, route optimization, pet profiles, invoices and a shop, on your own grooming website. Built for mobile and home-based dog groomers.",
+        "Online booking, reminders, pet profiles, invoices and a shop on your own grooming website, plus route optimization and offline mode for mobile groomers.",
       ogImage: "/images/pet/og-pet-grooming.jpg",
     },
     badge: "for groomers",

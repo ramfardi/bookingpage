@@ -30,6 +30,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const f = featurePage((await params).slug);
   if (!f) return {};
   const url = `https://simplebookme.com${featureHref(f.slug)}`;
+  // Its own share image if there is one, else the pet grooming one.
+  const og = existsSync(path.join(process.cwd(), "public", "images", "pet", `og-${f.slug}.jpg`))
+    ? `https://simplebookme.com/images/pet/og-${f.slug}.jpg`
+    : "https://simplebookme.com/images/pet/og-pet-grooming.jpg";
   return {
     title: f.meta.title,
     description: f.meta.description,
@@ -40,13 +44,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url,
       siteName: "SimpleBookMe",
       type: "website",
-      images: [{ url: `https://simplebookme.com/images/pet/og-${f.slug}.jpg`, width: 1200, height: 630, alt: f.title }],
+      images: [{ url: og, width: 1200, height: 630, alt: f.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: f.meta.title,
       description: f.meta.description,
-      images: [`https://simplebookme.com/images/pet/og-${f.slug}.jpg`],
+      images: [og],
     },
     robots: { index: true, follow: true },
   };
@@ -169,7 +173,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
         </div>
       </section>
 
-      {/* The other five */}
+      {/* The other features */}
       <section className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <h2 className="text-center text-3xl font-bold tracking-tight">More for your grooming business</h2>

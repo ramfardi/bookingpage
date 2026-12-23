@@ -23,7 +23,7 @@ export function petSoftwareSchema() {
     url: `${BASE}/pet-grooming`,
     image: `${BASE}/images/pet/og-pet-grooming.jpg`,
     description:
-      "Dog grooming software for mobile and home-based groomers: online booking, rebook reminders, route optimization, client and pet profiles, payments, invoices and a shop.",
+      "Dog grooming software for mobile and home-based groomers: online booking, rebook reminders, client and pet profiles, payments, invoices, a shop, route optimization to save fuel, and an offline mode that keeps the day on the groomer's phone without signal.",
     featureList: PET_FEATURE_PAGES.map((f) => f.title),
     offers: keys.map((key) => {
       const plan = PET_PLANS[key];

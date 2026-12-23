@@ -4,9 +4,13 @@ import FeatureIcon from "@/components/pet/marketing/FeatureIcon";
 import { PET_FEATURE_PAGES, featureHref, type PetFeaturePage } from "@/app/lib/petFeaturePages";
 
 /*
- * /pet-grooming: the six headline features as cards, each with a
- * "Learn more" link to its own page.
+ * /pet-grooming: the six headline features as cards, then "For mobile
+ * groomers" (route optimization, offline mode), each with a "Learn more"
+ * link to its own page.
  */
+
+const MAIN = PET_FEATURE_PAGES.filter((f) => !f.group);
+const MOBILE = PET_FEATURE_PAGES.filter((f) => f.group === "mobile");
 
 export function FeatureCard({ f, compact = false }: { f: PetFeaturePage; compact?: boolean }) {
   return (
@@ -49,9 +53,32 @@ export default function PetFeatureCards() {
           </p>
         </div>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {PET_FEATURE_PAGES.map((f) => (
+          {MAIN.map((f) => (
             <FeatureCard key={f.slug} f={f} />
           ))}
+        </div>
+
+        {/* For mobile groomers */}
+        <div id="mobile-groomers" className="mt-20 rounded-[2rem] bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 px-6 py-14 text-white sm:px-10">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-sm font-semibold uppercase tracking-widest text-sky-300">🚐 For mobile groomers</span>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">Less driving, and a day that works without signal</h2>
+            <p className="mt-3 text-lg text-slate-300">
+              Save fuel with a shorter route, and keep every address, phone number and pet note on your phone, even in dead zones.
+            </p>
+          </div>
+          <div className="mx-auto mt-10 grid max-w-4xl gap-6 sm:grid-cols-2">
+            {MOBILE.map((f) => (
+              <FeatureCard key={f.slug} f={f} />
+            ))}
+          </div>
+          <p className="mt-8 text-center text-slate-300">
+            Also for mobile groomers: zone days, drive time between visits, travel fees by distance and the free{" "}
+            <Link href="/pet-grooming/mobile-grooming-travel-fee-calculator" className="font-semibold text-sky-300 underline hover:text-white">
+              travel fee calculator
+            </Link>
+            .
+          </p>
         </div>
         <p className="mt-10 text-center text-slate-600">
           Growing your business? Try our{" "}

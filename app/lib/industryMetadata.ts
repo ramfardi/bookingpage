@@ -43,7 +43,7 @@ export function industryPricingMetadata(slug: IndustrySlug): Metadata {
   const title = `Pricing for ${who[0].toUpperCase()}${who.slice(1)} | SimpleBookMe`;
   const description =
     slug === "pet-grooming"
-      ? `Dog grooming software from $4.99/month, 14 days free. Online booking, reminders, client and pet profiles, payments and invoices, route optimization for mobile groomers and a shop. No commission.`
+      ? `Dog grooming software from $4.99/month, 14 days free. Online booking, reminders, client and pet profiles, payments and invoices, a shop, route optimization and an offline mode for mobile groomers. No commission.`
       : `SimpleBookMe for ${who}: ${planSummary(
           industry.plan
         )}. Booking page, reminders, reviews and more. No contract, no commission, cancel anytime.`;

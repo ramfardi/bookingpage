@@ -1,11 +1,12 @@
 /*
- * The six headline features on /pet-grooming (cards) and their own pages
+ * The headline features on /pet-grooming: six main cards, then two under
+ * "For mobile groomers" (group: "mobile"), each with its own page
  * (/pet-grooming/features/{slug}). Screenshots: put them in
  * public/images/pet/features/ with the file names below; until a file is
  * there, the page shows a neat placeholder instead.
  */
 
-export type FeatureIcon = "calendar" | "route" | "card" | "clipboard" | "bell" | "globe";
+export type FeatureIcon = "calendar" | "route" | "card" | "clipboard" | "bell" | "globe" | "shop" | "offline";
 export type Plan = "basic" | "pro";
 
 export type FeatureSection = {
@@ -18,6 +19,7 @@ export type FeatureSection = {
 
 export type PetFeaturePage = {
   slug: string;
+  group?: "mobile"; // shown under "For mobile groomers", not in the six main cards
   icon: FeatureIcon;
   color: string; // icon tile (Tailwind classes, written out in full)
   chip: string;
@@ -45,7 +47,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     meta: {
       title: "Smart Booking Calendar for Dog Groomers | SimpleBookMe",
       description:
-        "Online booking for dog groomers: clients add services and packages, see only real open times, and new pets are screened by your service rules. You confirm with one tap. No double-bookings.",
+        "Online booking for dog groomers: clients book services and packages in real open times, new pets are screened by your rules, and you confirm in one tap.",
     },
     h1: "A booking calendar that thinks like a groomer",
     intro:
@@ -107,18 +109,74 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     ],
   },
   {
+    slug: "shop",
+    icon: "shop",
+    color: "bg-orange-500 shadow-orange-200",
+    chip: "Extra income",
+    chipClass: "bg-orange-50 text-orange-700",
+    isNew: true,
+    title: "Your own small shop",
+    card: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them to their booking or from their reminder email, and you bring them to the groom.",
+    meta: {
+      title: "Sell Products With Every Groom | SimpleBookMe",
+      description:
+        "Add a small shop to your grooming site: clients add shampoo, brushes and bandanas to their booking or reminder email, and you bring them. No shipping.",
+    },
+    h1: "Earn more from every groom with your own small shop",
+    intro:
+      "Sell the products you already recommend. Clients add them while booking or from their reminder email, you bring them to the visit, and they go on the invoice. No shipping, no extra app.",
+    sections: [
+      {
+        title: "Clients add products while booking",
+        text: "Your Services page gets an \"Add items to your booking\" button, and your website gets its own Shop page with photos, prices and sale prices. Clients pick what they want with their groom.",
+        bullets: [
+          "\"Add items to your booking\" right on your Services page",
+          "Your own Shop page, with photos, prices and sale prices",
+          "An optional Buy now link for products you ship",
+        ],
+        shot: { file: "grooming-website-4.webp", alt: "Services page with an Add items to your booking button" },
+        extra: { file: "grooming-website-4_4.webp", alt: "Shop page with products, prices and Add buttons" },
+      },
+      {
+        title: "Suggested at the right moment",
+        text: "Match products to your services. Before the visit, the reminder email suggests them, and the client adds them to the appointment with one tap.",
+        bullets: [
+          "Match products to services, e.g. a slicker brush with De-shedding Treatment",
+          "Suggested in the reminder email the day before",
+          "Added to the appointment in one tap, no account needed",
+        ],
+      },
+      {
+        title: "You bring it, it's on the invoice",
+        text: "Every booking with products shows a \"Bring to this visit\" note, so nothing is forgotten in the van. The items go on the invoice with the groom.",
+        bullets: [
+          "\"Bring to this visit\" in booking emails and your Upcoming list",
+          "Products added to the invoice automatically",
+          "Paid with the groom, straight to your account",
+        ],
+      },
+    ],
+    included: [
+      { text: "Shop page with photos, prices and sale prices", plan: "pro" },
+      { text: "\"Add items to your booking\" on your Services page", plan: "pro" },
+      { text: "Products suggested in reminder emails, added in one tap", plan: "pro" },
+      { text: "\"Bring to this visit\" notes and items on the invoice", plan: "pro" },
+    ],
+  },
+  {
     slug: "route-optimization",
+    group: "mobile",
     icon: "route",
     color: "bg-violet-600 shadow-violet-200",
     chip: "Mobile groomers",
     chipClass: "bg-violet-50 text-violet-700",
     isNew: true,
-    title: "Route optimization for mobile groomers",
-    card: "See your day on a map, find a shorter driving order, and offer clients new times they accept with one tap. Less driving, more grooming.",
+    title: "Route optimization: less driving, less fuel",
+    card: "See your day on a map, find a shorter driving order, and offer clients new times they accept with one tap. Fewer kilometres, less fuel, more grooming.",
     meta: {
-      title: "Route Optimization for Mobile Dog Groomers | SimpleBookMe",
+      title: "Route Optimization for Mobile Groomers | SimpleBookMe",
       description:
-        "Plan a shorter driving day: see every stop on a map, find a better order, and send clients new times they accept with one tap. Built for mobile groomers.",
+        "Save fuel and driving time: see your stops on a map, find a shorter order, and let clients accept new times in one tap. Built for mobile dog groomers.",
     },
     h1: "Spend less time driving and more time grooming",
     intro:
@@ -168,6 +226,63 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     ],
   },
   {
+    slug: "offline-mode",
+    group: "mobile",
+    icon: "offline",
+    color: "bg-sky-600 shadow-sky-200",
+    chip: "Works without signal",
+    chipClass: "bg-sky-50 text-sky-700",
+    isNew: true,
+    title: "Your day, even without signal",
+    card: "Your visits, addresses, phone numbers and pet notes saved on your phone and locked with a PIN, plus a \"Your day\" email every morning. Dead zones and underground parking are no problem.",
+    meta: {
+      title: "Offline Mode for Mobile Groomers | SimpleBookMe",
+      description:
+        "Grooming software that works without signal: your day's visits, addresses and pet notes saved on your phone with a PIN, plus a morning email.",
+    },
+    h1: "No signal? Your whole day is still on your phone",
+    intro:
+      "Rural roads, underground parking, buildings with no reception: your visits, addresses, phone numbers and pet notes stay on your phone, locked with your PIN. And every morning, your day lands in your inbox.",
+    sections: [
+      {
+        title: "\"Your day\" email every morning",
+        text: "Pick a time between 5 and 9 AM. One email lists every visit in order: address, phone, pet, allergies, health, your notes and what to bring. Your email app keeps it, so it opens without signal.",
+        bullets: [
+          "Every visit in order, with an Open in Maps link",
+          "Pet details, allergies, health and behaviour warnings",
+          "Your private notes included, or left out: your choice",
+          "No visits that day, no email",
+        ],
+      },
+      {
+        title: "My day: an app on your home screen",
+        text: "Open My day with signal and today's and tomorrow's visits are saved on your phone. No signal? Open it from the same icon, enter your PIN and everything is there, with big Call, Text and Map buttons.",
+        bullets: [
+          "Today and tomorrow, saved again each time you have signal",
+          "Shows when it was saved, so you know what's up to date",
+          "Calls and texts work with just cell signal",
+          "Tip: download your area in Google or Apple Maps for offline directions",
+        ],
+      },
+      {
+        title: "Your clients' details stay protected",
+        text: "The saved day is encrypted on your phone. Without your PIN, nobody can read it, even with the phone in their hands.",
+        bullets: [
+          "Only today and tomorrow, never your full client list",
+          "Deletes itself when the day is over",
+          "5 wrong PINs, \"Lock this phone\" or turning it off deletes it",
+          "Locks again after 10 minutes unused, and it's off until you turn it on",
+        ],
+      },
+    ],
+    included: [
+      { text: "\"Your day\" email every morning, at the hour you choose", plan: "pro" },
+      { text: "My day screen with Call, Text and Map buttons", plan: "pro" },
+      { text: "Saved on your phone, opens without signal", plan: "pro" },
+      { text: "PIN-protected and deleted when the day is over", plan: "pro" },
+    ],
+  },
+  {
     slug: "payments",
     icon: "card",
     color: "bg-emerald-600 shadow-emerald-200",
@@ -176,7 +291,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     title: "Integrated payments & invoices",
     card: "Deposits, card payments with tips, invoices with your taxes and no-show fees, paid straight into your own account.",
     meta: {
-      title: "Payments, Deposits & Invoices for Dog Groomers | SimpleBookMe",
+      title: "Payments, Deposits & Invoices for Groomers | SimpleBookMe",
       description:
         "Take deposits, card payments with tips and no-show fees, and send invoices with GST/PST/HST after each groom. Money goes straight to your own Stripe account.",
     },
@@ -236,7 +351,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     meta: {
       title: "Client & Pet Profiles for Dog Groomers | SimpleBookMe",
       description:
-        "Pet profiles with notes, vaccines, groom difficulty and health issues, full visit history, a profile shared with the pet's owner, and alerts for new, loyal and top-spending clients.",
+        "Pet profiles with vaccines, groom difficulty and health notes, full visit history, a profile shared with the owner, and alerts for top-spending clients.",
     },
     h1: "Walk into every groom already knowing the pet",
     intro:
@@ -304,7 +419,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     title: "Automatic reminders & rebooking",
     card: "Confirmations, day-before reminders, rebook reminders when each pet is due and recurring visits, all sent for you.",
     meta: {
-      title: "Automatic Reminders & Rebooking for Dog Groomers | SimpleBookMe",
+      title: "Reminders & Rebooking for Dog Groomers | SimpleBookMe",
       description:
         "Confirmations with calendar invites, reminders the day before, rebook reminders when each pet is due, and recurring visits. Fewer no-shows, fuller calendar.",
     },
@@ -359,15 +474,15 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     chipClass: "bg-rose-50 text-rose-700",
     isNew: true,
     title: "A website that wins new clients",
-    card: "Your own grooming website with services, before-and-after gallery and Google reviews, plus a shop: clients add your products to their groom and you bring them.",
+    card: "Your own grooming website with your story, one-tap Call and Message, services and prices, a before-and-after gallery and Google reviews.",
     meta: {
-      title: "Dog Grooming Website Builder with Online Booking & Shop | SimpleBookMe",
+      title: "Dog Grooming Website Builder with Booking | SimpleBookMe",
       description:
-        "A professional dog grooming website in minutes: services and prices, before-and-after gallery, Google reviews, report cards, online booking and a shop for your products.",
+        "A dog grooming website in minutes: About us, one-tap Call and Message, open-now hours, prices, amenities, gallery, Google reviews and online booking.",
     },
     h1: "A professional grooming website, ready in minutes",
     intro:
-      "Answer a few questions and your website is live: your services and prices, your photos, your reviews, a shop for your favourite products and a Book Now button on every page. No designer, no tech skills.",
+      "Answer a few questions and your website is live: your services and prices, your photos, your reviews, your amenities and a Book Now button on every page. No designer, no tech skills.",
     sections: [
       {
         title: "Everything a pet parent looks for",
@@ -405,19 +520,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
         ],
         shot: { file: "grooming-website-3.webp", alt: "Pet cards with groom difficulty squares, groom time and health issues" },
       },
-      {
-        title: "A shop that sells while you groom",
-        text: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them while booking with \"Add items to your booking\", and you bring them to the groom. Match products to your services: before the visit, the reminder email suggests them, and the client adds them with one tap. No shipping, no extra app.",
-        bullets: [
-          "\"Add items to your booking\" right on your Services page",
-          "Match products to services, e.g. a slicker brush with De-shedding Treatment",
-          "Suggested in the reminder email, added before the groom in one tap",
-          "You get a \"Bring to this visit\" note, and items go on the invoice",
-          "Your own Shop page, with sale prices and an optional Buy now link",
-        ],
-        shot: { file: "grooming-website-4.webp", alt: "Services page with an Add items to your booking button" },
-        extra: { file: "grooming-website-4_4.webp", alt: "Shop page with products, prices and Add buttons" },
-      },
     ],
     included: [
       { text: "Your own website and booking link", plan: "basic" },
@@ -427,7 +529,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       { text: "Photos on service cards and gallery captions", plan: "pro" },
       { text: "Grooming report cards with photos", plan: "pro" },
       { text: "Pet difficulty, groom time and health notes on bookings", plan: "pro" },
-      { text: "Shop: products added to bookings and suggested in reminders", plan: "pro" },
       { text: "No SimpleBookMe branding", plan: "pro" },
     ],
   },
