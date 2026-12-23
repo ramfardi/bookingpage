@@ -40,11 +40,12 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     chip: "Every groomer",
     chipClass: "bg-indigo-50 text-indigo-700",
     title: "Smart calendar & online booking",
-    card: "Clients pick their services and only see times you're really free. Service lengths, weekly hours and drive time are blocked for you.",
+    isNew: true,
+    card: "Clients pick their services and only see times you're really free, and new pets answer your questions first, so they can only book what you'll take.",
     meta: {
       title: "Smart Booking Calendar for Dog Groomers | SimpleBookMe",
       description:
-        "Online booking for dog groomers: clients add services and packages, see only real open times, and you confirm with one tap. No double-bookings.",
+        "Online booking for dog groomers: clients add services and packages, see only real open times, and new pets are screened by your service rules. You confirm with one tap. No double-bookings.",
     },
     h1: "A booking calendar that thinks like a groomer",
     intro:
@@ -57,7 +58,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
           "Several services in one booking, with the total time and price",
           "Packages at your own price, with the saving shown",
           "Sale prices: the old price crossed out, the new one beside it",
-          "A big Book Now button on every page",
+          "A big Book Now button that stays on screen on phones",
         ],
         shot: { file: "smart-booking-1.webp", alt: "Services page with service cards and a Book now bar" },
       },
@@ -71,6 +72,16 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
           "Every confirmation is checked against your calendar",
         ],
         shot: { file: "smart-booking-2.webp", alt: "Booking page showing only open times" },
+      },
+      {
+        title: "Service rules: only the pets you'll take",
+        text: "Clients booking a new pet answer a few quick questions first: dog or cat, weight, breed, coat, matting, age and behaviour. For each service you choose who can book online. If a pet doesn't fit, the client is asked to call or email you instead of booking.",
+        bullets: [
+          "Weight in lb and kg, breed lists for dogs and cats, coat type",
+          "Matted or overdue, puppy or senior, biting or severe anxiety",
+          "Per-service limits, e.g. no dogs over 80 lb for Full Groom",
+          "The answers are in the booking request and on the pet's profile",
+        ],
       },
       {
         title: "You stay in control",
@@ -89,6 +100,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       { text: "Weekly hours, service lengths and a schedule page", plan: "basic" },
       { text: "Confirm or suggest another time in one tap", plan: "basic" },
       { text: "Client cancellation requests you approve", plan: "basic" },
+      { text: "Service rules: new-pet questions decide who can book each service", plan: "basic" },
       { text: "Sale prices on services and packages", plan: "pro" },
       { text: "Waitlist that fills cancellations", plan: "pro" },
       { text: "Recurring appointments", plan: "pro" },
@@ -220,11 +232,11 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     chipClass: "bg-teal-50 text-teal-700",
     isNew: true,
     title: "Client history & groomer prep",
-    card: "Every pet's notes, difficulty, health issues and visit history, plus a heads-up on new, loyal and top-spending clients when they book.",
+    card: "Every pet's history, difficulty and health notes, and a pet profile the owner fills in too: vaccines, vet and health, with an email to you when they change it.",
     meta: {
       title: "Client & Pet Profiles for Dog Groomers | SimpleBookMe",
       description:
-        "Pet profiles with notes, vaccines, groom difficulty and health issues, full visit history, and alerts for new, loyal and top-spending clients when they book.",
+        "Pet profiles with notes, vaccines, groom difficulty and health issues, full visit history, a profile shared with the pet's owner, and alerts for new, loyal and top-spending clients.",
     },
     h1: "Walk into every groom already knowing the pet",
     intro:
@@ -253,6 +265,16 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
         shot: { file: "client-history-2.webp", alt: "Upcoming appointment with difficulty and health badges" },
       },
       {
+        title: "A pet profile you share with the owner",
+        text: "After a new pet's first booking, the owner gets an email asking them to fill in its profile: vaccinations, vet, health conditions, medications and anything you should know. You both see the same profile and its grooming history from your booking emails, and you get an email whenever they change it.",
+        bullets: [
+          "Owners add vaccines with expiry dates, vet and emergency contact",
+          "What they told you when booking is already filled in",
+          "An email to you listing exactly what changed",
+          "Your difficulty, health and private notes are never shown to them",
+        ],
+      },
+      {
         title: "Know who's booking",
         text: "Every booking request says whether it's a new client or a regular: how many visits, how long they've been with you and what they've spent.",
         bullets: [
@@ -265,6 +287,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     ],
     included: [
       { text: "New, returning and top-spender details in every booking request", plan: "basic" },
+      { text: "Pet profile shared with the owner, with change alerts", plan: "basic" },
       { text: "Client and pet profiles with full visit history", plan: "pro" },
       { text: "Pet difficulty, groom time and health badges", plan: "pro" },
       { text: "Vaccination records with expiry alerts", plan: "pro" },
@@ -348,8 +371,11 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     sections: [
       {
         title: "Everything a pet parent looks for",
-        text: "A homepage with your services and prices, where you groom, what clients say, and how to reach you. It looks great on phones, where most clients find you.",
+        text: "A homepage with your story, one-tap Call and Message, whether you're open right now, your services and prices, where you groom and what clients say. It looks great on phones, where most clients find you.",
         bullets: [
+          "About us right under the Book Now button",
+          "Call, Message and \"Open now\" hours in one row",
+          "Amenities: certified groomer, cage-free, cards, e-Transfer and more",
           "Services with photos, packages and sale prices",
           "\"Where we groom\" with a travel-fee check",
           "Weekly schedule showing where you are each day",
@@ -395,6 +421,7 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     ],
     included: [
       { text: "Your own website and booking link", plan: "basic" },
+      { text: "About us, Call / Message / Hours row and amenities", plan: "basic" },
       { text: "Gallery and before-and-after slider", plan: "basic" },
       { text: "Review requests after each visit", plan: "basic" },
       { text: "Photos on service cards and gallery captions", plan: "pro" },

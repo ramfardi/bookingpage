@@ -63,6 +63,9 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record." },
 
   { audience: "all", plan: "basic", title: "Clients can request a cancellation; you approve in one tap", text: "A link in every confirmation and reminder lets clients ask to cancel. You approve it, the time opens up and their reminders stop.", isNew: true },
+  { audience: "all", plan: "basic", title: "Service rules: new-pet questions decide who can book each service", text: "Weight, breed, coat, matting, age and behaviour: pets a service can't take are asked to contact you instead of booking.", isNew: true },
+  { audience: "all", plan: "basic", title: "Pet profile shared with the owner", text: "Owners fill in vaccines, vet and health after the first booking; you both see the history, and you're emailed when they change it.", isNew: true },
+  { audience: "all", plan: "basic", title: "Homepage About us, Call / Message / Hours and amenities", text: "Clients call or message in one tap, see if you're open now, and see what you offer, with Book Now always on screen on phones.", isNew: true },
   { audience: "all", plan: "basic", title: "Know who's booking: new, returning and top-spending clients", text: "Each booking request says if it's a new client, how many times they've been before and roughly what they've spent.", isNew: true },
 
   /* ---- every groomer, Pro ---- */
