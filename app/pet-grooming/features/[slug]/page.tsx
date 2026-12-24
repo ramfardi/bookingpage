@@ -96,7 +96,6 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
               <FeatureIcon icon={f.icon} className="h-6 w-6" />
             </span>
             <span className={`rounded-full px-3 py-1 text-sm font-medium ${f.chipClass}`}>{f.chip}</span>
-            {f.isNew && <span className="rounded-full bg-violet-600 px-2.5 py-1 text-xs font-bold uppercase text-white">New</span>}
           </div>
           <p className="text-sm font-semibold uppercase tracking-widest text-slate-500">{f.title}</p>
           <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-balance md:text-5xl">{f.h1}</h1>

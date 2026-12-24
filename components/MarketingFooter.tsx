@@ -6,6 +6,7 @@ import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import { SAASHUB_BADGE } from "@/app/lib/siteProfiles";
 import {
   INDUSTRIES,
+  aboutHref,
   pricingHref,
   setupHref,
 } from "@/app/lib/industries";
@@ -99,7 +100,9 @@ export default function MarketingFooter() {
             ? { ...link, href: pricingHref(industry) }
             : link.href === "/setup"
               ? { ...link, href: setupHref(industry) }
-              : link
+              : link.href === "/about"
+                ? { ...link, href: aboutHref(industry) }
+                : link
         ),
       }))
     : COLUMNS;

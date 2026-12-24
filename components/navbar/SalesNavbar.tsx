@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import {
+  aboutHref,
   pricingHref,
   setupHref,
   toolsHref,
@@ -37,7 +38,9 @@ export default function SalesNavbar() {
           ? { ...item, href: pricingHref(industry) }
           : item.href === "/tools"
             ? { ...item, href: toolsHref(industry) }
-            : item
+            : item.href === "/about"
+              ? { ...item, href: aboutHref(industry) }
+              : item
       )
     : MENU;
   const getStartedHref = industry ? setupHref(industry) : "/setup";

@@ -1,16 +1,8 @@
 import type { ReactNode } from "react";
 
 import CanadaFlag from "@/components/CanadaFlag";
-import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, FREE_BOOKINGS, PRO_PLUS_TEXTS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
-
-/* Features marked new in the catalogue get a small badge. */
-const NEW_TITLES = new Set(PET_FEATURES.filter((f) => f.isNew).map((f) => f.title));
-const NewBadge = ({ title }: { title: string }) =>
-  NEW_TITLES.has(title) ? (
-    <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-800">
-      New
-    </span>
-  ) : null;
+import FeatureGroupList from "@/components/pet/FeatureGroupList";
+import { PET_FEATURES, PET_PLANS, FREE_BOOKINGS, PRO_PLUS_TEXTS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
  * Basic / Pro (/ Pro Plus, when offered) cards with what each includes. Used on /pet-grooming/pricing
@@ -82,7 +74,14 @@ export default function PlanCards({
 
             {pro && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Basic, plus:</p>}
             {plus && <p className="mt-5 text-sm font-semibold text-slate-900">Everything in Pro, plus:</p>}
-            <ul className={`${pro || plus ? "mt-2" : "mt-5"} flex flex-col gap-2.5`}>
+            {!plus && (
+              <div className={pro ? "mt-2" : "mt-5"}>
+                <FeatureGroupList features={PET_FEATURES.filter((f) => f.audience === "all" && f.plan === key)} />
+              </div>
+            )}
+            {!pro && !plus && <p className="mt-2 text-xs text-slate-500">Tap ? to see what&apos;s inside each one.</p>}
+            {plus && (
+            <ul className="mt-2 flex flex-col gap-2.5">
               {plan.features.map((f) => (
                 <li key={f} className="flex gap-2.5 text-[15px] text-slate-700">
                   <span aria-hidden="true" className="font-bold text-teal-700">
@@ -90,29 +89,19 @@ export default function PlanCards({
                   </span>
                   <span>
                     {f}
-                    <NewBadge title={f} />
                   </span>
                 </li>
               ))}
             </ul>
+            )}
             {pro && (
               <>
                 <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <span aria-hidden="true">🚐</span> For mobile groomers
                 </p>
-                <ul className="mt-2 flex flex-col gap-2.5">
-                  {PRO_MOBILE_FEATURES.map((f) => (
-                    <li key={f} className="flex gap-2.5 text-[15px] text-slate-700">
-                      <span aria-hidden="true" className="font-bold text-teal-700">
-                        ✓
-                      </span>
-                      <span>
-                        {f}
-                        <NewBadge title={f} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-2">
+                  <FeatureGroupList features={PET_FEATURES.filter((f) => f.audience === "mobile" && f.plan === "pro")} />
+                </div>
               </>
             )}
             {pro && (

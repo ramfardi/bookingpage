@@ -20,7 +20,6 @@ export const GROOMING_TOOLS: PetTool[] = [
     title: "Dog Grooming Price Calculator",
     href: "/pet-grooming/dog-grooming-price-calculator",
     emoji: "💲",
-    badge: "New",
     description:
       "Full-groom and bath prices for small to extra-large dogs, worked out from your time, costs and the pay you want. Plus a de-matting rate and a price list to copy.",
   },
@@ -28,7 +27,6 @@ export const GROOMING_TOOLS: PetTool[] = [
     title: "Grooming Consent Form Generator",
     href: "/pet-grooming/grooming-consent-form",
     emoji: "📝",
-    badge: "New",
     description:
       "A clear grooming policy and consent form: matting, health, behaviour, vaccinations, vet care, cancellations. Copy it or print it as a PDF.",
   },
@@ -36,7 +34,6 @@ export const GROOMING_TOOLS: PetTool[] = [
     title: "Mobile Grooming Travel Fee Calculator",
     href: "/pet-grooming/mobile-grooming-travel-fee-calculator",
     emoji: "🚐",
-    badge: "New",
     description:
       "What each km or mile really costs you in fuel, van wear and driving time, and a fair \"free within X, then $Y per km\" travel fee.",
   },

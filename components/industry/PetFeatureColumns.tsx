@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_PLANS, formatPlanPrice, visibleFeatures, type FeatureAudience } from "@/app/lib/petPlans";
 
 /*
  * /pet-grooming landing page: every feature, split into "for mobile
- * groomers" and "for every groomer", each marked Pro where it applies.
+ * groomers" and "for every groomer", six groups each (tap ? to open one),
+ * each feature marked Pro where it applies.
  * Reads the same catalogue as the pricing page and emails (app/lib/petPlans.ts).
  */
 
@@ -35,7 +37,7 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
           <p className="text-lg text-slate-700">
             Pick what fits your business. Features marked <ProBadge /> are in Pro ({formatPlanPrice(PET_PLANS.pro)}
             /month); everything else is in Basic ({formatPlanPrice(PET_PLANS.basic)}/month). Your first 100 grooms
-            are free, with all of it.
+            are free, with all of it. Tap <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-400 text-xs font-bold text-slate-500">?</span> to see what&apos;s inside each group.
           </p>
         </div>
 
@@ -53,28 +55,7 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
                 </h3>
                 <p className="mt-1 text-base text-slate-600">{col.intro}</p>
               </div>
-              <ul className="flex flex-col gap-4">
-                {visibleFeatures().filter((f) => f.audience === col.audience).map((f) => (
-                  <li key={f.title} className="flex gap-3">
-                    <span aria-hidden="true" className="mt-0.5 font-bold text-teal-700">
-                      ✓
-                    </span>
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        {f.title}
-                        {f.plan === "pro" && <ProBadge />}
-                        {f.plan === "proplus" && <ProBadge label="Pro Plus" />}
-                        {f.isNew && (
-                          <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide text-amber-800">
-                            New
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[15px] text-slate-600">{f.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <FeatureGroupList features={visibleFeatures().filter((f) => f.audience === col.audience)} detailed showPlan />
             </div>
           ))}
         </div>

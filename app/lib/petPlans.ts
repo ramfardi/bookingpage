@@ -52,83 +52,106 @@ export type PetPlan = {
  */
 export type FeatureAudience = "mobile" | "all";
 
+/*
+ * Feature groups: pricing cards and the landing page show one line per
+ * group with a "?" that opens its features (components/pet/FeatureGroupList.tsx).
+ */
+export type FeatureGroupKey =
+  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing"
+  | "m-route" | "m-optimize" | "m-travel" | "m-zones" | "m-day" | "m-report";
+
+export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string; blurb: string }[] = [
+  { key: "booking", icon: "📅", label: "Smart booking & calendar", blurb: "Clients book real open times for the services and pets you take." },
+  { key: "reminders", icon: "🔔", label: "Reminders & messages", blurb: "Confirmations, reminders and rebook nudges go out for you." },
+  { key: "payments", icon: "💳", label: "Integrated payments", blurb: "Deposits, invoices and card payments, paid straight to you." },
+  { key: "clients", icon: "🐾", label: "Clients & pet profiles", blurb: "Every pet's history, notes and vaccines in one place." },
+  { key: "website", icon: "🌐", label: "Your grooming website", blurb: "A homepage, gallery and services page that look like you." },
+  { key: "marketing", icon: "📣", label: "Marketing & sales", blurb: "Reviews, Instagram posts, sales and a small shop." },
+  { key: "m-route", icon: "🗺️", label: "Route map & navigation", blurb: "Your whole day on a map, then one tap to Google Maps." },
+  { key: "m-optimize", icon: "⚡", label: "Shorter driving days", blurb: "A better order for your stops, and bookings that fit your route." },
+  { key: "m-travel", icon: "🚗", label: "Travel fees & drive time", blurb: "Travel fees by distance, and time to drive between visits." },
+  { key: "m-zones", icon: "📍", label: "Zone days & service area", blurb: "Each area on its own days, so you're not crossing town." },
+  { key: "m-day", icon: "📶", label: "Your day, even without signal", blurb: "Your visits on your phone and in your inbox, ready before you leave." },
+  { key: "m-report", icon: "📊", label: "Mileage & travel-fee report", blurb: "Distance, fees and earnings per day, ready for tax time." },
+];
+
 export type PetFeature = {
   title: string; // short, for plan lists
   text: string; // one sentence, for the landing page
   audience: FeatureAudience;
   plan: PetPlanKey;
-  isNew?: boolean;
+  group: FeatureGroupKey;
 };
 
 export const PET_FEATURES: PetFeature[] = [
   /* ---- every groomer, Basic ---- */
-  { audience: "all", plan: "basic", title: "Your own booking page and link", text: "Clients see your services and prices and request a time, any hour of the day." },
-  { audience: "all", plan: "basic", title: "Smart calendar: service lengths and weekly hours, no double-bookings", text: "Each service blocks the time it really takes, and clients only see times you are free." },
-  { audience: "all", plan: "basic", title: "Confirmations with calendar invite, reminder the day before", text: "Clients get a confirmation and a reminder automatically, so fewer no-shows." },
-  { audience: "all", plan: "basic", title: "Review requests after each visit", text: "A friendly email asks happy clients for a Google review." },
-  { audience: "all", plan: "basic", title: "Automatic rebook reminders when each pet is due", text: "A week before each pet is due, the owner gets a button to book again." },
-  { audience: "all", plan: "basic", title: "Instant price estimate and \"Ask the groomer\" messages", text: "Owners pick size, coat and add-ons to see a price before they message you." },
-  { audience: "all", plan: "basic", title: "Deposits with your own Stripe, Square or PayPal link", text: "Ask for a deposit to cut no-shows; it goes straight to your account." },
-  { audience: "all", plan: "basic", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
-  { audience: "all", plan: "basic", title: "Services page: clients add several services and book them together", text: "Each service is a card with its time and price; clients tap Add on what they want and see only times long enough for all of it." },
-  { audience: "all", plan: "basic", title: "Packages: bundle services at your own price", text: "Bath, nails and teeth as one \"Spa package\": pick the services, set the price, and clients see how much they save." },
-  { audience: "all", plan: "basic", title: "Keep your home address private", text: "Show only your city or area: no street address and no map on your website." },
-  { audience: "all", plan: "basic", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record." },
+  { audience: "all", plan: "basic", group: "booking", title: "Your own booking page and link", text: "Clients see your services and prices and request a time, any hour of the day." },
+  { audience: "all", plan: "basic", group: "booking", title: "Smart calendar: service lengths and weekly hours, no double-bookings", text: "Each service blocks the time it really takes, and clients only see times you are free." },
+  { audience: "all", plan: "basic", group: "reminders", title: "Confirmations with calendar invite, reminder the day before", text: "Clients get a confirmation and a reminder automatically, so fewer no-shows." },
+  { audience: "all", plan: "basic", group: "marketing", title: "Review requests after each visit", text: "A friendly email asks happy clients for a Google review." },
+  { audience: "all", plan: "basic", group: "reminders", title: "Automatic rebook reminders when each pet is due", text: "A week before each pet is due, the owner gets a button to book again." },
+  { audience: "all", plan: "basic", group: "booking", title: "Instant price estimate and \"Ask the groomer\" messages", text: "Owners pick size, coat and add-ons to see a price before they message you." },
+  { audience: "all", plan: "basic", group: "payments", title: "Deposits with your own Stripe, Square or PayPal link", text: "Ask for a deposit to cut no-shows; it goes straight to your account." },
+  { audience: "all", plan: "basic", group: "website", title: "Gallery, before-and-after slider and your photo", text: "Show your work and your face, so new clients trust you." },
+  { audience: "all", plan: "basic", group: "booking", title: "Services page: clients add several services and book them together", text: "Each service is a card with its time and price; clients tap Add on what they want and see only times long enough for all of it." },
+  { audience: "all", plan: "basic", group: "booking", title: "Packages: bundle services at your own price", text: "Bath, nails and teeth as one \"Spa package\": pick the services, set the price, and clients see how much they save." },
+  { audience: "all", plan: "basic", group: "website", title: "Keep your home address private", text: "Show only your city or area: no street address and no map on your website." },
+  { audience: "all", plan: "basic", group: "clients", title: "Digital agreement: clients accept your grooming policy", text: "Matting, senior pets, late cancellations: clients tick \"I agree\" when booking, and you keep a record." },
 
-  { audience: "all", plan: "basic", title: "Clients can request a cancellation; you approve in one tap", text: "A link in every confirmation and reminder lets clients ask to cancel. You approve it, the time opens up and their reminders stop.", isNew: true },
-  { audience: "all", plan: "basic", title: "Get paid your way: cash, card machine, e-Transfer or online", text: "Choose how clients pay you; they only get a payment link if you take online payments, and confirmations say how to pay.", isNew: true },
-  { audience: "all", plan: "basic", title: "Service rules: new-pet questions decide who can book each service", text: "Weight, breed, coat, matting, age and behaviour: pets a service can't take are asked to contact you instead of booking.", isNew: true },
-  { audience: "all", plan: "basic", title: "Pet profile shared with the owner", text: "Owners fill in vaccines, vet and health after the first booking; you both see the history, and you're emailed when they change it.", isNew: true },
-  { audience: "all", plan: "basic", title: "Instagram posts made for you: sale, open spots and price list", text: "Your logo, prices and open times on a ready-to-share image with a caption. Pro removes the small SimpleBookMe credit.", isNew: true },
-  { audience: "all", plan: "basic", title: "Homepage About us, Call / Message / Hours and amenities", text: "Clients call or message in one tap, see if you're open now, and see what you offer, with Book Now always on screen on phones.", isNew: true },
-  { audience: "all", plan: "basic", title: "Know who's booking: new, returning and top-spending clients", text: "Each booking request says if it's a new client, how many times they've been before and roughly what they've spent.", isNew: true },
+  { audience: "all", plan: "basic", group: "booking", title: "Clients can request a cancellation; you approve in one tap", text: "A link in every confirmation and reminder lets clients ask to cancel. You approve it, the time opens up and their reminders stop." },
+  { audience: "all", plan: "basic", group: "payments", title: "Get paid your way: cash, card machine, e-Transfer or online", text: "Choose how clients pay you; they only get a payment link if you take online payments, and confirmations say how to pay." },
+  { audience: "all", plan: "basic", group: "booking", title: "Service rules: new-pet questions decide who can book each service", text: "Weight, breed, coat, matting, age and behaviour: pets a service can't take are asked to contact you instead of booking." },
+  { audience: "all", plan: "basic", group: "clients", title: "Pet profile shared with the owner", text: "Owners fill in vaccines, vet and health after the first booking; you both see the history, and you're emailed when they change it." },
+  { audience: "all", plan: "basic", group: "marketing", title: "Instagram posts made for you: sale, open spots and price list", text: "Your logo, prices and open times on a ready-to-share image with a caption. Pro removes the small SimpleBookMe credit." },
+  { audience: "all", plan: "basic", group: "website", title: "Homepage About us, Call / Message / Hours and amenities", text: "Clients call or message in one tap, see if you're open now, and see what you offer, with Book Now always on screen on phones." },
+  { audience: "all", plan: "basic", group: "clients", title: "Know who's booking: new, returning and top-spending clients", text: "Each booking request says if it's a new client, how many times they've been before and roughly what they've spent." },
 
   /* ---- every groomer, Pro ---- */
-  { audience: "all", plan: "pro", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
-  { audience: "all", plan: "pro", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
-  { audience: "all", plan: "pro", title: "A photo on each service card", text: "Show what a teddy-bear cut or a spa bath looks like, right on your Services page." },
-  { audience: "all", plan: "pro", title: "Descriptions under your gallery photos", text: "Tell the story of each groom: breed, cut and what made it special." },
-  { audience: "all", plan: "pro", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
-  { audience: "all", plan: "pro", title: "Vaccination records with expiry alerts", text: "Rabies, DHPP, Bordetella and more on each pet, with a warning on your schedule when one has expired." },
-  { audience: "all", plan: "pro", title: "Import your clients from MoeGo or a spreadsheet", text: "Upload a CSV and your clients, pets, phone numbers, notes and vaccine dates come with you." },
-  { audience: "all", plan: "pro", title: "GST / PST / HST on invoices", text: "Set your tax rates once and they're added to every invoice automatically." },
-  { audience: "all", plan: "pro", title: "Text clients in one tap from your own phone", text: "On my way, running late, reminders, all done: the message is written for you; it sends from your number, so replies come straight back." },
-  { audience: "all", plan: "pro", title: "Run your day from your phone", text: "Upcoming visits, route, clients, payments and invoices all work on your phone, right from the van." },
-  { audience: "all", plan: "pro", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email." },
-  { audience: "all", plan: "pro", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link." },
-  { audience: "all", plan: "pro", title: "Waitlist that fills cancellations automatically", text: "When you cancel, people waiting for that day get an email with a link straight to the free time." },
-  { audience: "all", plan: "pro", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with a Pay button or your ways to pay." },
-  { audience: "all", plan: "pro", title: "Card payments with tips (pay link or QR code)", text: "Clients pay and tip on their phone; the money goes straight to your own Stripe account, no cut taken." },
-  { audience: "all", plan: "pro", title: "Card on file and no-show fees", text: "Clients can save a card when booking, so you can charge your no-show fee in one tap." },
+  { audience: "all", plan: "pro", group: "clients", title: "Client profiles: pets, notes and full visit history", text: "Breed, temperament, allergies, preferred cut and every past visit, private to you." },
+  { audience: "all", plan: "pro", group: "booking", title: "Upcoming appointments with totals", text: "Every confirmed appointment in order, with what you will earn before tax." },
+  { audience: "all", plan: "pro", group: "website", title: "A photo on each service card", text: "Show what a teddy-bear cut or a spa bath looks like, right on your Services page." },
+  { audience: "all", plan: "pro", group: "website", title: "Descriptions under your gallery photos", text: "Tell the story of each groom: breed, cut and what made it special." },
+  { audience: "all", plan: "pro", group: "website", title: "No SimpleBookMe branding on your site or emails", text: "Your website and emails show only your business." },
+  { audience: "all", plan: "pro", group: "clients", title: "Vaccination records with expiry alerts", text: "Rabies, DHPP, Bordetella and more on each pet, with a warning on your schedule when one has expired." },
+  { audience: "all", plan: "pro", group: "clients", title: "Import your clients from MoeGo or a spreadsheet", text: "Upload a CSV and your clients, pets, phone numbers, notes and vaccine dates come with you." },
+  { audience: "all", plan: "pro", group: "payments", title: "GST / PST / HST on invoices", text: "Set your tax rates once and they're added to every invoice automatically." },
+  { audience: "all", plan: "pro", group: "reminders", title: "Text clients in one tap from your own phone", text: "On my way, running late, reminders, all done: the message is written for you; it sends from your number, so replies come straight back." },
+  { audience: "all", plan: "pro", group: "booking", title: "Run your day from your phone", text: "Upcoming visits, route, clients, payments and invoices all work on your phone, right from the van." },
+  { audience: "all", plan: "pro", group: "booking", title: "Recurring appointments: \"every 6 weeks\" in one click", text: "Regulars are booked ahead automatically, with reminders, and clients get their dates by email." },
+  { audience: "all", plan: "pro", group: "reminders", title: "Grooming report cards with photos", text: "After each visit, send photos and notes with a \"Book the next groom\" button and your review link." },
+  { audience: "all", plan: "pro", group: "booking", title: "Waitlist that fills cancellations automatically", text: "When you cancel, people waiting for that day get an email with a link straight to the free time." },
+  { audience: "all", plan: "pro", group: "payments", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with a Pay button or your ways to pay." },
+  { audience: "all", plan: "pro", group: "payments", title: "Card payments with tips (pay link or QR code)", text: "Clients pay and tip on their phone; the money goes straight to your own Stripe account, no cut taken." },
+  { audience: "all", plan: "pro", group: "payments", title: "Card on file and no-show fees", text: "Clients can save a card when booking, so you can charge your no-show fee in one tap." },
 
-  { audience: "all", plan: "pro", title: "Pet difficulty, groom time and health notes on every appointment", text: "Rate each groom easy, medium or hard, note how long it takes and flag health issues; they show as badges on the pet's next visit.", isNew: true },
-  { audience: "all", plan: "pro", title: "Client tags: Regular, Long-time, Top spender, No-shows", text: "Add, remove and filter clients, and see at a glance who your best and newest clients are.", isNew: true },
-  { audience: "all", plan: "pro", title: "Sale prices on any service or package", text: "Put a service on sale by a percentage: the old price is crossed out and the sale price shown beside it.", isNew: true },
-  { audience: "all", plan: "pro", title: "Cancel any appointment in one tap, client told automatically", text: "Reminders, invoices and texts for it stop, the waitlist hears about the free time, and the client gets an email.", isNew: true },
+  { audience: "all", plan: "pro", group: "clients", title: "Pet difficulty, groom time and health notes on every appointment", text: "Rate each groom easy, medium or hard, note how long it takes and flag health issues; they show as badges on the pet's next visit." },
+  { audience: "all", plan: "pro", group: "clients", title: "Client tags: Regular, Long-time, Top spender, No-shows", text: "Add, remove and filter clients, and see at a glance who your best and newest clients are." },
+  { audience: "all", plan: "pro", group: "marketing", title: "Sale prices on any service or package", text: "Put a service on sale by a percentage: the old price is crossed out and the sale price shown beside it." },
+  { audience: "all", plan: "pro", group: "booking", title: "Cancel any appointment in one tap, client told automatically", text: "Reminders, invoices and texts for it stop, the waitlist hears about the free time, and the client gets an email." },
 
-  { audience: "all", plan: "pro", title: "Shop: sell your favourite products, brought to the visit", text: "Shampoo, bandanas, brushes: clients add them when they book, to their next groom, or from a suggestion in their reminder email. You bring them, and they're on the invoice.", isNew: true },
+  { audience: "all", plan: "pro", group: "marketing", title: "Shop: sell your favourite products, brought to the visit", text: "Shampoo, bandanas, brushes: clients add them when they book, to their next groom, or from a suggestion in their reminder email. You bring them, and they're on the invoice." },
 
   /* ---- mobile groomers, Pro ---- */
-  { audience: "mobile", plan: "pro", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },
-  { audience: "mobile", plan: "pro", title: "Drive-time blocking between visits", text: "Your calendar leaves room to drive, so you are never double-booked across town." },
-  { audience: "mobile", plan: "pro", title: "Zone days: each area on its own days", text: "Burnaby on Tuesdays, North Van on Thursdays: clients in a zone only see its days." },
-  { audience: "mobile", plan: "pro", title: "\"We're nearby\" times that keep your route short", text: "Times right before or after a visit close by are highlighted, so clients fill your route." },
-  { audience: "mobile", plan: "pro", title: "\"Where we groom\" on your homepage with a travel-fee check", text: "Visitors see your areas and days, type their address and find out if you come to them and what the trip costs." },
-  { audience: "mobile", plan: "pro", title: "Your service area on the booking page (optional)", text: "A map of roughly where you work and your zone days; never your exact address." },
-  { audience: "mobile", plan: "pro", title: "Your day without signal: saved on your phone with a PIN", text: "Today's and tomorrow's visits, addresses and pet notes open in dead zones, encrypted and deleted when the day is over.", isNew: true },
-  { audience: "mobile", plan: "pro", title: "\"Your day\" email every morning", text: "Every visit in order with addresses, phone numbers, pet details and your notes, at the hour you choose.", isNew: true },
-  { audience: "mobile", plan: "pro", title: "\"Time to leave\" email before each visit", text: "We email you when it is time to head out, with directions." },
-  { audience: "mobile", plan: "pro", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },
-  { audience: "mobile", plan: "pro", title: "\"On my way\" and \"Running late\" emails in one tap", text: "From your route or upcoming list, tell the client when you'll arrive." },
-  { audience: "mobile", plan: "pro", title: "Daily driving and Google Maps navigation", text: "See how far you'll drive each day and open the whole route in Google Maps." },
-  { audience: "mobile", plan: "pro", title: "Optimize my route: a shorter day, new times clients accept in one tap", text: "Find a shorter driving order, see the km you'd save, review it, then clients accept or keep their time with one tap.", isNew: true },
-  { audience: "mobile", plan: "pro", title: "Weekly schedule that shows which area you're in each day", text: "Your schedule page lists your hours and, next to each day, the area you groom in.", isNew: true },
+  { audience: "mobile", plan: "pro", group: "m-travel", title: "Client address, travel fee by distance and a maximum distance", text: "Clients enter their address and see your travel fee before they book." },
+  { audience: "mobile", plan: "pro", group: "m-travel", title: "Drive-time blocking between visits", text: "Your calendar leaves room to drive, so you are never double-booked across town." },
+  { audience: "mobile", plan: "pro", group: "m-zones", title: "Zone days: each area on its own days", text: "Burnaby on Tuesdays, North Van on Thursdays: clients in a zone only see its days." },
+  { audience: "mobile", plan: "pro", group: "m-optimize", title: "\"We're nearby\" times that keep your route short", text: "Times right before or after a visit close by are highlighted, so clients fill your route." },
+  { audience: "mobile", plan: "pro", group: "m-zones", title: "\"Where we groom\" on your homepage with a travel-fee check", text: "Visitors see your areas and days, type their address and find out if you come to them and what the trip costs." },
+  { audience: "mobile", plan: "pro", group: "m-zones", title: "Your service area on the booking page (optional)", text: "A map of roughly where you work and your zone days; never your exact address." },
+  { audience: "mobile", plan: "pro", group: "m-day", title: "Your day without signal: saved on your phone with a PIN", text: "Today's and tomorrow's visits, addresses and pet notes open in dead zones, encrypted and deleted when the day is over." },
+  { audience: "mobile", plan: "pro", group: "m-day", title: "\"Your day\" email every morning", text: "Every visit in order with addresses, phone numbers, pet details and your notes, at the hour you choose." },
+  { audience: "mobile", plan: "pro", group: "m-day", title: "\"Time to leave\" email before each visit", text: "We email you when it is time to head out, with directions." },
+  { audience: "mobile", plan: "pro", group: "m-route", title: "Route map of your day with 🐶 and 🐱 pins", text: "See the whole day on a map and tap any stop for the details." },
+  { audience: "mobile", plan: "pro", group: "m-day", title: "\"On my way\" and \"Running late\" emails in one tap", text: "From your route or upcoming list, tell the client when you'll arrive." },
+  { audience: "mobile", plan: "pro", group: "m-route", title: "Daily driving and Google Maps navigation", text: "See how far you'll drive each day and open the whole route in Google Maps." },
+  { audience: "mobile", plan: "pro", group: "m-optimize", title: "Optimize my route: a shorter day, new times clients accept in one tap", text: "Find a shorter driving order, see the km you'd save, review it, then clients accept or keep their time with one tap." },
+  { audience: "mobile", plan: "pro", group: "m-zones", title: "Weekly schedule that shows which area you're in each day", text: "Your schedule page lists your hours and, next to each day, the area you groom in." },
   /* ---- Pro Plus (shown only when offered) ---- */
-  { audience: "all", plan: "proplus", title: "Automatic text reminders the day before", text: "Clients who ask get a reminder text before each visit, sent for you, so fewer no-shows. Your one-tap texts keep working too." },
-  { audience: "all", plan: "proplus", title: "Two-way texting: clients reply, you answer from your editor", text: "When a client replies to a reminder, you get an email and see it in your Texts inbox, where you can text them back.", isNew: true },
-  { audience: "all", plan: "proplus", title: `${PRO_PLUS_TEXTS} texts a month included`, text: `Reminders and your replies count toward the ${PRO_PLUS_TEXTS}; texts clients send you are free. Canadian mobile numbers only.` },
+  { audience: "all", plan: "proplus", group: "reminders", title: "Automatic text reminders the day before", text: "Clients who ask get a reminder text before each visit, sent for you, so fewer no-shows. Your one-tap texts keep working too." },
+  { audience: "all", plan: "proplus", group: "reminders", title: "Two-way texting: clients reply, you answer from your editor", text: "When a client replies to a reminder, you get an email and see it in your Texts inbox, where you can text them back." },
+  { audience: "all", plan: "proplus", group: "reminders", title: `${PRO_PLUS_TEXTS} texts a month included`, text: `Reminders and your replies count toward the ${PRO_PLUS_TEXTS}; texts clients send you are free. Canadian mobile numbers only.` },
 
-  { audience: "mobile", plan: "pro", title: "Monthly mileage and travel-fee report (CSV)", text: "Distance driven, travel fees and earnings per day, ready for your accountant." },
+  { audience: "mobile", plan: "pro", group: "m-report", title: "Monthly mileage and travel-fee report (CSV)", text: "Distance driven, travel fees and earnings per day, ready for your accountant." },
 ];
 
 const titles = (audience: FeatureAudience, plan: PetPlanKey) =>

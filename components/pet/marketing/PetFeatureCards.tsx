@@ -18,11 +18,6 @@ export function FeatureCard({ f, compact = false }: { f: PetFeaturePage; compact
       href={featureHref(f.slug)}
       className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg"
     >
-      {f.isNew && (
-        <span className="absolute right-0 top-0 rounded-bl-2xl bg-violet-600 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
-          New
-        </span>
-      )}
       <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg ${f.color}`}>
         <FeatureIcon icon={f.icon} />
       </span>

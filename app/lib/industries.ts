@@ -55,6 +55,8 @@ export type Industry = {
   accent: IndustryAccent;
   // Has its own free-tools hub at {path}/tools (the menu's Tools link goes there).
   toolsPage?: boolean;
+  // Has its own About page at {path}/about (the menu's About link goes there).
+  aboutPage?: boolean;
 };
 
 export type IndustrySlug = "detailing" | "pet-grooming" | "photographers";
@@ -107,6 +109,7 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
     shortName: "groomers",
     navLabel: "Pet grooming",
     toolsPage: true,
+    aboutPage: true,
     templates: [{ id: "pet", label: "Pet Grooming" }],
     plan: {
       name: "Groomer plans",
@@ -198,6 +201,10 @@ export function industryFromPath(pathname: string): Industry | null {
 
 export function setupHref(industry: Industry): string {
   return `/setup?industry=${industry.slug}`;
+}
+
+export function aboutHref(industry: Industry | null): string {
+  return industry?.aboutPage ? `${industry.path}/about` : "/about";
 }
 
 export function toolsHref(industry: Industry | null): string {

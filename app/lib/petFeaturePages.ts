@@ -25,7 +25,6 @@ export type PetFeaturePage = {
   color: string; // icon tile (Tailwind classes, written out in full)
   chip: string;
   chipClass: string;
-  isNew?: boolean;
   title: string; // card + page title
   card: string; // one or two sentences on the card
   meta: { title: string; description: string };
@@ -43,7 +42,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     chip: "Every groomer",
     chipClass: "bg-indigo-50 text-indigo-700",
     title: "Smart calendar & online booking",
-    isNew: true,
     card: "Clients pick their services and only see times you're really free, and new pets answer your questions first, so they can only book what you'll take.",
     meta: {
       title: "Smart Booking Calendar for Dog Groomers | SimpleBookMe",
@@ -115,7 +113,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-orange-500 shadow-orange-200",
     chip: "Extra income",
     chipClass: "bg-orange-50 text-orange-700",
-    isNew: true,
     title: "Your own small shop",
     card: "Sell the shampoo, bandanas and brushes you already recommend. Clients add them to their booking or from their reminder email, and you bring them to the groom.",
     meta: {
@@ -171,7 +168,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-violet-600 shadow-violet-200",
     chip: "Mobile groomers",
     chipClass: "bg-violet-50 text-violet-700",
-    isNew: true,
     title: "Route optimization: less driving, less fuel",
     card: "See your day on a map, find a shorter driving order, and offer clients new times they accept with one tap. Fewer kilometres, less fuel, more grooming.",
     meta: {
@@ -233,7 +229,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-sky-600 shadow-sky-200",
     chip: "Works without signal",
     chipClass: "bg-sky-50 text-sky-700",
-    isNew: true,
     title: "Your day, even without signal",
     card: "Your visits, addresses, phone numbers and pet notes saved on your phone and locked with a PIN, plus a \"Your day\" email every morning. Dead zones and underground parking are no problem.",
     meta: {
@@ -289,7 +284,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-emerald-600 shadow-emerald-200",
     chip: "Get paid faster",
     chipClass: "bg-emerald-50 text-emerald-700",
-    isNew: true,
     title: "Get paid your way",
     card: "Cash, your own card machine, e-Transfer, card online with tips or your own payment link: you choose, and invoices show clients exactly how to pay you.",
     meta: {
@@ -360,7 +354,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-teal-600 shadow-teal-200",
     chip: "Know before you go",
     chipClass: "bg-teal-50 text-teal-700",
-    isNew: true,
     title: "Client history & groomer prep",
     card: "Every pet's history, difficulty and health notes, and a pet profile the owner fills in too: vaccines, vet and health, with an email to you when they change it.",
     meta: {
@@ -487,7 +480,6 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
     color: "bg-rose-500 shadow-rose-200",
     chip: "Ready in minutes",
     chipClass: "bg-rose-50 text-rose-700",
-    isNew: true,
     title: "A website that wins new clients",
     card: "Your own grooming website with your story, one-tap Call and Message, prices, gallery and reviews, plus Instagram posts made for you in one tap.",
     meta: {
