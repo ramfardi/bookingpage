@@ -60,10 +60,12 @@ const postOrder = (r: number, c: number, rows: number) => rows * COLS - (r * COL
 
 export default function InstagramSplitter({
   initialSrc,
+  exampleSrc,
   startMode = "grid",
   tone = "indigo",
 }: {
   initialSrc?: string; // e.g. a sale post from the post maker
+  exampleSrc?: string; // shown until the visitor chooses their own picture
   startMode?: Mode;
   tone?: "indigo" | "teal";
 }) {
@@ -76,6 +78,7 @@ export default function InstagramSplitter({
   const [portrait, setPortrait] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [isExample, setIsExample] = useState(false);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -86,11 +89,12 @@ export default function InstagramSplitter({
       ? { btn: "bg-teal-700 hover:bg-teal-800", on: "border-teal-700 bg-teal-50 text-teal-900" }
       : { btn: "bg-indigo-600 hover:bg-indigo-700", on: "border-indigo-600 bg-indigo-50 text-indigo-800" };
 
-  const loadPicture = useCallback(async (src: string) => {
+  const loadPicture = useCallback(async (src: string, example = false) => {
     setMsg("");
     try {
       setPic({ src, img: await loadImage(src) });
       setFit(START);
+      setIsExample(example);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Couldn't open that picture.");
     }
@@ -98,7 +102,8 @@ export default function InstagramSplitter({
 
   useEffect(() => {
     if (initialSrc) void loadPicture(initialSrc);
-  }, [initialSrc, loadPicture]);
+    else if (exampleSrc) void loadPicture(exampleSrc, true);
+  }, [initialSrc, exampleSrc, loadPicture]);
 
   function onFile(file?: File | null) {
     if (!file) return;
@@ -247,6 +252,11 @@ export default function InstagramSplitter({
       {/* Picture */}
       <div className={box}>
         <p className="mb-3 font-semibold text-slate-900">1. Your picture</p>
+        {isExample && (
+          <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            👀 This is an example picture. Choose your own below to replace it.
+          </p>
+        )}
         <label
           className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-sm hover:border-slate-400"
           onDragOver={(e) => e.preventDefault()}
@@ -257,7 +267,7 @@ export default function InstagramSplitter({
         >
           <span className="text-2xl">🖼️</span>
           <span>
-            <span className="font-semibold text-slate-900">{pic ? "Choose another picture" : "Choose a picture"}</span>
+            <span className="font-semibold text-slate-900">{pic && !isExample ? "Choose another picture" : "Choose your picture"}</span>
             <span className="block text-slate-500">or drop it here. It stays on your device.</span>
           </span>
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />

@@ -82,7 +82,7 @@ export default function Page() {
         </p>
 
         <div className="mt-8">
-          <InstagramSplitter />
+          <InstagramSplitter exampleSrc="/images/pet/before-after/after-pomeranian.webp" />
         </div>
 
         <section className="mt-14 space-y-4 text-slate-700">
