@@ -5,7 +5,7 @@ import CanadaFlag from "@/components/CanadaFlag";
 import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
-import { PET_PLANS, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, PET_PLANS, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
 
 /*
  * Billing in the website editor (pet grooming): current plan / trial,
@@ -110,13 +110,16 @@ export default function BillingPanel({
       };
     } else if (ent.source === "trial") {
       status = {
-        title: `Free trial of Pro · ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left`,
-        body: `Your trial ends on ${longDate(ent.trialEndsAt)}. Choose a plan to keep taking bookings after that.`,
+        title:
+          ent.freeBookingsLeft !== null
+            ? `Free Pro · ${ent.freeBookingsUsed ?? 0} of ${FREE_BOOKINGS} free bookings used`
+            : `Free Pro · ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left`,
+        body: `Free until your ${FREE_BOOKINGS}th booking or ${longDate(ent.trialEndsAt)}, whichever comes first. Choose a plan anytime to keep taking bookings after that.`,
         tone: "border-teal-300 bg-teal-50 text-teal-900",
       };
     } else {
       status = {
-        title: "Your free trial has ended",
+        title: ent.trialEndedBy === "bookings" ? `You've used all ${FREE_BOOKINGS} free bookings` : "Your free period has ended",
         body: "Online booking is paused on your website (it's still online). Choose a plan to turn booking back on straight away. Your settings and clients are all kept.",
         tone: "border-red-300 bg-red-50 text-red-900",
       };

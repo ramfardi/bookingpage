@@ -14,7 +14,8 @@ import {
 /*
  * Server side of pet grooming plans: loads a site's subscription row and
  * works out what it may use (app/lib/petPlans.ts). Rows are created on
- * first use with a 14-day trial and changed only by the Stripe webhook.
+ * first use with the free start (first FREE_BOOKINGS bookings, up to
+ * TRIAL_DAYS days) and changed only by the Stripe webhook.
  */
 
 const TABLE = "site_subscriptions";
@@ -44,13 +45,34 @@ export async function loadSubscriptionRow(siteId: string): Promise<SubscriptionR
   return (again.data as SubscriptionRow | null) ?? (row as SubscriptionRow);
 }
 
+/*
+ * Bookings counted toward the free start (FREE_BOOKINGS): every saved
+ * appointment, online or added by the groomer. Cancelled ones are deleted
+ * (app/lib/cancellation.ts), so they don't count. null if the count fails:
+ * a database hiccup never ends someone's free start.
+ */
+export async function countFreeBookings(siteId: string): Promise<number | null> {
+  const { count, error } = await getSupabase()
+    .from("booking_appointments")
+    .select("event_uid", { count: "exact", head: true })
+    .eq("site_id", siteId);
+  if (error) {
+    console.error("Counting bookings failed:", error);
+    return null;
+  }
+  return count ?? 0;
+}
+
 export async function getEntitlements(
   siteId: string,
   customer: Pick<CustomerConfig, "templateId"> | null | undefined
 ): Promise<Entitlements> {
   if (!isPetSite(customer)) return NOT_PET_ENTITLEMENTS;
   try {
-    return computeEntitlements(await loadSubscriptionRow(siteId));
+    const row = await loadSubscriptionRow(siteId);
+    // Only count bookings while the free start could still be on.
+    const free = computeEntitlements(row);
+    return computeEntitlements(row, Date.now(), free.source === "trial" ? await countFreeBookings(siteId) : null);
   } catch (error) {
     // Table missing (SQL not run) or a database hiccup: never lock a groomer
     // out of their own site because of our problem.

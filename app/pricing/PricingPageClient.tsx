@@ -9,7 +9,7 @@ import {
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import ServicesMenu from "@/components/pet/ServicesMenu";
-import { PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
 
 // The public product paths on simplebookme.com.
 const products = [
@@ -175,7 +175,7 @@ export default function PricingPage(props: HostConfigProps) {
               <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">Pet grooming software</h2>
               <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
                 A grooming website with smart booking, route planning for mobile groomers, deposits and invoices, client and
-                pet history, and automatic reminders. Every plan starts with a {TRIAL_DAYS}-day free trial of Pro.
+                pet history, and automatic reminders. Your first {FREE_BOOKINGS} grooms are free, with every Pro feature. No card, no login.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link

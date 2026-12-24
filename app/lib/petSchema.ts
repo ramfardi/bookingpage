@@ -1,4 +1,4 @@
-import { PET_PLANS, TRIAL_DAYS, proPlusOffered, type PetPlanKey } from "./petPlans";
+import { FREE_BOOKINGS, PET_PLANS, proPlusOffered, type PetPlanKey } from "./petPlans";
 import { PET_FEATURE_PAGES, featureHref } from "./petFeaturePages";
 
 /*
@@ -33,7 +33,7 @@ export function petSoftwareSchema() {
         price: plan.monthlyPrice.toFixed(2),
         priceCurrency: "USD",
         url: `${BASE}/pet-grooming/pricing`,
-        description: `${TRIAL_DAYS} days free, then ${plan.monthlyPrice.toFixed(2)} USD per month. ${plan.tagline}`,
+        description: `First ${FREE_BOOKINGS} grooms free, then ${plan.monthlyPrice.toFixed(2)} USD per month. ${plan.tagline}`,
         priceSpecification: {
           "@type": "UnitPriceSpecification",
           price: plan.monthlyPrice.toFixed(2),

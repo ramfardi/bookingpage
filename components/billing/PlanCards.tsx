@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import CanadaFlag from "@/components/CanadaFlag";
-import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, TRIAL_DAYS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
+import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, FREE_BOOKINGS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
 
 /* Features marked new in the catalogue get a small badge. */
 const NEW_TITLES = new Set(PET_FEATURES.filter((f) => f.isNew).map((f) => f.title));
@@ -71,7 +71,7 @@ export default function PlanCards({
             {plus && (
               <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
                 <CanadaFlag className="mr-1 h-2.5 w-5 rounded-[2px] ring-1 ring-red-200" /> For grooming businesses in Canada. Text reminders go to Canadian mobile numbers only.
-                Not included in the free trial.
+                Not included in the {FREE_BOOKINGS} free grooms.
               </p>
             )}
 
@@ -112,7 +112,7 @@ export default function PlanCards({
             )}
             {pro && (
               <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
-                Your {TRIAL_DAYS}-day free trial includes everything in Pro.
+                Your first {FREE_BOOKINGS} grooms are free, with everything in Pro.
               </p>
             )}
           </div>

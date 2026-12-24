@@ -1964,7 +1964,7 @@ if (createdSiteId && createdSubdomain) {
       <h4 className="font-medium text-gray-800">
         Photo descriptions{" "}
         {templateId === "pet" && (
-          <span className="text-xs font-normal text-gray-400">(Pro, included in your free trial)</span>
+          <span className="text-xs font-normal text-gray-400">(Pro, free for your first 100 grooms)</span>
         )}
       </h4>
       <p className="mt-1 text-xs leading-5 text-gray-500">
@@ -2191,7 +2191,7 @@ if (createdSiteId && createdSubdomain) {
 					Remove photo
 				  </button>
 				)}
-				<span className="text-xs text-gray-400">Pro, included in your free trial</span>
+				<span className="text-xs text-gray-400">Pro, free for your first 100 grooms</span>
 			  </div>
 			)}
 

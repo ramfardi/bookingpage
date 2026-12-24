@@ -23,8 +23,8 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
   const faq = [
     tiered
       ? {
-          q: "How does the free trial work?",
-          a: `Create your booking page and use every Pro feature for ${plan.trialDays} days, free, with no card needed. Then choose Basic (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.basic.monthlyPrice })}/month) or Pro (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.pro.monthlyPrice })}/month). If you don't choose a plan, your website stays online but online booking pauses until you do.`,
+          q: "How do the 100 free grooms work?",
+          a: `Create your booking page with no card and no login. Your first ${plan.freeBookings} bookings are free with every Pro feature, for up to ${plan.trialDays} days. Cancelled bookings don't count. Then choose Basic (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.basic.monthlyPrice })}/month) or Pro (${formatMonthly({ ...plan, monthlyPrice: PET_PLANS.pro.monthlyPrice })}/month). If you don't choose a plan, your website stays online but online booking pauses until you do.`,
         }
       : {
           q: "How does the free trial work?",
@@ -127,7 +127,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
         </h1>
         <p className="max-w-xl text-lg text-slate-700">
           {tiered
-            ? `Try every Pro feature free for ${plan.trialDays} days, no card needed. Then pick the plan that fits: no contract, cancel anytime.`
+            ? `Your first ${plan.freeBookings} grooms are free, with every Pro feature. No card, no login. Then pick the plan that fits: no contract, cancel anytime.`
             : `Start free for ${plan.trialDays} days. After that, one low monthly price with no contract and no commission on your bookings.`}
         </p>
         {tiered && <p className="text-[15px] font-medium text-slate-700">✓ {CREATE_NOTE}</p>}
@@ -145,7 +145,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
                     : `border ${accent.border} ${accent.text} hover:bg-teal-50`
                 }`}
               >
-                {key === "proplus" ? "Set up, then activate Pro Plus" : `Start ${plan.trialDays}-day free trial`}
+                {key === "proplus" ? "Set up, then activate Pro Plus" : `Start free: ${plan.freeBookings} grooms on us`}
               </Link>
             )}
           />

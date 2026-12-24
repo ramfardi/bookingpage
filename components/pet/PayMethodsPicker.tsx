@@ -83,7 +83,7 @@ export default function PayMethodsPicker({
               {on && m.id === "card_online" && (
                 <p className="mt-2 text-xs text-gray-600">
                   {where === "setup"
-                    ? "After setup, connect your Stripe account in the editor (Booking & payments). Pro feature, included in your free trial."
+                    ? "After setup, connect your Stripe account in the editor (Booking & payments). Pro feature, free for your first 100 grooms."
                     : "Connect your Stripe account below (Card payments & tips)."}
                 </p>
               )}

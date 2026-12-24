@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { Entitlements } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, type Entitlements } from "@/app/lib/petPlans";
 
 /*
  * Editor banner (pet grooming): trial days left, trial ended (booking
@@ -43,10 +43,16 @@ export default function PlanBanner({
 
   if (ent.source === "expired") {
     tone = "border-red-300 bg-red-50 text-red-900";
-    text = "Your free trial has ended, so online booking is paused. Your website is still online.";
+    text =
+      ent.trialEndedBy === "bookings"
+        ? `You've used all ${FREE_BOOKINGS} free bookings, so online booking is paused. Your website is still online.`
+        : "Your free period has ended, so online booking is paused. Your website is still online.";
   } else if (ent.source === "trial") {
     tone = "border-teal-300 bg-teal-50 text-teal-900";
-    text = `Free trial of Pro: ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left.`;
+    text =
+      ent.freeBookingsLeft !== null
+        ? `Free Pro: ${ent.freeBookingsUsed ?? 0} of ${FREE_BOOKINGS} free bookings used (up to ${ent.trialDaysLeft} more day${ent.trialDaysLeft === 1 ? "" : "s"}).`
+        : `Free Pro: ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left.`;
   } else if (ent.status === "past_due") {
     tone = "border-amber-300 bg-amber-50 text-amber-900";
     text = "Your last payment failed. Update your card to keep your plan.";

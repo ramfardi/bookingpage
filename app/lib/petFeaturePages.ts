@@ -1,3 +1,4 @@
+import { FREE_BOOKINGS } from "./petPlans";
 /*
  * The headline features on /pet-grooming: six main cards, then two under
  * "For mobile groomers" (group: "mobile"), each with its own page
@@ -565,4 +566,4 @@ export const featurePage = (slug: string) => PET_FEATURE_PAGES.find((f) => f.slu
 export const featureHref = (slug: string) => `/pet-grooming/features/${slug}`;
 
 /* Shown under every "Create your site" button. */
-export const CREATE_NOTE = "Free to try · no login or payment needed · takes a few minutes";
+export const CREATE_NOTE = `First ${FREE_BOOKINGS} grooms free · no card, no login · takes a few minutes`;

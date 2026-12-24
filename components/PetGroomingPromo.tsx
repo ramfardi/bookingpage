@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import FeatureIcon from "@/components/pet/marketing/FeatureIcon";
 import { PET_FEATURE_PAGES, featureHref } from "@/app/lib/petFeaturePages";
-import { PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
 
 /*
  * Pet grooming row on the simplebookme.com landing page: a screenshot of a
@@ -22,8 +22,8 @@ export default function PetGroomingPromo() {
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-gray-600">
             A grooming website with online booking, route planning for mobile groomers, payments, client and pet history,
-            and reminders, all in one place. From {formatPlanPrice(PET_PLANS.basic)}/month, with a {TRIAL_DAYS}-day free trial
-            of Pro.
+            and reminders, all in one place. Your first {FREE_BOOKINGS} grooms are free (no card, no login),
+            then from {formatPlanPrice(PET_PLANS.basic)}/month.
           </p>
 
           <ul className="mt-8 grid gap-3 sm:grid-cols-2">

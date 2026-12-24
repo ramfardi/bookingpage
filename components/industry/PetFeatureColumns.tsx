@@ -34,8 +34,8 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
           </h2>
           <p className="text-lg text-slate-700">
             Pick what fits your business. Features marked <ProBadge /> are in Pro ({formatPlanPrice(PET_PLANS.pro)}
-            /month); everything else is in Basic ({formatPlanPrice(PET_PLANS.basic)}/month). Your free trial includes
-            all of it.
+            /month); everything else is in Basic ({formatPlanPrice(PET_PLANS.basic)}/month). Your first 100 grooms
+            are free, with all of it.
           </p>
         </div>
 

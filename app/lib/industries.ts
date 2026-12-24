@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "./customerConfig";
+import { FREE_BOOKINGS, TRIAL_DAYS as PET_TRIAL_DAYS } from "./petPlans";
 
 /*
  * Industry landing pages (/detailing, /pet-grooming, /photographers).
@@ -35,6 +36,8 @@ export type IndustryPlan = {
   name: string;
   monthlyPrice: number; // USD
   trialDays: number;
+  // Free for the first N bookings (pet grooming), for up to trialDays days.
+  freeBookings?: number;
   stripePriceEnv: string;
   // Several tiers (pet grooming: Basic / Pro, app/lib/petPlans.ts):
   // monthlyPrice is the lowest and summaries say "from".
@@ -108,7 +111,8 @@ export const INDUSTRIES: Record<IndustrySlug, Industry> = {
     plan: {
       name: "Groomer plans",
       monthlyPrice: 4.99, // Basic; Pro is 12.99 (app/lib/petPlans.ts)
-      trialDays: TRIAL_DAYS,
+      trialDays: PET_TRIAL_DAYS,
+      freeBookings: FREE_BOOKINGS,
       stripePriceEnv: "STRIPE_PRICE_PET_BASIC",
       tiered: true,
     },
@@ -208,7 +212,12 @@ export function formatMonthly(plan: IndustryPlan): string {
   return `$${plan.monthlyPrice.toFixed(2)}`;
 }
 
-/* "14 days free, then $4.99/month" */
+/* "First 100 grooms free" / "14 days free" */
+export function freeOffer(plan: IndustryPlan): string {
+  return plan.freeBookings ? `First ${plan.freeBookings} grooms free` : `${plan.trialDays} days free`;
+}
+
+/* "First 100 grooms free, then from $4.99/month" / "14 days free, then $4.99/month" */
 export function planSummary(plan: IndustryPlan): string {
-  return `${plan.trialDays} days free, then ${plan.tiered ? "from " : ""}${formatMonthly(plan)}/month`;
+  return `${freeOffer(plan)}, then ${plan.tiered ? "from " : ""}${formatMonthly(plan)}/month`;
 }

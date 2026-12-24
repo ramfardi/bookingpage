@@ -146,7 +146,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
         <div className="mx-auto max-w-4xl px-6 py-20">
           <h2 className="text-center text-3xl font-bold tracking-tight">What&apos;s included</h2>
           <p className="mt-2 text-center text-slate-600">
-            Your free trial includes everything.{" "}
+            Your first 100 grooms are free, with everything included.{" "}
             <Link href={pricingHref(industry)} className="font-semibold text-teal-700 underline hover:text-teal-900">
               Compare Basic and Pro
             </Link>

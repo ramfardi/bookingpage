@@ -4,7 +4,7 @@ import CanadaFlag from "@/components/CanadaFlag";
 import ProPlusRequestButton from "@/components/billing/ProPlusRequestButton";
 import { useState } from "react";
 
-import { PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 
 /*
  * Shown right after setup creates a website. Two actions only: visit
@@ -131,10 +131,10 @@ export default function SiteReady({
           {/* Trial (pet grooming) */}
           {pet && (
             <div className={`rounded-2xl border p-5 text-sm ${accent.soft}`}>
-              <p className="font-semibold">Your {TRIAL_DAYS}-day free trial of Pro has started</p>
+              <p className="font-semibold">Your first {FREE_BOOKINGS} grooms are free</p>
               <p className="mt-1">
                 Every feature is included: client profiles, mobile grooming with travel fees, your route map and
-                more. No card needed. After the trial, plans start at {formatPlanPrice(PET_PLANS.basic)}/month (Pro{" "}
+                more, for your first {FREE_BOOKINGS} bookings or {TRIAL_DAYS} days, whichever comes first. No card needed. After that, plans start at {formatPlanPrice(PET_PLANS.basic)}/month (Pro{" "}
                 {formatPlanPrice(PET_PLANS.pro)}). Choose one anytime from <strong>Billing</strong> in your editor.
               </p>
             </div>

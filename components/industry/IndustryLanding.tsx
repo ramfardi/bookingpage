@@ -6,6 +6,7 @@ import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import { petBreadcrumb, petSoftwareSchema } from "@/app/lib/petSchema";
 import {
+  freeOffer,
   planSummary,
   pricingHref,
   setupHref,
@@ -36,7 +37,7 @@ export default function IndustryLanding({
   const { accent, plan } = industry;
   const setup = setupHref(industry);
   const pricing = pricingHref(industry);
-  const trialChip = `${plan.trialDays} days free`;
+  const trialChip = freeOffer(plan);
   const isPet = industry.slug === "pet-grooming";
 
   const faqItems = [
@@ -68,6 +69,11 @@ export default function IndustryLanding({
         className={`${CONTAINER} flex flex-wrap items-center gap-14 pb-20 pt-12 md:pt-16`}
       >
         <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-5">
+          {isPet && (
+            <span className="w-fit rounded-full bg-amber-100 px-4 py-1.5 text-sm font-bold text-amber-900 ring-1 ring-amber-300">
+              🎉 {trialChip} · no card, no login
+            </span>
+          )}
           <span
             className={`text-sm font-semibold uppercase tracking-widest ${accent.text}`}
           >
@@ -84,7 +90,7 @@ export default function IndustryLanding({
               href={setup}
               className={`rounded-xl px-6 py-4 font-semibold text-white transition ${accent.bg} ${accent.bgHover}`}
             >
-              Create your free booking page
+              {isPet ? "Start free: 100 grooms on us" : "Create your free booking page"}
             </Link>
             <a
               href={isPet ? "#top-features" : "#how"}
@@ -95,7 +101,7 @@ export default function IndustryLanding({
           </div>
           {isPet && <p className="-mt-1 text-[15px] font-medium text-slate-700">✓ {CREATE_NOTE}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-slate-600">
-            <span>{trialChip}</span>
+            {!isPet && <span>{trialChip}</span>}
             {content.chips.map((chip) => (
               <span key={chip}>{chip}</span>
             ))}

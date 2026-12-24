@@ -1,13 +1,22 @@
 /*
- * Pet grooming plans: Basic and Pro (monthly, USD or CAD), with a
- * 14-day free trial of Pro. Pure, safe in the browser.
+ * Pet grooming plans: Basic and Pro (monthly, USD or CAD). New sites start
+ * free with every Pro feature for their first FREE_BOOKINGS bookings, for up
+ * to TRIAL_DAYS days (whichever comes first). Pure, safe in the browser.
  *
  * Subscriptions live in public.site_subscriptions (supabase/pet_subscriptions.sql),
  * written only by the Stripe webhook. computeEntitlements() turns a row
  * into what the site may use; app/lib/plan.ts loads the row on the server.
  */
 
-export const TRIAL_DAYS = 14;
+/*
+ * The free start: the first 100 bookings are free, for up to 90 days.
+ * "Bookings" = rows in booking_appointments (cancelled ones are deleted, so
+ * they don't count). Sites created before this keep their old end date.
+ */
+export const FREE_BOOKINGS = 100;
+export const TRIAL_DAYS = 90;
+export const FREE_OFFER = `First ${FREE_BOOKINGS} grooms free`; // ads, badges, headlines
+export const FREE_OFFER_DETAIL = `Your first ${FREE_BOOKINGS} bookings are free with every Pro feature, for up to ${TRIAL_DAYS} days. No card, no login.`;
 
 export type PetPlanKey = "basic" | "pro" | "proplus";
 
@@ -195,6 +204,9 @@ export type Entitlements = {
   plan: PetPlanKey | null; // the paid plan, if any
   trialEndsAt: string | null;
   trialDaysLeft: number | null;
+  freeBookingsUsed: number | null; // bookings counted toward the free start (null: not counted)
+  freeBookingsLeft: number | null; // during the free start only
+  trialEndedBy: "bookings" | "time" | null; // why the free start ended (expired only)
   status: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -216,6 +228,9 @@ export const NOT_PET_ENTITLEMENTS: Entitlements = {
   plan: null,
   trialEndsAt: null,
   trialDaysLeft: null,
+  freeBookingsUsed: null,
+  freeBookingsLeft: null,
+  trialEndedBy: null,
   status: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
@@ -224,11 +239,17 @@ export const NOT_PET_ENTITLEMENTS: Entitlements = {
 
 const DAY = 86_400_000;
 
-export function computeEntitlements(row: SubscriptionRow | null, now = Date.now()): Entitlements {
+/*
+ * bookingsUsed: the site's booking count (app/lib/plan.ts counts it while
+ * the free start could still be on). Unknown (null) never ends it.
+ */
+export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(), bookingsUsed: number | null = null): Entitlements {
   const trialEnd = row?.trial_ends_at ? new Date(row.trial_ends_at).getTime() : NaN;
   const subscribed =
     Boolean(row?.status && ACTIVE_STATUSES.includes(row.status)) && isPetPlanKey(row?.plan);
-  const inTrial = Number.isFinite(trialEnd) && trialEnd > now;
+  const inTime = Number.isFinite(trialEnd) && trialEnd > now;
+  const bookingsLeft = bookingsUsed === null ? null : Math.max(0, FREE_BOOKINGS - bookingsUsed);
+  const inTrial = inTime && bookingsLeft !== 0;
 
   // Pro Plus is Pro with automatic texts on top.
   const paidPlan = subscribed ? (row!.plan as PetPlanKey) : null;
@@ -254,6 +275,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     plan: paidPlan,
     trialEndsAt: row?.trial_ends_at ?? null,
     trialDaysLeft: inTrial ? Math.max(1, Math.ceil((trialEnd - now) / DAY)) : null,
+    freeBookingsUsed: bookingsUsed,
+    freeBookingsLeft: inTrial ? bookingsLeft : null,
+    trialEndedBy: subscribed || inTrial || !Number.isFinite(trialEnd) ? null : inTime ? "bookings" : "time",
     status: row?.status ?? null,
     currentPeriodEnd: row?.current_period_end ?? null,
     cancelAtPeriodEnd: Boolean(row?.cancel_at_period_end),
