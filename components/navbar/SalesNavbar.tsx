@@ -16,13 +16,22 @@ import {
  * can follow the menu. Navbar.tsx already hides this on customer
  * subdomains; the path guard below covers /site/{id} previews.
  */
-const MENU = [
+const MENU: { href: string; label: string; free?: boolean }[] = [
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/support", label: "Support" },
-  { href: "/guide", label: "Business Guide" },
-  { href: "/tools", label: "Tools" },
+  { href: "/guide", label: "Business Guide", free: true },
+  { href: "/tools", label: "Tools", free: true },
 ];
+
+/* Small "Free" pill after Business Guide and Tools. */
+function FreeBadge() {
+  return (
+    <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-emerald-800">
+      Free
+    </span>
+  );
+}
 
 export default function SalesNavbar() {
   const pathname = usePathname() || "/";
@@ -81,6 +90,7 @@ export default function SalesNavbar() {
               className="whitespace-nowrap text-sm font-medium text-gray-700 hover:text-black"
             >
               {item.label}
+              {item.free && <FreeBadge />}
             </Link>
           ))}
 
@@ -114,6 +124,7 @@ export default function SalesNavbar() {
               className="py-3 text-base font-medium text-left"
             >
               {item.label}
+              {item.free && <FreeBadge />}
             </Link>
           ))}
 
