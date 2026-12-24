@@ -20,8 +20,12 @@ export const FREE_OFFER_DETAIL = `Your first ${FREE_BOOKINGS} bookings are free 
 
 export type PetPlanKey = "basic" | "pro" | "proplus";
 
+/* Pro Plus: texts a site may send each month (reminders + replies). Incoming texts are free. */
+export const PRO_PLUS_TEXTS = 300;
+
 /*
- * Pro Plus = everything in Pro + automatic text reminders (Twilio). It's
+ * Pro Plus = everything in Pro + automatic text reminders and two-way
+ * texting (Twilio), PRO_PLUS_TEXTS texts a month. It's
  * hidden from pricing pages and Billing until NEXT_PUBLIC_PRO_PLUS=on, so
  * only Basic and Pro are advertised. Subscribers to it count as Pro
  * everywhere (tier "pro") and also get entitlements.autoTexts.
@@ -121,6 +125,8 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "mobile", plan: "pro", title: "Weekly schedule that shows which area you're in each day", text: "Your schedule page lists your hours and, next to each day, the area you groom in.", isNew: true },
   /* ---- Pro Plus (shown only when offered) ---- */
   { audience: "all", plan: "proplus", title: "Automatic text reminders the day before", text: "Clients who ask get a reminder text before each visit, sent for you, so fewer no-shows. Your one-tap texts keep working too." },
+  { audience: "all", plan: "proplus", title: "Two-way texting: clients reply, you answer from your editor", text: "When a client replies to a reminder, you get an email and see it in your Texts inbox, where you can text them back.", isNew: true },
+  { audience: "all", plan: "proplus", title: `${PRO_PLUS_TEXTS} texts a month included`, text: `Reminders and your replies count toward the ${PRO_PLUS_TEXTS}; texts clients send you are free. Canadian mobile numbers only.` },
 
   { audience: "mobile", plan: "pro", title: "Monthly mileage and travel-fee report (CSV)", text: "Distance driven, travel fees and earnings per day, ready for your accountant." },
 ];
@@ -164,7 +170,7 @@ export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
     // Must match the Stripe price in STRIPE_PRICE_PET_PRO_PLUS.
     monthlyPrice: Number(process.env.NEXT_PUBLIC_PRO_PLUS_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_PRO_PLUS_PRICE) : 15.99,
     priceEnv: "STRIPE_PRICE_PET_PRO_PLUS",
-    tagline: "Pro, plus reminder texts sent for you.",
+    tagline: "Pro, plus reminder texts and two-way texting with clients.",
     features: PRO_PLUS_FEATURES,
   },
 };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import CanadaFlag from "@/components/CanadaFlag";
-import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, FREE_BOOKINGS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
+import { PET_FEATURES, PET_PLANS, PRO_MOBILE_FEATURES, FREE_BOOKINGS, PRO_PLUS_TEXTS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
 
 /* Features marked new in the catalogue get a small badge. */
 const NEW_TITLES = new Set(PET_FEATURES.filter((f) => f.isNew).map((f) => f.title));
@@ -66,11 +66,16 @@ export default function PlanCards({
               <span className="text-slate-600">/ month</span>
             </div>
             <p className="mt-1 text-xs text-slate-500">USD or CAD, plus applicable tax</p>
+            {plus && (
+              <p className="mt-2 w-fit rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-800 ring-1 ring-indigo-200">
+                💬 {PRO_PLUS_TEXTS} texts / month · two-way
+              </p>
+            )}
 
             <div className="mt-5">{action(key)}</div>
             {plus && (
               <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
-                <CanadaFlag className="mr-1 h-2.5 w-5 rounded-[2px] ring-1 ring-red-200" /> For grooming businesses in Canada. Text reminders go to Canadian mobile numbers only.
+                <CanadaFlag className="mr-1 h-2.5 w-5 rounded-[2px] ring-1 ring-red-200" /> For grooming businesses in Canada. Texts go to Canadian mobile numbers only.
                 Not included in the {FREE_BOOKINGS} free grooms.
               </p>
             )}

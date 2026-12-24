@@ -1,7 +1,7 @@
 "use client";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { proPlusOffered } from "@/app/lib/petPlans";
+import { PRO_PLUS_TEXTS, proPlusOffered } from "@/app/lib/petPlans";
 
 /*
  * Editor: how clients get text reminders. Switch any time.
@@ -72,7 +72,7 @@ export default function SmsSettings({
         {option(
           true,
           `Automatic reminder the day before${hasProPlus ? "" : " (Pro Plus)"}`,
-          `We text clients who tick "Text me a reminder" when booking, at the same time as the reminder email. Replies go to your phone number in the text. Your 💬 Text buttons keep working.${hasProPlus ? "" : ` ${CHECKOUT_HINT}`}`,
+          `We text clients who tick "Text me a reminder" when booking, at the same time as the reminder email. When they reply, we email you and you can answer in 💬 Texts (${PRO_PLUS_TEXTS} texts a month: reminders and your replies; their texts are free). Your 💬 Text buttons keep working.${hasProPlus ? "" : ` ${CHECKOUT_HINT}`}`,
           !hasProPlus
         )}
       </div>

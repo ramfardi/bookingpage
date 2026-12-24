@@ -40,6 +40,7 @@ import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
+import TextsPanel from "@/components/pet/TextsPanel";
 import { businessInCanada } from "@/app/lib/canada";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
@@ -68,6 +69,7 @@ export default function SitePage({
   const [mobilePreview, setMobilePreview] = useState(false);
   const [billingRefresh, setBillingRefresh] = useState(0);
   const [clientsOpen, setClientsOpen] = useState(false);
+  const [textsOpen, setTextsOpen] = useState(false);
   const [marketingOpen, setMarketingOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -763,6 +765,10 @@ const galleryImages = (
         />
       )}
 
+      {textsOpen && siteId && editToken && (
+        <TextsPanel siteId={siteId} editToken={editToken} onClose={() => setTextsOpen(false)} />
+      )}
+
       {marketingOpen && siteId && (
         <MarketingPanel siteId={siteId} customer={customer} hasPro={hasPro} onClose={() => setMarketingOpen(false)} />
       )}
@@ -896,6 +902,18 @@ const galleryImages = (
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
 				Clients{hasPro ? "" : " 🔒"}
+			  </button>
+			)}
+
+			{/* Pet grooming: two-way texts with clients (Pro Plus) */}
+			{customer.templateId === "pet" && editToken && customer.entitlements?.autoTexts && (
+			  <button
+				type="button"
+				onClick={() => setTextsOpen(true)}
+				title="Client replies to your reminder texts, and your answers"
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				💬 Texts
 			  </button>
 			)}
 
