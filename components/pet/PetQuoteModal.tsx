@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { estimate as estimateText } from "@/app/lib/i18n/text/estimate";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
   calculatePetEstimate,
@@ -101,6 +103,8 @@ export default function PetQuoteModal({
     );
   }
 
+  const lang = clientLanguage(customer);
+  const tx = pick(estimateText, lang);
   const summary = [
     `Grooming estimate request`,
     "",
@@ -118,7 +122,7 @@ export default function PetQuoteModal({
     setError("");
 
     if (!name.trim() || !contact.trim()) {
-      setError("Please enter your name and a phone number or email.");
+      setError(tx.needContact);
       return;
     }
 
@@ -147,8 +151,8 @@ export default function PetQuoteModal({
         data?.code === "EMAIL_QUOTA_UNAVAILABLE"
       ) {
         setUnavailableMessage(
-          data.error ||
-            "Online requests are temporarily unavailable. Please contact the groomer directly."
+          (lang === "en" ? data.error : null) ||
+            tx.unavailable
         );
         setDirectContact({
           businessName: data.contact?.businessName ?? customer.businessName ?? null,
@@ -159,12 +163,12 @@ export default function PetQuoteModal({
       }
 
       if (!response.ok || !data?.ok) {
-        throw new Error(data?.error || "Unable to send your request.");
+        throw new Error((lang === "en" ? data?.error : null) || tx.failed);
       }
 
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send your request.");
+      setError(err instanceof Error ? err.message : tx.failed);
     } finally {
       setSubmitting(false);
     }
@@ -185,17 +189,17 @@ export default function PetQuoteModal({
         <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 sm:pt-6">
           <div>
             <h2 id="pet-quote-title" className="text-2xl font-bold text-slate-900">
-              Grooming price estimate
+              {tx.title}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {customer.businessName} · Step {step} of 3
+              {customer.businessName} · {tx.step(step)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xl leading-none text-slate-700 hover:bg-slate-200"
-            aria-label="Close price estimate"
+            aria-label={tx.closeAria}
           >
             ×
           </button>
@@ -203,10 +207,10 @@ export default function PetQuoteModal({
 
         {directContact ? (
           <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm">
-            <p className="font-semibold text-amber-900">Contact the groomer directly</p>
+            <p className="font-semibold text-amber-900">{tx.contactDirectly}</p>
             <p className="mt-2 text-amber-800">{unavailableMessage}</p>
             <p className="mt-3 text-amber-900">
-              Your estimate: <strong>{money(estimate.total)}</strong>
+              {tx.yourEstimate} <strong>{money(estimate.total)}</strong>
             </p>
             <div className="mt-4 flex flex-col gap-3">
               {directContact.phone && (
@@ -214,7 +218,7 @@ export default function PetQuoteModal({
                   href={`tel:${directContact.phone.replace(/[^\d+]/g, "")}`}
                   className="rounded-xl bg-amber-600 px-5 py-3 text-center font-semibold text-white hover:bg-amber-700"
                 >
-                  Call {directContact.phone}
+                  {tx.call(directContact.phone)}
                 </a>
               )}
               {directContact.email && (
@@ -222,7 +226,7 @@ export default function PetQuoteModal({
                   href={`mailto:${directContact.email}`}
                   className="rounded-xl border border-amber-300 bg-white px-5 py-3 text-center font-semibold text-slate-900 hover:bg-amber-100"
                 >
-                  Email {directContact.email}
+                  {tx.email(directContact.email)}
                 </a>
               )}
             </div>
@@ -230,18 +234,17 @@ export default function PetQuoteModal({
         ) : sent ? (
           <div className="mt-6 space-y-4">
             <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-800">
-              <p className="font-semibold">Your request was sent.</p>
+              <p className="font-semibold">{tx.sentTitle}</p>
               <p className="mt-1 text-sm">
-                {customer.businessName || "The groomer"} will confirm the final
-                price with you soon.
+                {tx.sentText(customer.businessName || tx.theGroomer)}
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <button type="button" onClick={onBook} className={`${primaryButton} flex-1`}>
-                Book Now
+                {tx.bookNow}
               </button>
               <button type="button" onClick={onClose} className={`${secondaryButton} flex-1`}>
-                Close
+                {tx.close}
               </button>
             </div>
           </div>
@@ -250,7 +253,7 @@ export default function PetQuoteModal({
             {step === 1 && (
               <div className="mt-6 space-y-5">
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-slate-800">Your dog&apos;s size</h3>
+                  <h3 className="text-sm font-semibold text-slate-800">{tx.dogSize}</h3>
                   {quote.sizes.map((size) => (
                     <OptionButton
                       key={size.id}
@@ -261,7 +264,7 @@ export default function PetQuoteModal({
                   ))}
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-slate-800">Service</h3>
+                  <h3 className="text-sm font-semibold text-slate-800">{tx.service}</h3>
                   {quote.services.map((service) => (
                     <OptionButton
                       key={service.id}
@@ -277,7 +280,7 @@ export default function PetQuoteModal({
             {step === 2 && (
               <div className="mt-6 space-y-5">
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-slate-800">Coat condition</h3>
+                  <h3 className="text-sm font-semibold text-slate-800">{tx.coatCondition}</h3>
                   {quote.coats.map((coat) => (
                     <OptionButton
                       key={coat.id}
@@ -291,7 +294,7 @@ export default function PetQuoteModal({
                 {quote.addons.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-slate-800">
-                      Add-ons <span className="font-normal text-slate-400">(optional)</span>
+                      {tx.addons} <span className="font-normal text-slate-400">{tx.optional}</span>
                     </h3>
                     {quote.addons.map((addon) => (
                       <OptionButton
@@ -309,7 +312,7 @@ export default function PetQuoteModal({
 
             {step !== 3 && (
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-indigo-50 px-4 py-3">
-                <span className="text-sm text-indigo-800">Estimated price</span>
+                <span className="text-sm text-indigo-800">{tx.estimatedPrice}</span>
                 <strong className="text-xl text-indigo-900">{money(estimate.total)}</strong>
               </div>
             )}
@@ -317,10 +320,10 @@ export default function PetQuoteModal({
             {step === 3 && (
               <form onSubmit={submit} className="mt-6 space-y-4">
                 <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-700 p-5 text-center text-white">
-                  <p className="text-sm text-indigo-100">Estimated grooming price</p>
+                  <p className="text-sm text-indigo-100">{tx.estimatedGroomingPrice}</p>
                   <p className="mt-1 text-4xl font-bold tracking-tight">{money(estimate.total)}</p>
                   <p className="mt-1 text-xs text-indigo-100">
-                    Estimate only · the groomer confirms the final price
+                    {tx.estimateOnly}
                   </p>
                 </div>
                 <div className="space-y-1 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
@@ -330,7 +333,7 @@ export default function PetQuoteModal({
                   </div>
                   {estimate.coatSurcharge > 0 && (
                     <div className="flex justify-between gap-3">
-                      <span>Coat: {estimate.coat?.label}</span>
+                      <span>{tx.coat(estimate.coat?.label ?? "")}</span>
                       <span>+{money(estimate.coatSurcharge)}</span>
                     </div>
                   )}
@@ -343,12 +346,12 @@ export default function PetQuoteModal({
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input className={inputClass} placeholder="Pet's name" value={petName} maxLength={50} onChange={(e) => setPetName(e.target.value)} />
-                  <input className={inputClass} placeholder="Breed (optional)" value={breed} maxLength={60} onChange={(e) => setBreed(e.target.value)} />
+                  <input className={inputClass} placeholder={tx.petName} value={petName} maxLength={50} onChange={(e) => setPetName(e.target.value)} />
+                  <input className={inputClass} placeholder={tx.breed} value={breed} maxLength={60} onChange={(e) => setBreed(e.target.value)} />
                 </div>
-                <input className={inputClass} placeholder="Your name *" autoComplete="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-                <input className={inputClass} placeholder="Phone or email *" value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} />
-                <textarea className={inputClass} rows={3} placeholder="Anything the groomer should know? (optional)" value={notes} maxLength={800} onChange={(e) => setNotes(e.target.value)} />
+                <input className={inputClass} placeholder={tx.yourName} autoComplete="name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                <input className={inputClass} placeholder={tx.phoneOrEmail} value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} />
+                <textarea className={inputClass} rows={3} placeholder={tx.notes} value={notes} maxLength={800} onChange={(e) => setNotes(e.target.value)} />
 
                 {error && (
                   <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700">
@@ -357,10 +360,10 @@ export default function PetQuoteModal({
                 )}
 
                 <button type="submit" disabled={submitting} className={`${primaryButton} w-full`}>
-                  {submitting ? "Sending..." : "Send my request"}
+                  {submitting ? tx.sending : tx.send}
                 </button>
                 <button type="button" onClick={onBook} className="block w-full text-center text-sm font-semibold text-indigo-700 underline underline-offset-2">
-                  Or book now
+                  {tx.orBook}
                 </button>
               </form>
             )}
@@ -371,7 +374,7 @@ export default function PetQuoteModal({
                 onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))}
                 className={`${secondaryButton} ${step === 1 ? "invisible" : ""}`}
               >
-                ← Back
+                {tx.back}
               </button>
               {step < 3 && (
                 <button
@@ -379,7 +382,7 @@ export default function PetQuoteModal({
                   onClick={() => setStep((s) => (s + 1) as 2 | 3)}
                   className={primaryButton}
                 >
-                  {step === 2 ? "See my estimate →" : "Continue →"}
+                  {step === 2 ? tx.seeEstimate : tx.continue}
                 </button>
               )}
             </div>

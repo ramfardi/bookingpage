@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useSiteBase } from "@/app/lib/useSiteBase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle, { captionClass } from "@/components/pet/SectionTitle";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 
 /*
  * Pet grooming homepage, under the booking button: up to four of the
@@ -17,6 +19,7 @@ export const hasRecentWork = (customer: CustomerConfig) => (customer.about?.gall
 
 export default function RecentWork({ customer }: { customer: CustomerConfig }) {
   const base = useSiteBase();
+  const tx = pick(home, customer);
   const photos = (customer.about?.gallery ?? []).filter((u) => u && !isVideo(u)).slice(-4).reverse();
   if (!photos.length) return null;
 
@@ -27,14 +30,14 @@ export default function RecentWork({ customer }: { customer: CustomerConfig }) {
   return (
     <section className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-6xl">
-        <SectionTitle>Samples of Recent Happy Visits</SectionTitle>
+        <SectionTitle>{tx.recentVisits}</SectionTitle>
 
         <div className={`mt-10 grid grid-cols-2 gap-4 sm:gap-5 ${cols} ${photos.length < 3 ? "mx-auto max-w-3xl" : ""}`}>
           {photos.map((url, i) => (
             <figure key={url} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
               <img
                 src={url}
-                alt={captions[url]?.trim() || `${customer.businessName || "Our"} recent work ${i + 1}`}
+                alt={captions[url]?.trim() || tx.recentWorkAlt(customer.businessName || tx.our, i + 1)}
                 loading="lazy"
                 className="aspect-square w-full object-cover"
               />
@@ -47,7 +50,7 @@ export default function RecentWork({ customer }: { customer: CustomerConfig }) {
 
         <div className="mt-6 text-center">
           <Link href={`${base}/gallery`} className="font-semibold text-indigo-700 hover:underline">
-            See the full gallery →
+            {tx.seeFullGallery}
           </Link>
         </div>
       </div>

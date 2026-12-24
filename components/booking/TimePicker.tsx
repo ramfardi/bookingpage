@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatDuration, weekdayOf } from "@/app/lib/bookingSlots";
-import { daysText } from "@/app/lib/mobileService";
+import { clientLanguage, pick, timeText, type ClientLanguage } from "@/app/lib/i18n";
+import { booking, daysListText } from "@/app/lib/i18n/text/booking";
+
 import type { ScheduleDay } from "@/app/lib/customerConfig";
 import type { ClientLocation } from "./MobileLocationField";
 
@@ -35,10 +37,11 @@ function todayLocal() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/* "14:00" -> "2:00 PM" */
-function displayTime(time: string) {
+/* "14:00" -> "2:00 PM" (English) or "14:00" */
+function displayTime(time: string, lang: ClientLanguage = "en") {
   const [h, m] = time.split(":").map(Number);
-  if (h === 24) return "midnight";
+  if (h === 24) return pick(booking, lang).midnight;
+  if (lang !== "en") return timeText(time, lang);
   const suffix = h >= 12 ? "PM" : "AM";
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${suffix}`;
 }
@@ -49,13 +52,16 @@ export default function TimePicker({
   refreshKey = 0,
   travelMinutes = 0,
   location = null,
+  lang = "en",
 }: {
   siteId: string | null;
   service: string;
   refreshKey?: number; // bump to reload (e.g. after "time already booked")
   travelMinutes?: number; // mobile service: drive time blocked before the start
   location?: ClientLocation | null; // mobile service: zone days + "we're nearby"
+  lang?: ClientLanguage; // pet grooming: the site's client language
 }) {
+  const tx = pick(booking, lang);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [data, setData] = useState<SlotsResponse | null>(null);
@@ -130,26 +136,26 @@ export default function TimePicker({
       {zoneDays && (
         <p className={`rounded-xl p-3 text-sm ${offZoneDay ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900"}`}>
           {offZoneDay
-            ? `We're not in your area that day. Please pick one of: ${daysText(zoneDays)}.`
-            : `📍 Your area's days: ${daysText(zoneDays)}.`}
+            ? tx.notInArea(daysListText(zoneDays, lang))
+            : tx.areaDays(daysListText(zoneDays, lang))}
         </p>
       )}
 
       {!service && date && (
-        <p className="text-sm text-gray-500">Select a service to see open times.</p>
+        <p className="text-sm text-gray-500">{tx.selectService}</p>
       )}
 
-      {loading && <p className="text-sm text-gray-500">Checking open times…</p>}
+      {loading && <p className="text-sm text-gray-500">{tx.checkingTimes}</p>}
 
       {data && !loading && (
         <p className="text-sm text-gray-600">
-          Takes about <strong>{formatDuration(data.durationMinutes)}</strong>.
+          {tx.takesAbout} <strong>{formatDuration(data.durationMinutes)}</strong>.
         </p>
       )}
 
       {slotsMode && !loading && data.slots.some((s) => s.nearby) && (
         <p className="text-sm text-emerald-800">
-          🚐 <strong>Nearby</strong> times: we&apos;re already close to you then, which keeps our route short.
+          🚐 <strong>{tx.nearby}</strong> {tx.nearbyTimes}
         </p>
       )}
 
@@ -166,13 +172,13 @@ export default function TimePicker({
             aria-hidden="true"
             className="sr-only"
             onInvalid={(e) =>
-              (e.target as HTMLInputElement).setCustomValidity("Please choose a time.")
+              (e.target as HTMLInputElement).setCustomValidity(tx.chooseTime)
             }
             onInput={(e) => (e.target as HTMLInputElement).setCustomValidity("")}
           />
 
           {data.slots.some((s) => s.available) ? (
-            <div role="radiogroup" aria-label="Available times" className="grid grid-cols-3 gap-2">
+            <div role="radiogroup" aria-label={tx.availableTimes} className="grid grid-cols-3 gap-2">
               {data.slots.map((slot) => (
                 <button
                   key={slot.time}
@@ -192,15 +198,15 @@ export default function TimePicker({
                   }`}
                 >
                   {slot.nearby && <span aria-hidden="true">🚐 </span>}
-                  {displayTime(slot.time)}
-                  {slot.nearby && <span className="sr-only"> (we're nearby)</span>}
-                  {!slot.available && <span className="sr-only"> (unavailable)</span>}
+                  {displayTime(slot.time, lang)}
+                  {slot.nearby && <span className="sr-only">{tx.nearbySr}</span>}
+                  {!slot.available && <span className="sr-only">{tx.unavailableSr}</span>}
                 </button>
               ))}
             </div>
           ) : (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-              No open times on this day. Please choose another date.
+              {tx.noTimes}
             </p>
           )}
         </>
@@ -217,9 +223,9 @@ export default function TimePicker({
             />
             {data?.mode === "free" && data.busy.length > 0 && (
               <p className="text-sm text-gray-600">
-                Already booked this day:{" "}
+                {tx.alreadyBooked}{" "}
                 {data.busy
-                  .map((b) => `${displayTime(b.start)}–${displayTime(b.end)}`)
+                  .map((b) => `${displayTime(b.start, lang)}–${displayTime(b.end, lang)}`)
                   .join(", ")}
               </p>
             )}

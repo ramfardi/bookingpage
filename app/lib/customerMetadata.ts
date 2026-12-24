@@ -1,4 +1,6 @@
 import "server-only";
+import { clientLanguage, LANGUAGE_INFO } from "@/app/lib/i18n";
+import { seo as seoText } from "@/app/lib/i18n/text/seo";
 
 import type { Metadata } from "next";
 import type { CustomerConfig } from "./customerConfig";
@@ -80,7 +82,34 @@ function buildCustomerMetadata(
   let title: string;
   let description: string;
 
-  switch (page) {
+  // Pet grooming sites in another client language: their own wording.
+  const lang = clientLanguage(customer);
+  const local = lang === "en" ? null : seoText[lang];
+
+  if (local) {
+    const b = customer.businessName?.trim() || local.ourBusiness;
+    switch (page) {
+      case "about":
+        title = location ? `${local.aboutTitle(b)} | ${location}` : local.aboutTitle(b);
+        description = clip(customer.about?.description?.trim() || local.aboutDescription(b, location));
+        break;
+      case "pricing":
+        title = `${local.pricingTitle} | ${b}`;
+        description = clip(local.pricingDescription(list, b, location));
+        break;
+      case "gallery":
+        title = `${local.galleryTitle} | ${b}`;
+        description = clip(local.galleryDescription((customer.beforeAfter?.length ?? 0) > 0, b, location));
+        break;
+      case "schedule":
+        title = `${local.scheduleTitle} | ${b}`;
+        description = clip(local.scheduleDescription(b, location));
+        break;
+      default:
+        title = `${local.bookingTitle} | ${b}`;
+        description = clip(local.bookingDescription(list, b, location));
+    }
+  } else switch (page) {
     case "about":
       title = location ? `About ${name} | ${location}` : `About ${name}`;
       description = clip(
@@ -158,6 +187,7 @@ function buildCustomerMetadata(
       url,
       siteName: name,
       type: "website",
+      ...(lang === "en" ? {} : { locale: LANGUAGE_INFO[lang].ogLocale }),
       ...(image ? { images: [{ url: image, alt: name }] } : {}),
     },
 

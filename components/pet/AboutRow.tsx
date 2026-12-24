@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useSiteBase } from "@/app/lib/useSiteBase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle from "@/components/pet/SectionTitle";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 
 /*
  * Pet grooming homepage, right under the hero (on unless homepage.showAbout is false):
@@ -12,11 +14,12 @@ import SectionTitle from "@/components/pet/SectionTitle";
  */
 export default function AboutRow({ customer }: { customer: CustomerConfig }) {
   const base = useSiteBase();
+  const tx = pick(home, customer);
   const about = customer.about;
   const text = about?.description?.trim() ?? "";
   if (customer.homepage?.showAbout === false || !text) return null;
 
-  const title = about.title?.trim() || "About Us";
+  const title = about.title?.trim() || tx.aboutUs;
   const photo = about.ownerPhoto?.trim();
   const highlights = (about.highlights ?? []).map((h) => h.trim()).filter(Boolean).slice(0, 4);
 
@@ -42,7 +45,7 @@ export default function AboutRow({ customer }: { customer: CustomerConfig }) {
             </ul>
           )}
           <Link href={`${base}/about`} className="mt-5 inline-block font-semibold text-indigo-700 hover:underline">
-            More about us →
+            {tx.moreAboutUs}
           </Link>
         </div>
       </div>

@@ -1,5 +1,13 @@
 import { trackEmailUsage } from "@/app/lib/emailUsage";
-import { allowsCardOnline, allowsOwnLink, howToPay } from "@/app/lib/payMethods";
+import { allowsCardOnline, allowsOwnLink, howToPay as howToPayEn } from "@/app/lib/payMethods";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { emails } from "@/app/lib/i18n/text/emails";
+
+/* "How to pay" in the client's language (pet grooming sites can choose one). */
+const howToPay = (customer: CustomerConfig) => {
+  const lang = clientLanguage(customer);
+  return howToPayEn(customer, lang === "en" ? undefined : pick(emails, lang));
+};
 import "server-only";
 
 import { Resend } from "resend";

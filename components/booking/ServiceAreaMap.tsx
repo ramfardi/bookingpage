@@ -6,6 +6,8 @@ import { useEffect, useRef } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { DEFAULT_ZONE_RADIUS, KM_PER_MILE, activeZones, unitOf } from "@/app/lib/mobileService";
+import { clientLanguage, pick, weekdayShort } from "@/app/lib/i18n";
+import { area } from "@/app/lib/i18n/text/area";
 
 /*
  * "Where we groom" on the booking page (mobile groomers, optional:
@@ -72,7 +74,7 @@ export default function ServiceAreaMap({
             fillOpacity: 0.08,
             dashArray: "6 6",
           })
-            .bindTooltip("Service area")
+            .bindTooltip(pick(area, customer).serviceArea)
             .addTo(map)
         );
       }
@@ -81,7 +83,7 @@ export default function ServiceAreaMap({
         const radius = toMeters(Number(z.radius) > 0 ? Number(z.radius) : DEFAULT_ZONE_RADIUS);
         layers.push(
           L.circle([z.lat!, z.lon!], { radius, color: "#0f766e", weight: 2, fillColor: "#0f766e", fillOpacity: 0.18 })
-            .bindTooltip(`${z.name} · ${z.days.join(", ")}`, { permanent: true, direction: "center", className: "sbm-zone-label" })
+            .bindTooltip(`${z.name} · ${z.days.map((d) => weekdayShort(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(d), clientLanguage(customer)) || d).join(", ")}`, { permanent: true, direction: "center", className: "sbm-zone-label" })
             .addTo(map)
         );
       }
@@ -116,7 +118,7 @@ export default function ServiceAreaMap({
   return (
     <div className="mt-3">
       {!mapOnly && m?.areaLabel?.trim() && <p className="mb-2 text-sm font-medium text-teal-900">{m.areaLabel.trim()}</p>}
-      <div ref={box} className={`relative z-0 ${mapOnly ? "h-80 sm:h-96" : "h-56"} w-full overflow-hidden rounded-xl border border-teal-200`} aria-label="Map of our service area" />
+      <div ref={box} className={`relative z-0 ${mapOnly ? "h-80 sm:h-96" : "h-56"} w-full overflow-hidden rounded-xl border border-teal-200`} aria-label={pick(area, customer).mapAria} />
       {!mapOnly && zones.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2 text-xs text-teal-900">
           {zones.map((z) => (

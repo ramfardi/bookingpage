@@ -51,31 +51,34 @@ export const allowsCardOnline = (c: Pay) => allows(c, "card_online");
 export const allowsOwnLink = (c: Pay) => allows(c, "link");
 
 /* "Cash", "Card at the visit", "Interac e-Transfer to pay@x.ca": the in-person ways, for invoices and emails. */
-export function offlineWays(c: Pay): string[] {
+/* Wording in a client's language (app/lib/i18n/text/emails.ts); English if omitted. */
+export type PayTexts = { payCash: string; payCardReader: string; payTransfer: (to: string) => string; payOnline: string };
+
+export function offlineWays(c: Pay, t?: PayTexts): string[] {
   const list = chosenMethods(c);
   if (!list) return [];
   const et = c.payments?.etransferTo?.trim();
   return [
-    list.includes("cash") && "Cash",
-    list.includes("card_reader") && "Debit or credit card at the visit",
-    list.includes("etransfer") && (et ? `Interac e-Transfer to ${et}` : "Interac e-Transfer"),
+    list.includes("cash") && (t ? t.payCash : "Cash"),
+    list.includes("card_reader") && (t ? t.payCardReader : "Debit or credit card at the visit"),
+    list.includes("etransfer") && (t ? t.payTransfer(et ?? "") : et ? `Interac e-Transfer to ${et}` : "Interac e-Transfer"),
   ].filter((x): x is string => Boolean(x));
 }
 
 /* Everything the client should read under "How to pay" (in-person ways + the groomer's own note). */
-export function howToPay(c: Pay): string | null {
-  const ways = offlineWays(c);
+export function howToPay(c: Pay, t?: PayTexts): string | null {
+  const ways = offlineWays(c, t);
   const extra = c.payments?.payInstructions?.trim();
   const text = [ways.length ? ways.join(" · ") : "", extra ?? ""].filter(Boolean).join("\n");
   return text || null;
 }
 
 /* One line for booking confirmations: "Cash · Card at the visit · or online from your invoice". */
-export function paymentSummary(c: Pay): string | null {
+export function paymentSummary(c: Pay, t?: PayTexts): string | null {
   const list = chosenMethods(c);
   if (!list?.length) return null;
-  const ways = offlineWays(c);
+  const ways = offlineWays(c, t);
   const online = list.includes("card_online") || list.includes("link");
-  const text = [...ways, online ? "online from the invoice you get after the visit" : ""].filter(Boolean).join(" · ");
+  const text = [...ways, online ? (t ? t.payOnline : "online from the invoice you get after the visit") : ""].filter(Boolean).join(" · ");
   return text ? text[0].toUpperCase() + text.slice(1) : null;
 }

@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { booking, daysListText } from "@/app/lib/i18n/text/booking";
+
 import ServiceAreaMap, { hasServiceArea } from "./ServiceAreaMap";
 import {
   allServicesMobile,
@@ -21,14 +24,15 @@ export type ClientLocation = { zone: ZoneMatch | null; point: { lat: number; lon
 export function MobileBanner({ customer }: { customer: CustomerConfig }) {
   if (!mobileEnabled(customer)) return null;
   const all = allServicesMobile(customer);
+  const tx = pick(booking, customer);
   return (
     <div className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
-      <p className="font-semibold">🚐 We come to you</p>
+      <p className="font-semibold">{tx.weComeToYou}</p>
       <p className="mt-1">
         {all
-          ? "Pick a service, then enter your address to see your travel fee."
-          : "Services marked “we come to you” are done at your place. Pick one, then enter your address to see your travel fee."}{" "}
-        {feeSummary(customer)}
+          ? tx.allMobile
+          : tx.someMobile}{" "}
+        {feeSummary(customer, clientLanguage(customer) === "en" ? undefined : tx)}
       </p>
       {/* Optional: approximate area + zone days on a map (mobile.showArea). */}
       {hasServiceArea(customer) && <ServiceAreaMap customer={customer} />}
@@ -39,7 +43,7 @@ export function MobileBanner({ customer }: { customer: CustomerConfig }) {
 /* Service name in the dropdown, flagged when only some services are mobile. */
 export function serviceOptionLabel(customer: CustomerConfig, service: string): string {
   if (!mobileEnabled(customer) || allServicesMobile(customer)) return service;
-  return isMobileService(customer, service) ? `${service} · we come to you` : service;
+  return isMobileService(customer, service) ? pick(booking, customer).serviceMobile(service) : service;
 }
 
 /*
@@ -80,6 +84,8 @@ export default function MobileLocationField({
   /* Zone days + approximate point, for the time picker. */
   onLocation?: (loc: ClientLocation | null) => void;
 }) {
+  const tx = pick(booking, customer);
+  const lang = clientLanguage(customer);
   const [value, setValue] = useState("");
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(false);
@@ -104,7 +110,7 @@ export default function MobileLocationField({
       });
       const json = await res.json().catch(() => null);
       if (id !== latest.current) return; // a newer lookup is running
-      if (!res.ok) throw new Error(json?.error || "Couldn't check this location.");
+      if (!res.ok) throw new Error((lang === "en" && json?.error) || tx.checkFailed);
       setEstimate(json as Estimate);
       onDriveMinutes(json?.status === "ok" && !json.outOfRange ? Number(json.driveMinutes) || 0 : 0);
       onLocation?.(
@@ -115,7 +121,7 @@ export default function MobileLocationField({
     } catch (error) {
       if (id !== latest.current) return;
       lastLookup.current = "";
-      setEstimate({ status: "error", message: error instanceof Error ? error.message : "Couldn't check this location." });
+      setEstimate({ status: "error", message: error instanceof Error ? error.message : tx.checkFailed });
       onDriveMinutes(0);
       onLocation?.(null);
     } finally {
@@ -135,11 +141,10 @@ export default function MobileLocationField({
   return (
     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
       <label htmlFor="client_location" className="block text-sm font-semibold text-teal-900">
-        Where should we come?
+        {tx.whereCome}
       </label>
       <p className="mt-0.5 text-xs text-teal-800">
-        We come to you, so we need to know where. Your full address is best; a postal code or
-        neighbourhood is enough for now. Required to book.
+        {tx.whereComeHint}
       </p>
       <input
         id="client_location"
@@ -148,7 +153,7 @@ export default function MobileLocationField({
         required
         maxLength={200}
         autoComplete="street-address"
-        placeholder="e.g. 123 Main St, Vancouver or V6B 1A1"
+        placeholder={tx.addressPlaceholder}
         className="mt-2 w-full rounded-xl border bg-white p-3"
         value={value}
         onChange={(e) => {
@@ -165,42 +170,43 @@ export default function MobileLocationField({
       />
 
       <div className="mt-2 text-sm" aria-live="polite">
-        {loading && <p className="text-gray-600">Checking distance…</p>}
+        {loading && <p className="text-gray-600">{tx.checkingDistance}</p>}
         {!loading && estimate?.status === "ok" && !estimate.outOfRange && (
           <p className="text-teal-900">
-            About <strong>{estimate.distance} {estimate.unit}</strong> away ·{" "}
+            {tx.about} <strong>{estimate.distance} {estimate.unit}</strong> {tx.away} ·{" "}
             {estimate.fee > 0 ? (
               <>
-                Travel fee <strong>{formatMoney(estimate.fee, estimate.currency)}</strong> (estimate)
+                {tx.travelFee} <strong>{formatMoney(estimate.fee, estimate.currency)}</strong> {tx.estimate}
               </>
             ) : (
-              <strong>No travel fee</strong>
+              <strong>{tx.noTravelFee}</strong>
             )}
           </p>
         )}
         {!loading && estimate?.status === "ok" && !estimate.outOfRange && estimate.zone && (
           <p className="mt-1 font-medium text-teal-900">
-            📍 We&apos;re in {estimate.zone.names.join(" & ")} on {daysText(estimate.zone.days)}.
+            {lang === "en"
+              ? `📍 We're in ${estimate.zone.names.join(" & ")} on ${daysText(estimate.zone.days)}.`
+              : tx.weAreIn(estimate.zone.names.join(" & "), daysListText(estimate.zone.days, lang))}
           </p>
         )}
         {!loading && estimate?.status === "ok" && estimate.outOfRange && (
           <p className="text-red-700">
-            Sorry, that&apos;s about {estimate.distance} {estimate.unit} away, outside the service area
-            {estimate.maxDistance ? ` (up to ${estimate.maxDistance} ${estimate.unit})` : ""}.
+            {tx.outOfRange(`${estimate.distance} ${estimate.unit}`, estimate.maxDistance ? `${estimate.maxDistance} ${estimate.unit}` : "")}
           </p>
         )}
         {!loading && estimate?.status === "not_found" && (
           <p className="text-amber-800">
-            We couldn&apos;t find that. Try adding your city, or use your postal code.
+            {tx.notFound}
           </p>
         )}
         {!loading && estimate?.status === "unknown" && (
-          <p className="text-gray-600">We couldn't work out the distance for this address. The business will confirm any travel fee with you.</p>
+          <p className="text-gray-600">{tx.unknownDistance}</p>
         )}
         {!loading && estimate?.status === "error" && <p className="text-amber-800">{estimate.message}</p>}
       </div>
       <p className="mt-1 text-[11px] text-gray-500">
-        Location search © OpenStreetMap contributors
+        {tx.osm}
       </p>
     </div>
   );

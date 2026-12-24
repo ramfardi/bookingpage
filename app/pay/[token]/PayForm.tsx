@@ -1,12 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { pick, type ClientLanguage } from "@/app/lib/i18n";
+import { pay as payText } from "@/app/lib/i18n/text/pay";
 
 /* Pay page: pick a tip, then go to Stripe Checkout (POST /api/pay/checkout). */
 
 const TIPS = [0, 10, 15, 20];
 
-export default function PayForm({ token, amountCents, currency }: { token: string; amountCents: number; currency: string }) {
+export default function PayForm({
+  token,
+  amountCents,
+  currency,
+  lang = "en",
+}: {
+  token: string;
+  amountCents: number;
+  currency: string;
+  lang?: ClientLanguage; // pet grooming: the site's client language
+}) {
+  const tx = pick(payText, lang);
   const [tipPct, setTipPct] = useState<number | "custom">(15);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,17 +40,17 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
         body: JSON.stringify({ token, tipCents }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't start the payment.");
+      if (!res.ok || !json?.url) throw new Error((lang === "en" && json?.error) || tx.startFailed);
       window.location.href = json.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't start the payment.");
+      setError(e instanceof Error ? e.message : tx.startFailed);
       setBusy(false);
     }
   }
 
   return (
     <div className="mt-6">
-      <p className="text-sm font-semibold text-gray-900">Add a tip?</p>
+      <p className="text-sm font-semibold text-gray-900">{tx.addTip}</p>
       <div className="mt-2 grid grid-cols-5 gap-2">
         {TIPS.map((p) => (
           <button
@@ -48,7 +61,7 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
               tipPct === p ? "border-teal-700 bg-teal-700 text-white" : "border-gray-300 text-gray-800 hover:border-teal-500"
             }`}
           >
-            {p === 0 ? "No tip" : `${p}%`}
+            {p === 0 ? tx.noTip : `${p}%`}
           </button>
         ))}
         <button
@@ -58,7 +71,7 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
             tipPct === "custom" ? "border-teal-700 bg-teal-700 text-white" : "border-gray-300 text-gray-800 hover:border-teal-500"
           }`}
         >
-          Other
+          {tx.other}
         </button>
       </div>
       {tipPct === "custom" && (
@@ -67,7 +80,7 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
           min={0}
           step="0.01"
           inputMode="decimal"
-          placeholder={`Tip amount (${symbol})`}
+          placeholder={tx.tipAmount(symbol)}
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
           className="mt-2 w-full rounded-xl border p-3"
@@ -75,7 +88,7 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
       )}
 
       <div className="mt-5 flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3">
-        <span className="text-gray-600">Total{tipCents > 0 ? ` (tip ${fmt(tipCents)})` : ""}</span>
+        <span className="text-gray-600">{tx.totalWithTip(tipCents > 0 ? fmt(tipCents) : "")}</span>
         <span className="text-xl font-bold text-gray-900">{fmt(amountCents + tipCents)}</span>
       </div>
 
@@ -86,7 +99,7 @@ export default function PayForm({ token, amountCents, currency }: { token: strin
         disabled={busy}
         className="mt-4 w-full rounded-xl bg-teal-700 px-6 py-3.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
       >
-        {busy ? "Opening secure payment…" : `Pay ${fmt(amountCents + tipCents)}`}
+        {busy ? tx.opening : tx.pay(fmt(amountCents + tipCents))}
       </button>
     </div>
   );

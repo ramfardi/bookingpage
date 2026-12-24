@@ -7,6 +7,8 @@ import {
 } from "@/app/lib/useHostConfig";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import BeforeAfterSlider from "@/components/BeforeAfterSlider";
+import { pick } from "@/app/lib/i18n";
+import { pages } from "@/app/lib/i18n/text/pages";
 
 function normalizeGoogleDriveImage(url: string) {
   const fileMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
@@ -48,11 +50,12 @@ export default function GalleryPage(props: HostConfigProps) {
   const beforeAfter = customerConfig.beforeAfter || [];
   // Pet grooming: just the photos, no headings above them.
   const isPet = customerConfig.templateId === "pet";
+  const px = pick(pages, customerConfig);
 
 return (
   <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-6 py-24">
     <div className="max-w-6xl mx-auto">
-      {isPet && <h1 className="sr-only">{customerConfig.businessName} gallery</h1>}
+      {isPet && <h1 className="sr-only">{px.galleryOf(customerConfig.businessName || "")}</h1>}
 		{!isPet && (<div className="text-center mb-16">
 		  <div className="inline-block mb-4">
 			<span className="rounded-full bg-white/80 px-5 py-2 text-xs tracking-[0.35em] uppercase text-gray-500 shadow-sm border border-gray-100 italic">
@@ -75,7 +78,7 @@ return (
       {gallery.length === 0 && beforeAfter.length === 0 ? (
         <div className="text-center py-24">
           <p className="text-gray-500 text-lg">
-            Gallery images will be added soon.
+            {px.gallerySoon}
           </p>
         </div>
       ) : (
@@ -166,7 +169,7 @@ return (
 
                     <div className="pointer-events-none absolute bottom-5 left-5 right-5 opacity-0 transition duration-300 group-hover:opacity-100">
                       <span className="inline-flex rounded-full bg-white/90 px-4 py-2 text-xs font-bold italic tracking-wide text-gray-800 shadow">
-                        View Fullscreen
+                        {px.viewFullscreen}
                       </span>
                     </div>
                   </div>
@@ -198,6 +201,8 @@ return (
                     key={item.id}
                     beforeImage={normalizeGoogleDriveImage(item.beforeImage)}
                     afterImage={normalizeGoogleDriveImage(item.afterImage)}
+                    beforeAlt={px.before}
+                    afterAlt={px.after}
                   />
                 ))}
               </div>
@@ -219,12 +224,12 @@ return (
           className="absolute top-5 right-5 rounded-full bg-white/90 px-5 py-2 text-sm font-bold italic text-gray-900 shadow-lg"
           onClick={() => setSelectedImage(null)}
         >
-          Close
+          {px.close}
         </button>
 
         <img
           src={selectedImage}
-          alt="Enlarged gallery image"
+          alt={px.enlargedAlt}
           className="max-h-[85vh] max-w-[95vw] rounded-3xl shadow-2xl object-contain"
           onClick={(e) => e.stopPropagation()}
         />

@@ -125,7 +125,15 @@ export function formatMoney(amount: number, currency = "$"): string {
 }
 
 /* "Free within 10 km, then $1.50 per km. Up to 40 km." */
-export function feeSummary(config: Pick<CustomerConfig, "mobile">): string {
+/* Wording for feeSummary in the site's client language (app/lib/i18n/text/booking.ts); English if omitted. */
+export type FeeTexts = {
+  feeNone: string;
+  feeFreeWithin: (free: number, unit: string, money: string) => string;
+  feePer: (money: string, unit: string) => string;
+  travelUpTo: (max: number, unit: string) => string;
+};
+
+export function feeSummary(config: Pick<CustomerConfig, "mobile">, t?: FeeTexts): string {
   const m = config.mobile;
   const unit = unitOf(config);
   const currency = currencyOf(config);
@@ -134,6 +142,13 @@ export function feeSummary(config: Pick<CustomerConfig, "mobile">): string {
   const max = num(m?.maxDistance, 0);
 
   const parts: string[] = [];
+  if (t) {
+    if (!perUnit) parts.push(t.feeNone);
+    else if (free > 0) parts.push(t.feeFreeWithin(free, unit, formatMoney(perUnit, currency)));
+    else parts.push(t.feePer(formatMoney(perUnit, currency), unit));
+    if (max > 0) parts.push(t.travelUpTo(max, unit));
+    return parts.join(" ");
+  }
   if (!perUnit) parts.push("No travel fee.");
   else if (free > 0) parts.push(`Free within ${free} ${unit}, then ${formatMoney(perUnit, currency)} per ${unit}.`);
   else parts.push(`Travel fee ${formatMoney(perUnit, currency)} per ${unit}.`);

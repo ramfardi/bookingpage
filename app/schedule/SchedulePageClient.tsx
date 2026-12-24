@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useHostConfig, type HostConfigProps } from "@/app/lib/useHostConfig";
 import type { CustomerConfig, ScheduleDay } from "@/app/lib/customerConfig";
 import { useSiteBase } from "@/app/lib/useSiteBase";
+import { clientLanguage, clockText, pick, weekdayLong } from "@/app/lib/i18n";
+import { pages } from "@/app/lib/i18n/text/pages";
+
 
 /*
  * Weekly schedule: one row per day with the opening hours in words, a
@@ -28,7 +31,8 @@ const toMinutes = (time: string) => {
 };
 
 /* 540 -> "9:00 AM", 1440 -> "12:00 AM" */
-function label(minutes: number, short = false) {
+function label(minutes: number, short = false, lang: ReturnType<typeof clientLanguage> = "en") {
+  if (lang !== "en") return clockText(minutes, lang);
   const h24 = Math.floor(minutes / 60) % 24;
   const m = minutes % 60;
   const h = ((h24 + 11) % 12) + 1;
@@ -68,9 +72,11 @@ export default function SchedulePage(props: HostConfigProps) {
   if (mode !== "client") return null;
 
   const c = customer as CustomerConfig;
+  const lang = clientLanguage(c);
+  const px = pick(pages, lang);
   const step = c.schedule?.intervalMinutes && c.schedule.intervalMinutes > 0 ? c.schedule.intervalMinutes : 30;
   const enabled = Boolean(c.schedule?.enabled);
-  const rows = DAYS.map((d) => ({ ...d, ranges: enabled ? rangesFor(c.schedule?.days?.[d.key], step) : [] }));
+  const rows = DAYS.map((d, i) => ({ ...d, name: lang === "en" ? d.name : weekdayLong(i, lang), ranges: enabled ? rangesFor(c.schedule?.days?.[d.key], step) : [] }));
 
   // Mobile groomers: where they are each day (named zones with days).
   const zones = c.mobile?.enabled ? (c.mobile.zones ?? []).filter((z) => z.name?.trim() && z.days?.length) : [];
@@ -99,30 +105,36 @@ export default function SchedulePage(props: HostConfigProps) {
     <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-4 pb-20 pt-24">
       <div className="mx-auto max-w-5xl">
         <div className="mb-10 text-center">
-          <h1 className="text-4xl font-bold text-gray-900 sm:text-5xl">Weekly Schedule</h1>
+          <h1 className="text-4xl font-bold text-gray-900 sm:text-5xl">{px.scheduleTitle}</h1>
           <p className="mt-3 text-gray-600">
-            When {c.businessName || "we"} {isPet ? "groom" : "work"}
-            {showAreas ? ", and where" : ""}
+            {isPet ? (
+              px.whenWeGroom(c.businessName || px.we, showAreas)
+            ) : (
+              <>
+                When {c.businessName || "we"} work
+                {showAreas ? ", and where" : ""}
+              </>
+            )}
           </p>
         </div>
 
         {nothing ? (
           <div className="rounded-2xl bg-white p-10 text-center shadow">
-            <p className="text-gray-500">The schedule isn&apos;t published yet. Please check back soon.</p>
+            <p className="text-gray-500">{px.scheduleSoon}</p>
           </div>
         ) : (
           <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
             {/* Column headings (wide screens) */}
             <div className={`hidden border-b border-gray-100 bg-gray-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 md:grid ${gridCols} md:gap-6`}>
-              <span>Day</span>
-              {showAreas && <span>Area</span>}
+              <span>{px.day}</span>
+              {showAreas && <span>{px.area}</span>}
               <div className="relative">
-                <span>Hours</span>
+                <span>{px.hours}</span>
                 {hasHours && (
                   <div className="relative mt-2 h-4">
                     {ticks.map((t) => (
                       <span key={t} className="absolute -translate-x-1/2 text-[11px] font-medium normal-case text-gray-400" style={{ left: pct(t) }}>
-                        {label(t, true)}
+                        {label(t, true, lang)}
                       </span>
                     ))}
                   </div>
@@ -143,7 +155,7 @@ export default function SchedulePage(props: HostConfigProps) {
                     {/* Day */}
                     <div className="flex items-center gap-2">
                       <span className={`text-base font-semibold ${closed && !areas.length ? "text-gray-400" : "text-gray-900"}`}>{r.name}</span>
-                      {isToday && <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">Today</span>}
+                      {isToday && <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">{px.today}</span>}
                     </div>
 
                     {/* Area (mobile groomers) */}
@@ -156,7 +168,7 @@ export default function SchedulePage(props: HostConfigProps) {
                             </span>
                           ))
                         ) : (
-                          <span className="text-sm text-gray-400">{closed ? "" : "Anywhere we serve"}</span>
+                          <span className="text-sm text-gray-400">{closed ? "" : px.anywhere}</span>
                         )}
                       </div>
                     )}
@@ -164,13 +176,13 @@ export default function SchedulePage(props: HostConfigProps) {
                     {/* Hours */}
                     <div>
                       {!enabled ? (
-                        <span className="text-sm text-gray-400">Hours on request</span>
+                        <span className="text-sm text-gray-400">{px.onRequest}</span>
                       ) : closed ? (
-                        <span className="text-sm font-medium text-gray-400">Closed</span>
+                        <span className="text-sm font-medium text-gray-400">{px.closed}</span>
                       ) : (
                         <>
                           <p className="text-sm font-semibold text-gray-800">
-                            {r.ranges.map((x) => `${label(x.start)} – ${label(x.end)}`).join(", ")}
+                            {r.ranges.map((x) => `${label(x.start, false, lang)} – ${label(x.end, false, lang)}`).join(", ")}
                           </p>
                           <div className="relative mt-2 h-3 rounded-full bg-gray-100">
                             {r.ranges.map((x) => (
@@ -178,7 +190,7 @@ export default function SchedulePage(props: HostConfigProps) {
                                 key={x.start}
                                 className="absolute inset-y-0 rounded-full bg-emerald-500"
                                 style={{ left: pct(x.start), width: `calc(${pct(x.end)} - ${pct(x.start)})` }}
-                                title={`${label(x.start)} – ${label(x.end)}`}
+                                title={`${label(x.start, false, lang)} – ${label(x.end, false, lang)}`}
                               />
                             ))}
                           </div>
@@ -194,13 +206,13 @@ export default function SchedulePage(props: HostConfigProps) {
               <div className="flex flex-wrap items-center gap-4">
                 {hasHours && (
                   <span className="flex items-center gap-2">
-                    <span className="h-3 w-6 rounded-full bg-emerald-500" /> Open
+                    <span className="h-3 w-6 rounded-full bg-emerald-500" /> {px.open}
                   </span>
                 )}
-                {showAreas && <span>📍 Where we are that day</span>}
+                {showAreas && <span>{px.whereThatDay}</span>}
               </div>
               <Link href={bookHref} className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white shadow hover:bg-indigo-700">
-                {isPet ? "Book Now" : "Book appointment"}
+                {isPet ? px.bookNow : "Book appointment"}
               </Link>
             </div>
           </div>

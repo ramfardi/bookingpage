@@ -41,6 +41,8 @@ import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import TextsPanel from "@/components/pet/TextsPanel";
+import { MessagingProvider } from "@/components/pet/MessagingContext";
+import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, type ClientLanguage } from "@/app/lib/i18n";
 import { businessInCanada } from "@/app/lib/canada";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
@@ -748,6 +750,7 @@ const galleryImages = (
     <div className={`flex h-[calc(100dvh-4rem)] ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
       {/* Fits the screen under the site's top bar (layout pt-16), so the editor
           header and save bar stay in view while the settings scroll. */}
+      <MessagingProvider value={{ lang: clientLanguage(customer), whatsapp: customer.contact?.whatsapp === true }}>
       {clientsOpen && siteId && editToken && (
         <ClientsPanel
           siteId={siteId}
@@ -818,6 +821,8 @@ const galleryImages = (
           }}
         />
       )}
+
+      </MessagingProvider>
 
       {/* ================= LEFT: EDITOR ================= */}
       {isEditor && (
@@ -1015,6 +1020,38 @@ const galleryImages = (
   <p className="text-sm text-gray-500 mb-4">
     Upload your business logo and add a service area such as “Serving North Vancouver”.
   </p>
+
+  {/* Pet grooming: the language clients see (website, booking page, client emails). */}
+  {customer.templateId === "pet" && (
+    <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+      <label className="block text-sm font-medium text-gray-800 mb-1" htmlFor="client-language">
+        Language your clients see
+      </label>
+      <select
+        id="client-language"
+        className="w-full border rounded-md p-2 bg-white"
+        value={clientLanguage(customer)}
+        onChange={(e) => {
+          const lang = e.target.value as ClientLanguage;
+          const next = { ...customer };
+          if (lang === "en") delete next.clientLanguage;
+          else next.clientLanguage = lang;
+          setCustomer(next);
+        }}
+      >
+        {CLIENT_LANGUAGES.map((l) => (
+          <option key={l} value={l}>
+            {LANGUAGE_INFO[l].flag} {LANGUAGE_INFO[l].native}
+            {l === "en" ? "" : ` (${LANGUAGE_INFO[l].name})`}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1 text-xs text-gray-500">
+        Buttons, labels, the booking page and the emails your clients get use this language. What you type (services,
+        About text, FAQ) is shown as you wrote it, so write it in this language too. This editor stays in English.
+      </p>
+    </div>
+  )}
 
   <div className="mb-5">
     <label className="block text-sm text-gray-600 mb-2">
@@ -2710,6 +2747,31 @@ const galleryImages = (
         })
       }
     />
+
+    {/* Pet grooming: messages through WhatsApp instead of texts */}
+    {customer.templateId === "pet" && (
+      <label className="mt-3 flex items-start gap-2 rounded-lg border bg-white p-3 text-sm text-gray-700">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={customer.contact?.whatsapp === true}
+          onChange={(e) =>
+            setCustomer({
+              ...customer,
+              contact: { ...(customer.contact || {}), whatsapp: e.target.checked || undefined },
+            })
+          }
+        />
+        <span>
+          <span className="font-medium text-gray-900">Use WhatsApp for messages</span>
+          <span className="block text-gray-500">
+            Your website&apos;s Message button opens a WhatsApp chat with this number, and your one-tap messages to clients
+            (on my way, reminders...) open in WhatsApp instead of your texting app. Enter the full number with the country code,
+            e.g. +34 612 345 678.
+          </span>
+        </span>
+      </label>
+    )}
   </div>
 </section>
 
@@ -3143,7 +3205,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
 
 /* Extra words people may search for, beyond what's written in each section. */
 const BLOCK_KEYWORDS = {
-  branding: "branding logo colour color colours theme accent brand business name font look style",
+  branding: "branding logo colour color colours theme accent brand business name font look style language languages client language spanish español portuguese português german deutsch french français translate translation",
   hero: "hero header headline title banner background cover image photo picture subheader subtitle animation animate typing top of page",
   services: "services prices pricing price list menu packages package duration time length description photo picture sale discount percent off",
   quote: "instant quote ask the groomer question message enquiry inquiry",
@@ -3156,7 +3218,7 @@ const BLOCK_KEYWORDS = {
   amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",
   gallery: "gallery photos pictures images videos before after slider captions portfolio work",
   reviews: "reviews testimonials google review link qr stars ratings feedback",
-  contact: "contact phone number email address location map hide address city",
+  contact: "contact phone number email address location map hide address city whatsapp whats app messages",
   social: "social media instagram facebook tiktok youtube links",
   timezone: "time zone timezone clock region",
   schedule: "schedule hours opening hours availability available working days open closed weekly calendar",

@@ -87,7 +87,8 @@ function singlePrice(
   const text = (item?.price ?? row?.price ?? "").trim() || null;
   const amount = parsePrice(text);
   // "From $80", "$60–$90", "$80+": the real price may be higher.
-  const approximate = Boolean(text && /from|\+|–|-|to\b|starting/i.test(text));
+  // "From $115"; also the starter prices of pet sites in other client languages.
+  const approximate = Boolean(text && /from|\+|–|-|to\b|starting|desde|a partir|\bab\b|à partir|dès/i.test(text));
   const sale = salePercent(config, item);
   if (sale && text && amount !== null) {
     return {

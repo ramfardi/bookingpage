@@ -213,7 +213,17 @@ contact?: {
   // Keep the street address private: no map, no address on the site,
   // and it's left out of the public config (app/lib/siteAccess.ts).
   hideAddress?: boolean;
+
+  // Pet grooming: messages go through WhatsApp instead of SMS: the site's
+  // "Message" button opens a WhatsApp chat with this phone number, and the
+  // groomer's one-tap texts open WhatsApp (app/lib/phone.ts whatsappLink).
+  whatsapp?: boolean;
 };
+
+// Pet grooming: the language the site's CLIENTS see (website, booking
+// page, client emails). Unset = English. The editor stays in English.
+// app/lib/i18n/languages.ts.
+clientLanguage?: string;
 
 // Text reminders (app/lib/sms.ts). Off: one-tap texts from the groomer's
 // own phone. On (Pro): automatic reminder text the day before.

@@ -28,6 +28,10 @@ import { FaXTwitter } from "react-icons/fa6";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetGroomingPromo from "@/components/PetGroomingPromo";
 import PetQuoteModal from "@/components/pet/PetQuoteModal";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
+import { askGroomer } from "@/app/lib/i18n/text/askGroomer";
+import { pages } from "@/app/lib/i18n/text/pages";
 import PriceList from "@/components/pet/PriceList";
 import RecentWork from "@/components/pet/RecentWork";
 import ContactRow from "@/components/pet/ContactRow";
@@ -247,6 +251,9 @@ const instantQuoteEnabled =
   customerConfig?.instantQuote?.enabled === true;
 
 const isPetSite = customerConfig?.templateId === "pet";
+// Pet grooming sites can show clients another language; everyone else is English.
+const tx = pick(home, customerConfig);
+const qx = pick(askGroomer, customerConfig);
 // Pet grooming: the subheader types itself out only if the owner turns it on.
 const typeSubheader = mode === "sales" || !isPetSite || customerConfig?.landing?.typeSubheader === true;
 // "Don't show my address": no street address or map (editor preview too).
@@ -254,7 +261,7 @@ const shownAddress = customerConfig?.contact?.hideAddress ? "" : customerConfig?
 
 // Example request in the quote form, matching the kind of business.
 const QUOTE_EXAMPLES: Record<string, string> = {
-  pet: "Example: I have a 40 lb doodle with some matting. How much would a full groom cost?",
+  pet: qx.example,
   cleaning: "Example: I need a deep cleaning for a 2-bedroom apartment. How much would it cost?",
   hairsalon: "Example: I'd like a balayage on shoulder-length hair. How much would it cost?",
   beauty: "Example: How much is a full set of gel nails with art?",
@@ -329,7 +336,7 @@ function handleBookAppointment() {
       !message
     ) {
       setQuoteError(
-        "Please fill in your name, contact info, and message."
+        qx.fillIn
       );
 
       return;
@@ -337,7 +344,7 @@ function handleBookAppointment() {
 
     if (message.length < 10) {
       setQuoteError(
-        "Please add a little more detail to your message."
+        qx.moreDetail
       );
 
       return;
@@ -409,8 +416,8 @@ function handleBookAppointment() {
           "EMAIL_QUOTA_UNAVAILABLE"
       ) {
         setQuoteUnavailableMessage(
-          data.error ||
-            "Online quote requests are temporarily unavailable. Please contact the business directly."
+          (isPetSite && qx !== askGroomer.en ? null : data.error) ||
+            qx.unavailable
         );
 
         setQuoteDirectContact({
@@ -442,8 +449,8 @@ function handleBookAppointment() {
         !data?.ok
       ) {
         throw new Error(
-          data?.error ||
-            "Unable to send quote request."
+          (isPetSite && qx !== askGroomer.en ? null : data?.error) ||
+            qx.failed
         );
       }
 
@@ -465,7 +472,7 @@ function handleBookAppointment() {
       setQuoteError(
         error instanceof Error
           ? error.message
-          : "Unable to send quote request."
+          : qx.failed
       );
     } finally {
       setQuoteSubmitting(false);
@@ -533,7 +540,7 @@ return (
         <div className="shrink-0 rounded-2xl bg-white/15 p-2.5 backdrop-blur-md border border-white/20 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <img
             src={customerConfig.branding.logoUrl}
-            alt={`${customerConfig.businessName || "Business"} logo`}
+            alt={tx.logoAlt(customerConfig.businessName || "Business")}
             className="h-14 sm:h-20 max-w-[160px] object-contain rounded-xl"
           />
         </div>
@@ -547,7 +554,7 @@ return (
 
     {customerConfig?.branding?.servingCity && (
       <p className="inline-flex items-center rounded-full bg-white/15 px-4 py-2 text-sm sm:text-base font-semibold text-white border border-white/20 backdrop-blur-md">
-        Serving {customerConfig.branding.servingCity}
+        {tx.serving(customerConfig.branding.servingCity)}
       </p>
     )}
   </div>
@@ -630,7 +637,7 @@ return (
           : "bg-indigo-600 text-white px-7 py-3 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-lg"
       }
     >
-      {isPetSite ? "Book Now" : "Book appointment"}
+      {isPetSite ? tx.bookNow : "Book appointment"}
     </button>
 
     {/* Pet grooming: estimate and message live in the Call / Message / Hours row. */}
@@ -868,7 +875,7 @@ return (
   <footer className="border-t bg-white py-8">
     <div className="max-w-6xl mx-auto px-6 text-center">
       <p className="text-xs uppercase tracking-wider text-gray-400">
-        Website powered by
+        {tx.poweredBy}
       </p>
 
       <a
@@ -894,7 +901,7 @@ return (
       onClick={handleBookAppointment}
       className="w-full rounded-2xl bg-indigo-600 py-4 text-lg font-bold text-white shadow-lg transition hover:bg-indigo-700"
     >
-      Book Now
+      {tx.bookNow}
     </button>
   </div>
 )}
@@ -919,12 +926,12 @@ return (
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">
-            {isPetSite ? "Ask the groomer" : "Instant Quote"}
+            {isPetSite ? qx.title : "Instant Quote"}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
             {isPetSite
-              ? "Ask about prices, your pet's coat or temperament, or availability. The groomer will reply directly to you."
+              ? qx.intro
               : "Send a quick message about pricing, availability, or service details. The business will reply directly to you."}
           </p>
         </div>
@@ -939,7 +946,7 @@ return (
             setQuoteRequestId(null);
           }}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-2xl leading-none text-gray-700 hover:bg-gray-200"
-          aria-label="Close instant quote form"
+          aria-label={qx.closeAria}
         >
           ×
         </button>
@@ -948,7 +955,7 @@ return (
             {quoteDirectContact ? (
         <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <p className="font-semibold text-amber-900">
-            Contact the business directly
+            {qx.contactDirectly}
           </p>
 
           <p className="mt-2 text-sm leading-6 text-amber-800">
@@ -972,7 +979,7 @@ return (
                 )}`}
                 className="inline-flex items-center justify-center rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-amber-700"
               >
-                Call{" "}
+                {qx.call}{" "}
                 {quoteDirectContact.phone}
               </a>
             )}
@@ -982,7 +989,7 @@ return (
                 href={`mailto:${quoteDirectContact.email}`}
                 className="inline-flex items-center justify-center rounded-xl border border-amber-300 bg-white px-5 py-3 text-sm font-semibold text-gray-900 transition hover:bg-amber-100"
               >
-                Email{" "}
+                {qx.email}{" "}
                 {quoteDirectContact.email}
               </a>
             )}
@@ -991,9 +998,7 @@ return (
           {!quoteDirectContact.phone &&
             !quoteDirectContact.email && (
               <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                This business has not provided
-                public phone or email contact
-                information.
+                {qx.noContact}
               </p>
             )}
 
@@ -1004,17 +1009,17 @@ return (
             }
             className="mt-5 rounded-xl border border-amber-300 bg-white px-5 py-3 text-sm font-semibold text-gray-800 transition hover:bg-amber-100"
           >
-            Close
+            {qx.close}
           </button>
         </div>
       ) : quoteSent ? (
         <div className="mt-6 rounded-2xl bg-emerald-50 p-5 text-emerald-800">
           <p className="font-semibold">
-            Your quote request was sent.
+            {qx.sentTitle}
           </p>
 
           <p className="mt-2 text-sm">
-            The business will contact you soon.
+            {qx.sentText}
           </p>
 
           <button
@@ -1022,19 +1027,19 @@ return (
             onClick={() => setQuoteOpen(false)}
             className="mt-5 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition"
           >
-            Close
+            {qx.close}
           </button>
         </div>
       ) : (
         <form onSubmit={handleInstantQuoteSubmit} className="mt-6 space-y-4">
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
-              Your name
+              {qx.yourName}
             </label>
 
             <input
               className="w-full rounded-xl border p-3 text-sm"
-              placeholder="Jane Smith"
+              placeholder={qx.namePlaceholder}
               value={quoteForm.name}
               onChange={(e) =>
                 setQuoteForm({
@@ -1047,12 +1052,12 @@ return (
 
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
-              Phone or email
+              {qx.phoneOrEmail}
             </label>
 
             <input
               className="w-full rounded-xl border p-3 text-sm"
-              placeholder="Your phone number or email"
+              placeholder={qx.contactPlaceholder}
               value={quoteForm.contact}
               onChange={(e) =>
                 setQuoteForm({
@@ -1065,7 +1070,7 @@ return (
 
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
-              What do you need?
+              {qx.whatDoYouNeed}
             </label>
 
             <textarea
@@ -1100,7 +1105,7 @@ return (
               }}
               className="rounded-xl border px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
             >
-              Cancel
+              {qx.cancel}
             </button>
 
             <button
@@ -1108,7 +1113,7 @@ return (
               disabled={quoteSubmitting}
               className={`rounded-xl ${isPetSite ? "bg-teal-600 hover:bg-teal-700" : "bg-amber-500 hover:bg-amber-600"} px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              {quoteSubmitting ? "Sending..." : "Send quote request"}
+              {quoteSubmitting ? qx.sending : qx.send}
             </button>
           </div>
         </form>
@@ -2184,6 +2189,7 @@ function GoogleG({ className = "h-5 w-5" }: { className?: string }) {
  * Pet grooming: titled, background from the homepage's alternating sections. */
 function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean }) {
   if (!config.testimonials?.enabled) return null;
+  const px = pick(pages, config);
   const reviews = (config.testimonials.reviews || []).filter((r) => r.name?.trim() || r.text?.trim()).slice(0, 3);
   const link = config.testimonials.googleReviewLink?.trim() || "";
   if (!reviews.length && !link) return null;
@@ -2194,7 +2200,7 @@ function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean })
       <div className="mx-auto max-w-6xl">
         {pet ? (
           <div className="mb-12">
-            <SectionTitle>What Our Clients Say About Us</SectionTitle>
+            <SectionTitle>{px.reviewsTitle}</SectionTitle>
           </div>
         ) : (
           <div className="mb-14 h-px bg-gray-200" />
@@ -2203,7 +2209,7 @@ function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean })
         <div className="-mx-6 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-2 lg:mx-0 lg:overflow-visible lg:px-0">
           {reviews.map((r, i) => (
             <figure key={i} className={`${card} flex flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm`}>
-              <div className="text-lg tracking-wider text-amber-400" aria-label="5 stars">★★★★★</div>
+              <div className="text-lg tracking-wider text-amber-400" aria-label={px.fiveStars}>★★★★★</div>
               <blockquote className="mt-3 flex-1 text-base font-medium italic leading-relaxed text-gray-700">
                 “{r.text}”
               </blockquote>
@@ -2214,11 +2220,11 @@ function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean })
           {link && (
             <div className={`${card} flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm lg:max-w-[16rem]`}>
               <GoogleG className="h-7 w-7" />
-              <p className="mt-2 text-sm font-semibold text-gray-900">Enjoyed your visit?</p>
-              <p className="text-xs text-gray-500">We&apos;d love to hear about it.</p>
+              <p className="mt-2 text-sm font-semibold text-gray-900">{px.enjoyed}</p>
+              <p className="text-xs text-gray-500">{px.loveToHear}</p>
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=0&data=${encodeURIComponent(link)}`}
-                alt="QR code to review us on Google"
+                alt={px.reviewQrAlt}
                 width={96}
                 height={96}
                 loading="lazy"
@@ -2231,7 +2237,7 @@ function Testimonials({ config, pet }: { config: CustomerConfig; pet: boolean })
                 className="mt-4 inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 shadow-sm transition hover:border-gray-400 hover:bg-gray-50"
               >
                 <GoogleG className="h-4 w-4" />
-                Review us on Google
+                {px.reviewOnGoogle}
               </a>
             </div>
           )}

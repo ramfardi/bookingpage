@@ -8,6 +8,9 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { activeZones, daysText, feeSummary, formatMoney, mobileEnabled, type ZoneMatch } from "@/app/lib/mobileService";
 import { hasServiceArea } from "@/components/booking/ServiceAreaMap";
 import SectionTitle from "@/components/pet/SectionTitle";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { area } from "@/app/lib/i18n/text/area";
+import { booking, daysListText } from "@/app/lib/i18n/text/booking";
 
 // Leaflet only runs in the browser.
 const ServiceAreaMap = dynamic(() => import("@/components/booking/ServiceAreaMap"), { ssr: false });
@@ -44,6 +47,10 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(false);
   const base = useSiteBase();
+  const lang = clientLanguage(customer);
+  const tx = pick(area, lang);
+  const days = (d: Parameters<typeof daysText>[0]) => (lang === "en" ? daysText(d) : daysListText(d, lang));
+  const fees = feeSummary(customer, lang === "en" ? undefined : pick(booking, lang));
 
   if (!showsServiceArea(customer)) return null;
 
@@ -65,10 +72,10 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
         body: JSON.stringify({ siteId: customer.siteId, location }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Couldn't check this location.");
+      if (!res.ok) throw new Error((lang === "en" && json?.error) || tx.checkFailed);
       setEstimate(json as Estimate);
     } catch (error) {
-      setEstimate({ status: "error", message: error instanceof Error ? error.message : "Couldn't check this location." });
+      setEstimate({ status: "error", message: error instanceof Error ? error.message : tx.checkFailed });
     } finally {
       setLoading(false);
     }
@@ -77,12 +84,12 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
   return (
     <section id="service-area" className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-4xl">
-        <SectionTitle>We Come to You</SectionTitle>
+        <SectionTitle>{tx.title}</SectionTitle>
         {m.areaLabel?.trim() && (
           <p className="mx-auto mt-5 max-w-2xl text-center text-lg font-medium text-gray-800">{m.areaLabel.trim()}</p>
         )}
-        {feeSummary(customer) && (
-          <p className="mx-auto mt-1 max-w-2xl text-center text-gray-600">{feeSummary(customer)}</p>
+        {fees && (
+          <p className="mx-auto mt-1 max-w-2xl text-center text-gray-600">{fees}</p>
         )}
 
         {zones.length > 0 && (
@@ -92,7 +99,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
                 <span aria-hidden="true" className="text-xl">📍</span>
                 <span>
                   <span className="block font-semibold text-teal-950">{z.name}</span>
-                  <span className="text-sm text-teal-800">{daysText(z.days)}</span>
+                  <span className="text-sm text-teal-800">{days(z.days)}</span>
                 </span>
               </li>
             ))}
@@ -101,7 +108,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
 
         {showMap && (
           <div className="mx-auto mt-6 max-w-3xl">
-            <p className="mb-2 text-sm font-semibold text-teal-900">📍 Where we&apos;re based and the area we cover</p>
+            <p className="mb-2 text-sm font-semibold text-teal-900">{tx.basedArea}</p>
             <ServiceAreaMap customer={customer} mapOnly />
           </div>
         )}
@@ -109,7 +116,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
         {/* Do you come to me? + travel fee */}
         <form onSubmit={check} className="mx-auto mt-8 max-w-2xl rounded-3xl border bg-white p-5 shadow-sm sm:p-6">
           <label htmlFor="area_check" className="block font-semibold text-gray-900">
-            Do we come to you? Check your travel fee
+            {tx.checkLabel}
           </label>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input
@@ -117,7 +124,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
               type="text"
               maxLength={200}
               autoComplete="street-address"
-              placeholder="Your address or postal code"
+              placeholder={tx.placeholder}
               className="min-w-0 flex-1 rounded-xl border bg-white p-3"
               value={value}
               onChange={(e) => {
@@ -130,7 +137,7 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
               disabled={loading || value.trim().length < 3}
               className="rounded-xl bg-teal-700 px-6 py-3 font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
-              {loading ? "Checking…" : "Check"}
+              {loading ? tx.checking : tx.check}
             </button>
           </div>
 
@@ -138,40 +145,39 @@ export default function ServiceAreaSection({ customer }: { customer: CustomerCon
             {estimate?.status === "ok" && !estimate.outOfRange && (
               <div className="rounded-xl bg-teal-50 p-3 text-teal-950">
                 <p>
-                  ✅ Yes, we come to you! About <strong>{estimate.distance} {estimate.unit}</strong> away ·{" "}
+                  {tx.yes} <strong>{estimate.distance} {estimate.unit}</strong> {tx.away} ·{" "}
                   {estimate.fee > 0 ? (
                     <>
-                      travel fee <strong>{formatMoney(estimate.fee, estimate.currency)}</strong> (estimate)
+                      {tx.travelFee} <strong>{formatMoney(estimate.fee, estimate.currency)}</strong> {tx.estimate}
                     </>
                   ) : (
-                    <strong>no travel fee</strong>
+                    <strong>{tx.noTravelFee}</strong>
                   )}
                 </p>
                 {estimate.zone && (
                   <p className="mt-1 font-medium">
-                    📍 We&apos;re in {estimate.zone.names.join(" & ")} on {daysText(estimate.zone.days)}.
+                    {pick(booking, lang).weAreIn(estimate.zone.names.join(" & "), days(estimate.zone.days))}
                   </p>
                 )}
                 <Link href={`${base}/pricing`} className="mt-2 inline-block font-semibold text-teal-800 hover:underline">
-                  Choose your services →
+                  {tx.chooseServices}
                 </Link>
               </div>
             )}
             {estimate?.status === "ok" && estimate.outOfRange && (
               <p className="rounded-xl bg-red-50 p-3 text-red-800">
-                Sorry, that&apos;s about {estimate.distance} {estimate.unit} away, outside our service area
-                {estimate.maxDistance ? ` (up to ${estimate.maxDistance} ${estimate.unit})` : ""}.
+                {tx.outOfRange(`${estimate.distance} ${estimate.unit}`, estimate.maxDistance ? `${estimate.maxDistance} ${estimate.unit}` : "")}
               </p>
             )}
             {estimate?.status === "not_found" && (
-              <p className="text-amber-800">We couldn&apos;t find that. Try adding your city, or use your postal code.</p>
+              <p className="text-amber-800">{tx.notFound}</p>
             )}
             {estimate?.status === "unknown" && (
-              <p className="text-gray-600">We couldn&apos;t work out the distance. Contact us and we&apos;ll confirm.</p>
+              <p className="text-gray-600">{tx.unknown}</p>
             )}
             {estimate?.status === "error" && <p className="text-amber-800">{estimate.message}</p>}
           </div>
-          <p className="mt-2 text-[11px] text-gray-500">Location search © OpenStreetMap contributors</p>
+          <p className="mt-2 text-[11px] text-gray-500">{tx.osm}</p>
         </form>
       </div>
     </section>

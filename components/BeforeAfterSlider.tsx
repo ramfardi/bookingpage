@@ -3,9 +3,13 @@
 import { useState } from "react";
 
 export default function BeforeAfterSlider({
+  beforeAlt = "Before",
+  afterAlt = "After",
   beforeImage,
   afterImage,
 }: {
+  beforeAlt?: string;
+  afterAlt?: string;
   beforeImage: string;
   afterImage: string;
 }) {
@@ -18,7 +22,7 @@ export default function BeforeAfterSlider({
         {/* AFTER IMAGE - full frame */}
         <img
           src={afterImage}
-          alt="After"
+          alt={afterAlt}
           className="absolute inset-0 h-full w-full object-cover"
         />
 
@@ -29,7 +33,7 @@ export default function BeforeAfterSlider({
         >
           <img
             src={beforeImage}
-            alt="Before"
+            alt={beforeAlt}
             className="absolute inset-0 h-full w-full object-cover"
           />
         </div>

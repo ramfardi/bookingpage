@@ -4,6 +4,16 @@ import { INDUSTRY_LANDING_CONTENT } from "./industryLandingContent";
 
 const BASE = "https://simplebookme.com";
 
+/*
+ * Spanish versions (pet grooming only, app/pet-grooming/es/...): the English
+ * page and its Spanish page point at each other with hreflang, so Google
+ * treats them as language versions, not duplicates.
+ */
+const SPANISH: Partial<Record<IndustrySlug, { landing: string; pricing: string }>> = {
+  "pet-grooming": { landing: "/pet-grooming/es/peluqueria-canina", pricing: "/pet-grooming/es/precios" },
+};
+const languages = (url: string, es?: string) => (es ? { languages: { en: url, es: `${BASE}${es}`, "x-default": url } } : {});
+
 export function industryLandingMetadata(slug: IndustrySlug): Metadata {
   const industry = INDUSTRIES[slug];
   const { meta } = INDUSTRY_LANDING_CONTENT[slug];
@@ -17,7 +27,7 @@ export function industryLandingMetadata(slug: IndustrySlug): Metadata {
     title: meta.title,
     description,
     keywords: meta.keywords,
-    alternates: { canonical: url },
+    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.landing) },
     openGraph: {
       title: meta.title,
       description: meta.ogDescription,
@@ -51,7 +61,7 @@ export function industryPricingMetadata(slug: IndustrySlug): Metadata {
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.pricing) },
     openGraph: {
       title,
       description,

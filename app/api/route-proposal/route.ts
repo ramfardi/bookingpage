@@ -1,5 +1,7 @@
 export const runtime = "nodejs";
 
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { linkPages } from "@/app/lib/i18n/text/linkPages";
 import { escapeHtml, formatDate, formatTime, themeFor } from "@/app/lib/email/template";
 import {
   RouteError,
@@ -27,6 +29,8 @@ function page(opts: {
   status?: number;
 }) {
   const customer = opts.view?.customer;
+  const lang = clientLanguage(customer);
+  const t = pick(linkPages, lang);
   const accent = customer ? themeFor(customer).accent : "#4f46e5";
   const business = customer?.businessName || "SimpleBookMe";
   const p = opts.view?.proposal;
@@ -38,11 +42,11 @@ function page(opts: {
   const rows =
     p && date
       ? [
-          ["Pet", p.pet_name],
-          ["Service", p.service],
-          ["Date", formatDate(date)],
-          ["Current time", formatTime(p.old_time)],
-          ["Suggested time", formatTime(p.new_time)],
+          [t.rowPet, p.pet_name],
+          [t.rowService, p.service],
+          [t.rowDate, formatDate(date, lang)],
+          [t.rowCurrentTime, formatTime(p.old_time, lang)],
+          [t.rowSuggestedTime, formatTime(p.new_time, lang)],
         ]
           .filter(([, v]) => v)
           .map(
@@ -61,16 +65,16 @@ function page(opts: {
     opts.form && p
       ? `<form method="post" style="margin-top:22px;display:flex;flex-wrap:wrap;gap:12px">
           <input type="hidden" name="t" value="${escapeHtml(opts.form.token)}" />
-          ${button("accept", `Yes, move it to ${formatTime(p.new_time)}`, opts.form.preferred !== "keep")}
-          ${button("keep", `Keep ${formatTime(p.old_time)}`, opts.form.preferred === "keep")}
+          ${button("accept", t.routeYes(formatTime(p.new_time, lang)), opts.form.preferred !== "keep")}
+          ${button("keep", t.routeKeep(formatTime(p.old_time, lang)), opts.form.preferred === "keep")}
         </form>
-        <p style="margin-top:14px;font-size:13px;color:#6b7280">Nothing changes unless you choose "Yes".</p>`
+        <p style="margin-top:14px;font-size:13px;color:#6b7280">${escapeHtml(t.routeNothing)}</p>`
       : "";
 
   const contact = [customer?.contact?.phone, customer?.contact?.email].filter(Boolean).map((v) => escapeHtml(String(v))).join(" · ");
 
   return new Response(
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" /><title>${escapeHtml(opts.title)} – ${escapeHtml(business)}</title></head>
 <body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827">
 <main style="max-width:560px;margin:0 auto">
@@ -80,7 +84,7 @@ function page(opts: {
 <div style="padding:14px 16px;border-radius:10px;background:${toneColors[0]};color:${toneColors[1]};line-height:1.6">${escapeHtml(opts.message)}</div>
 ${rows ? `<table style="width:100%;margin-top:18px;border:1px solid #e5e7eb;border-radius:10px;border-collapse:separate;border-spacing:0;background:#fafafb;font-size:15px">${rows}</table>` : ""}
 ${form}
-${contact ? `<p style="margin-top:22px;font-size:13px;color:#6b7280">Questions? ${contact}</p>` : ""}
+${contact ? `<p style="margin-top:22px;font-size:13px;color:#6b7280">${escapeHtml(t.questions)} ${contact}</p>` : ""}
 </div></main></body></html>`,
     { status: opts.status ?? 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
   );
@@ -97,29 +101,23 @@ const invalid = () =>
 /* Where a request stands, for a link opened again later. */
 function stateMessage(view: ProposalView): { title: string; message: string; tone: Tone } {
   const p = view.proposal;
-  const oldT = formatTime(p.old_time);
-  const newT = formatTime(p.new_time);
+  const lang = clientLanguage(view.customer);
+  const t = pick(linkPages, lang);
+  const oldT = formatTime(p.old_time, lang);
+  const newT = formatTime(p.new_time, lang);
   switch (p.status) {
     case "applied":
-      return { title: "Your new time is confirmed", message: `Your appointment is now at ${newT}. Thank you for being flexible!`, tone: "success" };
+      return { title: t.appliedTitle, message: t.appliedText(newT), tone: "success" };
     case "accepted":
-      return {
-        title: "Thanks, we got your answer",
-        message: `We're confirming the new schedule with other clients and will email you shortly. Until then your appointment stays at ${oldT}.`,
-        tone: "info",
-      };
+      return { title: t.acceptedTitle, message: t.acceptedText(oldT), tone: "info" };
     case "declined":
-      return { title: "You're keeping your time", message: `Your appointment stays at ${oldT}. Nothing else to do.`, tone: "info" };
+      return { title: t.declinedTitle, message: t.declinedText(oldT), tone: "info" };
     case "expired":
-      return { title: "This request has closed", message: `We didn't hear back in time, so your appointment stays at ${oldT}.`, tone: "info" };
+      return { title: t.expiredTitle, message: t.expiredText(oldT), tone: "info" };
     case "failed":
-      return { title: "Your appointment stays as it was", message: `${newT} didn't become free in time, so your appointment stays at ${oldT}.`, tone: "info" };
+      return { title: t.failedTitle, message: t.failedText(newT, oldT), tone: "info" };
     default:
-      return {
-        title: "This request is no longer needed",
-        message: `The business kept its original plan. Your appointment stays at ${oldT}, unless they told you otherwise.`,
-        tone: "info",
-      };
+      return { title: t.notNeededTitle, message: t.notNeededText(oldT), tone: "info" };
   }
 }
 
@@ -136,12 +134,12 @@ export async function GET(request: Request) {
     return page({ view, ...stateMessage(view) });
   }
   const c = url.searchParams.get("c");
+  const lang = clientLanguage(view.customer);
+  const t = pick(linkPages, lang);
   return page({
     view,
-    title: "Could we adjust your appointment time?",
-    message: `We're planning our route for that day. Would ${formatTime(view.proposal.new_time)} work instead of ${formatTime(
-      view.proposal.old_time
-    )}?`,
+    title: t.routeTitle,
+    message: t.routeText(formatTime(view.proposal.new_time, lang), formatTime(view.proposal.old_time, lang)),
     form: { token, preferred: c === "keep" ? "keep" : c === "accept" ? "accept" : null },
   });
 }
@@ -168,24 +166,21 @@ export async function POST(request: Request) {
     });
   }
 
-  const oldT = formatTime(view.proposal.old_time);
-  const newT = formatTime(view.proposal.new_time);
+  const lang = clientLanguage(view.customer);
+  const t = pick(linkPages, lang);
+  const oldT = formatTime(view.proposal.old_time, lang);
+  const newT = formatTime(view.proposal.new_time, lang);
   if (outcome === "moved") {
-    return page({ view, title: "Done! Your new time is confirmed", message: `Your appointment is now at ${newT}. We've emailed you the details and updated your reminder.`, tone: "success" });
+    return page({ view, title: t.movedTitle, message: t.movedText(newT), tone: "success" });
   }
   if (outcome === "waiting") {
-    return page({
-      view,
-      title: "Thanks! Almost there",
-      message: `We're confirming the new schedule with another client. We'll email you as soon as ${newT} is confirmed. Until then your appointment stays at ${oldT}.`,
-      tone: "info",
-    });
+    return page({ view, title: t.waitingTitle, message: t.waitingText(newT, oldT), tone: "info" });
   }
   if (outcome === "changed") {
-    return page({ view, title: "This appointment has changed", message: "This appointment was changed or cancelled since we asked. Please contact the business if you have questions.", tone: "warning" });
+    return page({ view, title: t.changedTitle, message: t.changedText, tone: "warning" });
   }
   if (outcome === "kept") {
-    return page({ view, title: "No problem, you're keeping your time", message: `Your appointment stays at ${oldT}. Thank you for letting us know!`, tone: "success" });
+    return page({ view, title: t.keptTitle, message: t.keptText(oldT), tone: "success" });
   }
   return page({ view, ...stateMessage(view) });
 }

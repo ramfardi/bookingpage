@@ -15,9 +15,12 @@ import {
   travelLine,
   type BookingTravel,
 } from "@/app/lib/mobileService";
+import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
+import { emails, type EmailText } from "@/app/lib/i18n/text/emails";
 import {
   EmailBuilder,
   POWERED_BY,
+  poweredBy,
   bold,
   businessContactLine,
   formatDate,
@@ -74,27 +77,33 @@ export type AppointmentInfo = {
 };
 
 /* "🛍 2× Oatmeal shampoo · $36" lines + total, for the shop items box. */
-function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: ShopLine[] | undefined, forBusiness: boolean) {
+function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: ShopLine[] | undefined, forBusiness: boolean, t: EmailText = emails.en) {
   if (!items?.length) return;
   const sym = currencySymbol(customer);
   const fmt = (n: number) => `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
   const lines = items.map((l) => `🛍 ${l.qty > 1 ? `${l.qty}× ` : ""}${l.name} · ${fmt(l.total)}`);
-  lines.push(`Items total: ${fmt(linesTotal(items))}`);
+  lines.push(t.itemsTotal(fmt(linesTotal(items))));
   e.callout(
     lines.join("\n"),
     forBusiness ? "warning" : "info",
-    forBusiness ? "Bring to this visit" : "Items we'll bring to your appointment"
+    forBusiness ? "Bring to this visit" : t.itemsBring
   );
 }
 
 type Email = { subject: string; html: string; text: string };
 
-const shortDate = (date: string, time: string) => {
+const shortDate = (date: string, time: string, lang: ClientLanguage = "en") => {
   const d = new Date(`${date}T12:00:00Z`);
   const day = Number.isNaN(d.getTime())
     ? date
-    : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-  return `${day}, ${formatTime(time)}`;
+    : d.toLocaleDateString(intlLocale(lang), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return `${day}, ${formatTime(time, lang)}`;
+};
+
+/* A client email's language and wording (English for groomers and non-pet sites). */
+const clientText = (customer: CustomerConfig) => {
+  const lang = clientLanguage(customer);
+  return { lang, t: pick(emails, lang) };
 };
 
 /* Subjects: no emoji, no ALL CAPS, no "!!!" — all spam-filter triggers. */
@@ -112,7 +121,8 @@ function splitPet(info: AppointmentInfo) {
   return { pet, message };
 }
 
-function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolean) {
+function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolean, t: EmailText = emails.en, lang: ClientLanguage = "en") {
+  const petType = info.petType ? (lang === "en" ? PET_TYPE_LABEL[info.petType] : t.petTypes[info.petType] ?? PET_TYPE_LABEL[info.petType]) : "";
   return [
     ...(forBusiness
       ? ([
@@ -121,46 +131,46 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
           ["Phone", info.clientPhone ? formatPhone(info.clientPhone) : undefined],
         ] as [string, string | undefined][])
       : []),
-    ["Pet", pet && info.petType ? `${pet} (${PET_TYPE_LABEL[info.petType]})` : pet],
-    ["Service", info.service],
-    ["Date", formatDate(info.date)],
-    ["Time", `${formatTime(info.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
-    ["Length", info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
-    ...(!forBusiness ? ([["With", info.customer.businessName]] as [string, string][]) : []),
-    ...travelRows(info.travel, forBusiness),
+    [t.rowPet, pet && petType ? `${pet} (${petType})` : pet],
+    [t.rowService, info.service],
+    [t.rowDate, formatDate(info.date, lang)],
+    [t.rowTime, `${formatTime(info.time, lang)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
+    [t.rowLength, info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
+    ...(!forBusiness ? ([[t.rowWith, info.customer.businessName]] as [string, string][]) : []),
+    ...travelRows(info.travel, forBusiness, t),
   ] as [string, string | null | undefined][];
 }
 
 /* "$6.50" / "No travel fee" / undefined when unknown. */
-function feeText(t: BookingTravel): string | undefined {
+function feeText(t: BookingTravel, tx: EmailText = emails.en): string | undefined {
   if (t.fee === undefined) return undefined;
-  return t.fee > 0 ? formatMoney(t.fee, t.currency) : "No travel fee";
+  return t.fee > 0 ? formatMoney(t.fee, t.currency) : tx.noTravelFee;
 }
 
-function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean): [string, string | undefined][] {
+function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean, tx: EmailText = emails.en): [string, string | undefined][] {
   if (!t) return [];
-  const fee = feeText(t);
+  const fee = feeText(t, tx);
   return [
-    [forBusiness ? "Go to" : "Where", t.location],
+    [forBusiness ? "Go to" : tx.rowWhere, t.location],
     ...(forBusiness ? ([["Distance", travelLine(t) ?? "Couldn't be estimated, check the address"]] as [string, string][]) : []),
-    ["Travel fee", fee ? `${fee}${t.fee ? " (estimate)" : ""}` : undefined],
+    [tx.rowTravelFee, fee ? `${fee}${t.fee ? tx.estimateSuffix : ""}` : undefined],
   ];
 }
 
 /* How a client can reach the business: email and phone as links. */
-function contactRich(customer: CustomerConfig): Rich | null {
+function contactRich(customer: CustomerConfig, or = " or "): Rich | null {
   const email = customer.contact?.email?.trim();
   const phone = customer.contact?.phone?.trim();
   const parts: Rich[] = [];
   if (phone) parts.push(link(phone, `tel:${phone.replace(/[^\d+]/g, "")}`));
   if (email) parts.push(link(email, `mailto:${email}`));
   if (!parts.length) return null;
-  return parts.length === 2 ? join(parts[0], " or ", parts[1]) : parts[0];
+  return parts.length === 2 ? join(parts[0], or, parts[1]) : parts[0];
 }
 
 function clientFooter(customer: CustomerConfig, reason: string): Rich[] {
   const branded = !customer.entitlements?.removeBranding; // Pro removes it
-  return [businessContactLine(customer), reason, branded ? POWERED_BY : null].filter(Boolean) as Rich[];
+  return [businessContactLine(customer), reason, branded ? poweredBy(clientLanguage(customer)) : null].filter(Boolean) as Rich[];
 }
 
 /* =====================================================
@@ -277,79 +287,47 @@ export function bookingRequestEmail(
 export function confirmationToClientEmail(info: AppointmentInfo): Email {
   const { customer } = info;
   const { pet, message } = splitPet(info);
-  const business = customer.businessName || "the business";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.theBusiness;
   const petSite = isPetSite(customer);
 
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `${info.service} on ${shortDate(info.date, info.time)} is confirmed.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.confirmPreheader(info.service, shortDate(info.date, info.time, lang)));
 
-  e.heading(petSite && pet ? `${pet} is booked in` : "Your appointment is confirmed");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      petSite && pet
-        ? `**${business}** has confirmed ${pet}'s appointment. Here are the details:`
-        : `**${business}** has confirmed your appointment. Here are the details:`
-    )
-  );
-  e.details(appointmentRows(info, pet, false));
-  shopItemsCallout(e, customer, info.shopItems, false);
-  if (message) e.callout(message, "info", "Your message");
+  e.heading(petSite && pet ? t.confirmHeadingPet(pet) : t.confirmHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(petSite && pet ? t.confirmTextPet(business, pet) : t.confirmText(business)));
+  e.details(appointmentRows(info, pet, false, t, lang));
+  shopItemsCallout(e, customer, info.shopItems, false, t);
+  if (message) e.callout(message, "info", t.yourMessage);
   // How the groomer takes payment (only the methods they chose).
-  const paySummary = petSite ? paymentSummary(customer) : null;
-  if (paySummary) e.small(`💳 How to pay: ${paySummary}.`);
+  const paySummary = petSite ? paymentSummary(customer, lang === "en" ? undefined : t) : null;
+  if (paySummary) e.small(t.howToPay(paySummary));
 
   if (info.travel) {
-    e.callout(
-      info.travel.fee
-        ? `${business} will come to you. The travel fee is an estimate based on distance and is added to your service price.`
-        : `${business} will come to you. Please make sure the address above is complete.`,
-      "info",
-      "Mobile visit"
-    );
+    e.callout(info.travel.fee ? t.comeToYouFee(business) : t.comeToYou(business), "info", t.mobileVisit);
   }
 
   if (info.deposit) {
-    e.callout(
-      [info.deposit.label, info.deposit.policy].filter(Boolean).join("\n"),
-      "warning",
-      "Please pay your deposit to secure this appointment"
-    );
-    e.button("Pay deposit", info.deposit.url);
+    e.callout([info.deposit.label, info.deposit.policy].filter(Boolean).join("\n"), "warning", t.payDepositTitle);
+    e.button(t.payDeposit, info.deposit.url);
   }
 
   if (petSite && info.petProfileUrl) {
-    e.callout(
-      `Keep ${pet || "your pet"}'s details up to date: vaccinations, vet, health and anything we should know. You can open it any time from this email.`,
-      "info",
-      `${pet ? `${pet}'s` : "Your pet's"} profile`
-    );
-    e.button(`Open ${pet ? `${pet}'s` : "your pet's"} profile`, info.petProfileUrl);
+    e.callout(t.profileKeep(pet), "info", t.profileTitle(pet));
+    e.button(t.profileOpen(pet), info.petProfileUrl);
   }
 
-  if (petSite) {
-    e.callout(
-      "A short walk before the appointment helps most dogs settle. Let us know about any matting, skin sensitivities or behaviour we should be aware of.",
-      "success",
-      "Getting ready"
-    );
-  }
+  if (petSite) e.callout(t.gettingReady, "success", t.gettingReadyTitle);
 
-  const contact = contactRich(customer);
-  e.subheading("Need to make a change?");
-  e.paragraph(
-    contact
-      ? join(`Please contact ${business} at `, contact, ", or simply reply to this email.")
-      : `Simply reply to this email to reach ${business}.`
-  );
-  if (info.cancelRequestUrl) e.paragraph(join("Can't make it? ", link("Request a cancellation", info.cancelRequestUrl), "."));
-  e.small("You'll get a reminder the day before.");
+  const contact = contactRich(customer, t.or);
+  e.subheading(t.needChange);
+  e.paragraph(contact ? join(t.contactAt(business), contact, t.orReply) : t.replyToReach(business));
+  if (info.cancelRequestUrl) e.paragraph(join(t.cantMake, link(t.requestCancel, info.cancelRequestUrl), "."));
+  e.small(t.reminderDayBefore);
 
   return {
-    subject: clean(`Confirmed: ${info.service} with ${business} on ${shortDate(info.date, info.time)}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+    subject: clean(t.confirmSubject(info.service, business, shortDate(info.date, info.time, lang))),
+    ...e.build({ footer: clientFooter(customer, t.footBooked(business)), lang }),
   };
 }
 
@@ -417,26 +395,24 @@ export function confirmationToBusinessEmail(
 
 export function reminderEmail(info: AppointmentInfo): Email {
   const { customer } = info;
-  const business = customer.businessName || "the business";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.theBusiness;
   const petSite = isPetSite(customer);
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `${info.service} with ${business}, ${shortDate(info.date, info.time)}.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.reminderPreheader(info.service, business, shortDate(info.date, info.time, lang)));
 
-  e.heading(petSite ? "See you and your pet soon" : "See you soon");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(bold(`This is a reminder of your upcoming appointment with **${business}**.`));
-  e.details(appointmentRows(info, "", false));
-  shopItemsCallout(e, customer, info.shopItems, false);
+  e.heading(petSite ? t.reminderHeadingPet : t.reminderHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.reminderText(business)));
+  e.details(appointmentRows(info, "", false, t, lang));
+  shopItemsCallout(e, customer, info.shopItems, false, t);
   if (petSite && info.petProfileUrl) {
-    e.paragraph(join("🐾 Anything changed since last time? ", link(`Update ${info.petName?.trim() ? `${info.petName.trim()}'s` : "your pet's"} profile`, info.petProfileUrl), "."));
+    e.paragraph(join(t.anythingChanged, link(t.updateProfile(info.petName?.trim() ?? ""), info.petProfileUrl), "."));
   }
 
   // Products the groomer recommends with this service (Shop, Pro).
   if (info.suggestedProducts?.length) {
-    e.subheading(`Recommended for your ${info.service}`);
-    e.small(`Add any of these and ${business} will bring them tomorrow. You pay for them with your groom.`);
+    e.subheading(t.recommendedFor(info.service));
+    e.small(t.addTheseTomorrow(business));
     for (const p of info.suggestedProducts) {
       e.product({
         name: p.name,
@@ -444,7 +420,7 @@ export function reminderEmail(info: AppointmentInfo): Email {
         oldPrice: p.oldPrice,
         description: p.description,
         imageUrl: p.imageUrl,
-        button: { label: "Add to my appointment", href: p.addUrl },
+        button: { label: t.addToAppointment, href: p.addUrl },
       });
     }
   }
@@ -454,23 +430,19 @@ export function reminderEmail(info: AppointmentInfo): Email {
       [info.deposit.label, info.deposit.policy].filter(Boolean).join("\n"),
       "warning",
       // Scheduled in advance, so it can't know about later payments.
-      "Haven't paid your deposit yet?"
+      t.depositNotPaid
     );
-    e.button("Pay deposit", info.deposit.url);
+    e.button(t.payDeposit, info.deposit.url);
   }
 
-  const contact = contactRich(customer);
-  e.subheading("Can't make it?");
-  e.paragraph(
-    contact
-      ? join(`Please let ${business} know as soon as possible: `, contact, ", or reply to this email.")
-      : `Please reply to this email to let ${business} know as soon as possible.`
-  );
-  if (info.cancelRequestUrl) e.paragraph(join("Or ", link("request a cancellation online", info.cancelRequestUrl), "."));
+  const contact = contactRich(customer, t.or);
+  e.subheading(t.cantMakeTitle);
+  e.paragraph(contact ? join(t.letKnow(business), contact, t.orReplyShort) : t.replyLetKnow(business));
+  if (info.cancelRequestUrl) e.paragraph(join(t.orWord, link(t.requestCancelOnline, info.cancelRequestUrl), "."));
 
   return {
-    subject: clean(`Reminder: ${info.service} with ${business} on ${shortDate(info.date, info.time)}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+    subject: clean(t.reminderSubject(info.service, business, shortDate(info.date, info.time, lang))),
+    ...e.build({ footer: clientFooter(customer, t.footBooked(business)), lang }),
   };
 }
 
@@ -484,39 +456,27 @@ export function reviewRequestEmail(info: {
   reviewUrl?: string | null;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "us";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.us;
   const petSite = isPetSite(customer);
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `A quick review helps ${business} more than you might think.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.reviewPreheader(business));
 
-  e.heading(petSite ? "How did the groom go?" : `How was your visit?`);
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    petSite
-      ? `Thank you for trusting ${business} with your pet today. We hope they're feeling fresh and happy.`
-      : `Thank you for choosing ${business} today. We hope everything went well.`
-  );
+  e.heading(petSite ? t.reviewHeading : `How was your visit?`);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(petSite ? t.reviewText(business) : `Thank you for choosing ${business} today. We hope everything went well.`);
 
   if (info.reviewUrl) {
-    e.paragraph(
-      "If you have a minute, a short review would mean a lot. It helps other people in the area find us."
-    );
-    e.button("Leave a review", info.reviewUrl);
-    e.small("Something not right? Just reply to this email and we'll make it right.");
+    e.paragraph(t.reviewAsk);
+    e.button(t.leaveReview, info.reviewUrl);
+    e.small(t.reviewNotRight);
   } else {
-    const contact = contactRich(customer);
-    e.paragraph(
-      contact
-        ? join("We'd love to hear how it went. Reply to this email or reach us at ", contact, ".")
-        : "We'd love to hear how it went. Just reply to this email."
-    );
+    const contact = contactRich(customer, t.or);
+    e.paragraph(contact ? join(t.reviewHowWent, contact, ".") : t.reviewHowWentReply);
   }
 
   return {
-    subject: clean(petSite ? `How did the groom go? A quick note from ${business}` : `How was your visit to ${business}?`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+    subject: clean(petSite ? t.reviewSubject(business) : `How was your visit to ${business}?`),
+    ...e.build({ footer: clientFooter(customer, t.footHad(business)), lang }),
   };
 }
 
@@ -532,39 +492,23 @@ export function rebookReminderEmail(info: {
   bookingUrl: string | null;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "your groomer";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.yourGroomer;
   const pet = info.petName?.trim() || "";
-  const since = info.weeksSince === 1 ? "a week" : `about ${info.weeksSince} weeks`;
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `${pet || "Your pet"} will be due for a groom next week. Book a time that suits you.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.rebookPreheader(pet));
 
-  e.heading(pet ? `Time for ${pet}'s next groom` : "Time for the next groom");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      `It's been ${since} since ${pet ? `${pet}'s` : "your pet's"} last visit with **${business}**, so ${
-        pet || "they"
-      } will be due for a groom next week.`
-    )
-  );
-  e.paragraph(
-    "Regular grooming keeps coats healthy and mat-free, and booking early gets you the time that suits you best."
-  );
-  if (info.bookingUrl) e.button("Book the next groom", info.bookingUrl);
+  e.heading(t.rebookHeading(pet));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.rebookText(info.weeksSince, pet, business)));
+  e.paragraph(t.rebookWhy);
+  if (info.bookingUrl) e.button(t.bookNextGroom, info.bookingUrl);
 
-  const contact = contactRich(customer);
-  if (contact) e.small(join("Questions? Contact ", business, " at ", contact, "."));
+  const contact = contactRich(customer, t.or);
+  if (contact) e.small(join(t.questionsContact(business), contact, "."));
 
   return {
-    subject: clean(pet ? `${pet} is almost due for a groom` : "Time to book your pet's next groom"),
-    ...e.build({
-      footer: clientFooter(
-        customer,
-        `You're receiving this because you booked with ${business}. Don't want these reminders? Reply and let us know.`
-      ),
-    }),
+    subject: clean(t.rebookSubject(pet)),
+    ...e.build({ footer: clientFooter(customer, t.footRebook(business)), lang }),
   };
 }
 
@@ -620,50 +564,32 @@ export function onTheWayEmail(info: {
   etaTime?: string | null; // business-local HH:MM
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
-  const pet = info.petName?.trim();
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
+  const pet = info.petName?.trim() ?? "";
   const onWay = info.kind === "on_my_way";
-  const eta = info.etaTime ? formatTime(info.etaTime) : null;
+  const eta = info.etaTime ? formatTime(info.etaTime, lang) : "";
 
-  const e = new EmailBuilder(
-    themeFor(customer),
-    onWay
-      ? `${business} is on the way${eta ? `, arriving around ${eta}` : ""}.`
-      : `${business} is running about ${info.minutes} minutes late.`
-  );
+  const e = new EmailBuilder(themeFor(customer), onWay ? t.onWayPreheader(business, eta) : t.latePreheader(business, info.minutes));
 
   if (onWay) {
-    e.heading("We're on our way");
-    if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-    e.paragraph(
-      bold(
-        `**${business}** is on the way${pet ? ` for ${pet}'s ${info.service}` : ` for your ${info.service}`} and should arrive in about **${info.minutes} minutes**${eta ? ` (around **${eta}**)` : ""}.`
-      )
-    );
-    e.callout(
-      pet
-        ? `Please have ${pet} ready, with access to water and a power outlet if we need one. Thank you!`
-        : "Please be ready for us, with access to water and a power outlet if we need one. Thank you!",
-      "info",
-      "Getting ready"
-    );
+    e.heading(t.onWayHeading);
+    if (info.clientName) e.paragraph(t.hi(info.clientName));
+    e.paragraph(bold(t.onWayText(business, pet, info.service, info.minutes, eta)));
+    e.callout(t.onWayReady(pet), "info", t.gettingReadyTitle);
   } else {
-    e.heading("Running a little late");
-    if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-    e.paragraph(
-      bold(
-        `Sorry, **${business}** is running about **${info.minutes} minutes** behind. Your ${info.service} at ${formatTime(info.time)} will start a little later${eta ? `, around **${eta}**` : ""}.`
-      )
-    );
-    e.paragraph("Thank you for your patience. Reply to this email if the new time doesn't work for you.");
+    e.heading(t.lateHeading);
+    if (info.clientName) e.paragraph(t.hi(info.clientName));
+    e.paragraph(bold(t.lateText(business, info.minutes, info.service, formatTime(info.time, lang), eta)));
+    e.paragraph(t.latePatience);
   }
 
-  const contact = contactRich(customer);
-  if (contact) e.small(join("Need to reach us? ", contact, "."));
+  const contact = contactRich(customer, t.or);
+  if (contact) e.small(join(t.needReach, contact, "."));
 
   return {
-    subject: clean(onWay ? `${business} is on the way${eta ? ` – arriving around ${eta}` : ""}` : `Running about ${info.minutes} minutes late – ${business}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you have an appointment with ${business} today.`) }),
+    subject: clean(onWay ? t.onWaySubject(business, eta) : t.lateSubject(business, info.minutes)),
+    ...e.build({ footer: clientFooter(customer, t.footToday(business)), lang }),
   };
 }
 
@@ -690,57 +616,45 @@ export function reportCardEmail(info: {
   reviewUrl?: string | null;
 }): Email {
   const { customer, card } = info;
-  const business = customer.businessName || "Your groomer";
-  const pet = info.petName?.trim();
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
+  const pet = info.petName?.trim() ?? "";
   const next = card.nextWeeks && card.nextWeeks > 0 ? card.nextWeeks : null;
   const nextDate = next
-    ? new Date(new Date(`${info.date}T12:00:00Z`).getTime() + next * 7 * 86_400_000).toLocaleDateString("en-US", {
+    ? new Date(new Date(`${info.date}T12:00:00Z`).getTime() + next * 7 * 86_400_000).toLocaleDateString(intlLocale(lang), {
         month: "long",
         day: "numeric",
         timeZone: "UTC",
       })
     : null;
 
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `${pet ? `${pet}'s` : "Your pet's"} grooming report from ${business}${card.photos.length ? ", with photos" : ""}.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.reportPreheader(pet, business, card.photos.length > 0));
 
-  e.heading(pet ? `${pet}'s grooming report` : "Your pet's grooming report");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      `Thank you for choosing **${business}**. Here's how ${pet ? `**${pet}**` : "your pet"}'s ${info.service.toLowerCase()} went on ${formatDate(info.date)}.`
-    )
-  );
+  e.heading(t.reportHeading(pet));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.reportText(business, pet, info.service, formatDate(info.date, lang))));
 
-  e.images(card.photos.slice(0, 3), pet ? `${pet} after grooming` : "After grooming");
+  e.images(card.photos.slice(0, 3), t.afterGroomingAlt(pet));
 
   e.details([
-    ["Coat", card.coat?.trim()],
-    ["Behaviour", card.behaviour?.trim()],
+    [t.rowCoat, card.coat?.trim()],
+    [t.rowBehaviour, card.behaviour?.trim()],
   ]);
-  if (card.notes?.trim()) e.callout(card.notes.trim(), "info", "Notes from your groomer");
+  if (card.notes?.trim()) e.callout(card.notes.trim(), "info", t.groomerNotes);
 
-  if (next) {
-    e.callout(
-      `We recommend the next groom in about ${next} week${next === 1 ? "" : "s"}${nextDate ? `, around ${nextDate}` : ""}, to keep the coat healthy and mat-free.`,
-      "success",
-      "Next groom"
-    );
-  }
+  if (next) e.callout(t.nextGroomText(next, nextDate ?? ""), "success", t.nextGroomTitle);
   const buttons = [
-    ...(info.bookingUrl ? [{ label: "Book the next groom", href: info.bookingUrl }] : []),
-    ...(info.reviewUrl ? [{ label: "Leave a review", href: info.reviewUrl }] : []),
+    ...(info.bookingUrl ? [{ label: t.bookNextGroom, href: info.bookingUrl }] : []),
+    ...(info.reviewUrl ? [{ label: t.leaveReview, href: info.reviewUrl }] : []),
   ];
   if (buttons.length) e.buttons(buttons);
 
-  const contact = contactRich(customer);
-  if (contact) e.small(join("Questions about the groom? Reply to this email or contact ", contact, "."));
+  const contact = contactRich(customer, t.or);
+  if (contact) e.small(join(t.reportQuestions, contact, "."));
 
   return {
-    subject: clean(pet ? `${pet}'s grooming report from ${business}` : `Your pet's grooming report from ${business}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+    subject: clean(t.reportSubject(pet, business)),
+    ...e.build({ footer: clientFooter(customer, t.footHad(business)), lang }),
   };
 }
 
@@ -758,40 +672,30 @@ export function recurringBookedEmail(info: {
   timeZoneLabel?: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "your groomer";
-  const pet = info.petName?.trim();
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.yourGroomer;
+  const pet = info.petName?.trim() ?? "";
   const first = info.visits[0];
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `${pet ? `${pet}'s` : "Your"} next ${info.visits.length === 1 ? "groom is" : `${info.visits.length} grooms are`} booked with ${business}.`
-  );
+  const e = new EmailBuilder(themeFor(customer), t.recurringPreheader(pet, info.visits.length, business));
 
-  e.heading(pet ? `${pet}'s next grooms are booked` : "Your next appointments are booked");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      `**${business}** has set up ${pet ? `${pet}'s` : "your"} **${info.service}** to repeat **every ${info.weeks} weeks**, so you never have to remember to book. ${info.visits.length === 1 ? "Your next visit is:" : "Your next visits are:"}`
-    )
-  );
+  e.heading(t.recurringHeading(pet));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.recurringText(business, pet, info.service, info.weeks, info.visits.length)));
   e.details(
     info.visits.map((v) => [
-      formatDate(v.date),
-      `${formatTime(v.time)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`,
+      formatDate(v.date, lang),
+      `${formatTime(v.time, lang)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`,
     ])
   );
-  e.small("You'll get a reminder the day before each visit. Further visits are booked automatically and we'll let you know.");
+  e.small(t.recurringNote);
 
-  const contact = contactRich(customer);
-  e.subheading("Need a different time, or want to stop?");
-  e.paragraph(
-    contact
-      ? join(`Just reply to this email or contact ${business} at `, contact, ".")
-      : `Just reply to this email and ${business} will sort it out.`
-  );
+  const contact = contactRich(customer, t.or);
+  e.subheading(t.recurringChange);
+  e.paragraph(contact ? join(t.recurringReplyContact(business), contact, ".") : t.recurringReply(business));
 
   return {
-    subject: clean(`Booked: ${info.service} every ${info.weeks} weeks${first ? ` – next on ${shortDate(first.date, first.time)}` : ""}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you have repeat appointments with ${business}.`) }),
+    subject: clean(t.recurringSubject(info.service, info.weeks, first ? shortDate(first.date, first.time, lang) : "")),
+    ...e.build({ footer: clientFooter(customer, t.footRepeat(business)), lang }),
   };
 }
 
@@ -809,27 +713,21 @@ export function waitlistOpeningEmail(info: {
   bookingUrl?: string | null;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "your groomer";
-  const pet = info.petName?.trim();
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `A time just opened up on ${shortDate(info.date, info.time)}. Book it before someone else does.`
-  );
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.yourGroomer;
+  const pet = info.petName?.trim() ?? "";
+  const e = new EmailBuilder(themeFor(customer), t.waitlistPreheader(shortDate(info.date, info.time, lang)));
 
-  e.heading("A time just opened up");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      `You're on the waitlist with **${business}**, and a spot just became free${pet ? ` for ${pet}` : ""}: **${formatDate(info.date)} at ${formatTime(info.time)}**${info.service ? ` (${info.service})` : ""}.`
-    )
-  );
-  e.paragraph("It goes to the first person who books it, so don't wait too long.");
-  if (info.bookingUrl) e.button("Book this time", info.bookingUrl);
-  e.small("Not a good time? You're still on the waitlist, and we'll email you if another spot opens up.");
+  e.heading(t.waitlistHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.waitlistText(business, pet, formatDate(info.date, lang), formatTime(info.time, lang), info.service ?? "")));
+  e.paragraph(t.waitlistHurry);
+  if (info.bookingUrl) e.button(t.bookThisTime, info.bookingUrl);
+  e.small(t.waitlistStill);
 
   return {
-    subject: clean(`A spot opened up: ${shortDate(info.date, info.time)} with ${business}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you joined ${business}'s waitlist.`) }),
+    subject: clean(t.waitlistSubject(shortDate(info.date, info.time, lang), business)),
+    ...e.build({ footer: clientFooter(customer, t.footWaitlist(business)), lang }),
   };
 }
 
@@ -846,21 +744,20 @@ export function paymentRequestEmail(info: {
   payUrl: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "your groomer";
-  const pet = info.petName?.trim();
-  const e = new EmailBuilder(themeFor(customer), `Pay ${info.amountText} for ${pet ? `${pet}'s ` : ""}${info.service} securely online.`);
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.yourGroomer;
+  const pet = info.petName?.trim() ?? "";
+  const e = new EmailBuilder(themeFor(customer), t.payPreheader(info.amountText, pet, info.service));
 
-  e.heading("Your payment link");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(`Thank you for choosing **${business}**. You can pay **${info.amountText}** for ${pet ? `${pet}'s ` : "your "}${info.service} securely online, and add a tip if you'd like.`)
-  );
-  e.button(`Pay ${info.amountText}`, info.payUrl);
-  e.small("Payments are processed securely by Stripe and go directly to the business.");
+  e.heading(t.payHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.payText(business, info.amountText, pet, info.service)));
+  e.button(t.payButton(info.amountText), info.payUrl);
+  e.small(t.payStripe);
 
   return {
-    subject: clean(`Payment for ${info.service} – ${business}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+    subject: clean(t.paySubject(info.service, business)),
+    ...e.build({ footer: clientFooter(customer, t.footHad(business)), lang }),
   };
 }
 
@@ -916,29 +813,30 @@ export function invoiceEmail(info: {
   exactAmountInLink: boolean;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
   const total = centsText(info.totalCents, info.currency);
-  const e = new EmailBuilder(themeFor(customer), `Your invoice from ${business}: ${total}.`);
+  const e = new EmailBuilder(themeFor(customer), t.invoicePreheader(business, total));
 
-  e.heading(`Invoice: ${total}`);
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(bold(`Thank you for choosing **${business}**. Here's your invoice for ${info.petName ? `${info.petName}'s ` : ""}${info.service}.`));
-  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), ["Total", total]]);
-  if (info.note) e.callout(info.note, "info", "Note");
+  e.heading(t.invoiceHeading(total));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.invoiceText(business, info.petName?.trim() ?? "", info.service)));
+  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), [t.rowTotal, total]]);
+  if (info.note) e.callout(info.note, "info", t.note);
 
   if (info.totalCents > 0) {
     if (info.payUrl) {
-      e.button(`Pay ${total}`, info.payUrl);
-      if (!info.exactAmountInLink) e.small(`If the payment page asks for an amount, please enter ${total}.`);
+      e.button(t.payButton(total), info.payUrl);
+      if (!info.exactAmountInLink) e.small(t.enterAmount(total));
     }
-    if (info.instructions) e.callout(info.instructions, "info", info.payUrl ? "Other ways to pay" : "How to pay");
+    if (info.instructions) e.callout(info.instructions, "info", info.payUrl ? t.otherWays : t.howToPayTitle);
   }
 
-  const contact = contactRich(customer);
-  if (contact) e.small(join("Questions about this invoice? Reply to this email or contact ", contact, "."));
+  const contact = contactRich(customer, t.or);
+  if (contact) e.small(join(t.invoiceQuestions, contact, "."));
   return {
-    subject: clean(`Invoice from ${business} – ${total}`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you had an appointment with ${business}.`) }),
+    subject: clean(t.invoiceSubject(business, total)),
+    ...e.build({ footer: clientFooter(customer, t.footHad(business)), lang }),
   };
 }
 
@@ -955,27 +853,20 @@ export function petProfileRequestEmail(info: {
   profileUrl: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "your groomer";
-  const pet = info.petName.trim() || "your pet";
-  const e = new EmailBuilder(themeFor(customer), `Help ${business} get ready for ${pet}'s first groom.`);
-  e.heading(`Tell us about ${pet}`);
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      `Thanks for booking ${pet}'s first groom with **${business}**. A few details help us plan the right groom and keep ${pet} safe and comfortable.`
-    )
-  );
-  e.steps([
-    "Vaccination records and expiry dates",
-    "Your vet, and any health conditions or medications",
-    "Allergies, preferred cut, and anything else we should know",
-  ]);
-  if (info.prefilled) e.small("We've already filled in what you told us when booking, so you only need to add the rest.");
-  e.button(`Fill in ${pet}'s profile`, info.profileUrl);
-  e.small(`It takes about 2 minutes. You can come back and update it any time; ${business} sees the same profile.`);
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.yourGroomer;
+  const pet = info.petName.trim() || { en: "your pet", es: "tu mascota", pt: "seu pet", de: "Ihr Tier", fr: "votre animal" }[lang];
+  const e = new EmailBuilder(themeFor(customer), t.profilePreheader(business, pet));
+  e.heading(t.profileHeading(pet));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.profileText(pet, business)));
+  e.steps(t.profileSteps);
+  if (info.prefilled) e.small(t.profilePrefilled);
+  e.button(t.profileFill(pet), info.profileUrl);
+  e.small(t.profileTime(business));
   return {
-    subject: clean(`Tell us about ${pet} before the first groom`),
-    ...e.build({ footer: clientFooter(customer, `You're receiving this because you booked with ${business}.`) }),
+    subject: clean(t.profileSubject(pet)),
+    ...e.build({ footer: clientFooter(customer, t.footBooked(business)), lang }),
   };
 }
 

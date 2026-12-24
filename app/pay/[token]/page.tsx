@@ -4,6 +4,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { confirmPaidSession, getPayment, readPayToken } from "@/app/lib/payments";
 import PayForm from "./PayForm";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { pay as payText } from "@/app/lib/i18n/text/pay";
 
 /*
  * /pay/{token}: the client pays for an appointment (pay link / QR from
@@ -47,7 +49,9 @@ export default async function PayPage({
   const customer = siteRes.data?.data as CustomerConfig | undefined;
   if (!payment || !customer) return shell(<p className="text-gray-700">This payment link isn&apos;t valid.</p>);
 
-  const business = customer.businessName || "Your groomer";
+  const lang = clientLanguage(customer);
+  const tx = pick(payText, lang);
+  const business = customer.businessName || tx.yourGroomer;
   // Sent as an itemized invoice? Show the items.
   const { data: invoice } = await getSupabase()
     .from("invoices")
@@ -56,18 +60,20 @@ export default async function PayPage({
     .eq("payment_id", payment.id)
     .maybeSingle();
   const items = (invoice?.items ?? []) as { label: string; cents: number }[];
-  const service = apptRes.data?.service || "Grooming";
+  const service = apptRes.data?.service || tx.grooming;
   const pet = apptRes.data?.pet_name;
 
   if (payment.status === "paid") {
     return shell(
       <div className="text-center">
         <p className="text-4xl">✓</p>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900">Paid. Thank you!</h1>
+        <h1 className="mt-2 text-2xl font-bold text-gray-900">{tx.paidTitle}</h1>
         <p className="mt-2 text-gray-600">
-          {money(payment.amount_cents + payment.tip_cents, payment.currency)} to {business}
-          {payment.tip_cents > 0 ? `, including a ${money(payment.tip_cents, payment.currency)} tip` : ""}. Your receipt is on its
-          way by email from Stripe.
+          {tx.paidText(
+            money(payment.amount_cents + payment.tip_cents, payment.currency),
+            business,
+            payment.tip_cents > 0 ? money(payment.tip_cents, payment.currency) : ""
+          )}
         </p>
       </div>
     );
@@ -77,8 +83,7 @@ export default async function PayPage({
     <>
       <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">{business}</p>
       <h1 className="mt-1 text-2xl font-bold text-gray-900">
-        {service}
-        {pet ? ` for ${pet}` : ""}
+        {tx.forPet(String(service), pet ? String(pet) : "")}
       </h1>
       {items.length > 0 ? (
         <div className="mt-3 rounded-xl border p-3 text-sm">
@@ -89,18 +94,18 @@ export default async function PayPage({
             </div>
           ))}
           <div className="mt-1 flex justify-between border-t pt-1.5 font-semibold text-gray-900">
-            <span>Total</span>
+            <span>{tx.total}</span>
             <span>{money(payment.amount_cents, payment.currency)}</span>
           </div>
         </div>
       ) : (
         <p className="mt-1 text-gray-600">
-          Amount: <strong className="text-gray-900">{money(payment.amount_cents, payment.currency)}</strong>
+          {tx.amount} <strong className="text-gray-900">{money(payment.amount_cents, payment.currency)}</strong>
         </p>
       )}
-      <PayForm token={token} amountCents={payment.amount_cents} currency={payment.currency} />
+      <PayForm token={token} amountCents={payment.amount_cents} currency={payment.currency} lang={lang} />
       <p className="mt-5 text-center text-xs text-gray-500">
-        Secure payment by Stripe. The money goes directly to {business}.
+        {tx.secure(business)}
       </p>
     </>
   );

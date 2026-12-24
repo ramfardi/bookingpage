@@ -6,23 +6,20 @@ import { FaPhoneAlt, FaCommentDots, FaClock } from "react-icons/fa";
 import { useSiteBase } from "@/app/lib/useSiteBase";
 import { hasWeeklySchedule, toMinutes } from "@/app/lib/bookingSlots";
 import type { CustomerConfig, ScheduleDay } from "@/app/lib/customerConfig";
+import { clientLanguage, clockText, pick, weekdayShort } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
+import { whatsappLink } from "@/app/lib/phone";
 
 /*
  * Pet grooming homepage, under the About row: Call (tap to call), Message
- * (opens the "Ask the groomer" box; with the price estimate on, a "Get an
- * estimate" link sits beside it) and Hours (open or closed right now, from
+ * (opens the "Ask the groomer" box, or a text / WhatsApp chat; with the price
+ * estimate on, a "Get an estimate" link sits beside it) and Hours (open or closed right now, from
  * the weekly schedule, in the business's time zone). Each tile only shows
  * when it has something to show.
  */
 
 const DAYS: ScheduleDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const clock = (min: number) => {
-  const h24 = Math.floor(min / 60) % 24;
-  const m = min % 60;
-  const h = h24 % 12 || 12;
-  return `${h}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h24 < 12 ? "AM" : "PM"}`;
-};
 
 /* Weekday and minutes since midnight, now, in the business's time zone. */
 function nowIn(timeZone?: string): { day: number; min: number } {
@@ -49,22 +46,25 @@ export function openStatus(customer: CustomerConfig): { open: boolean; text: str
   const blocks = (d: number) =>
     [...new Set((schedule.days[DAYS[d]] ?? []).map(toMinutes))].filter(Number.isFinite).sort((a, b) => a - b);
   const { day, min } = nowIn(customer.timeZone?.trim() || undefined);
+  const lang = clientLanguage(customer);
+  const tx = pick(home, lang);
+  const clock = (m: number) => clockText(m, lang);
 
   const today = blocks(day);
   if (today.some((s) => min >= s && min < s + step)) {
     // Open: find where this run of back-to-back blocks ends.
     let end = today.find((s) => min >= s && min < s + step)! + step;
     while (today.includes(end)) end += step;
-    return { open: true, text: `Open now · until ${clock(end)}` };
+    return { open: true, text: tx.openUntil(clock(end)) };
   }
   const later = today.find((s) => s > min);
-  if (later !== undefined) return { open: false, text: `Closed · opens ${clock(later)}` };
+  if (later !== undefined) return { open: false, text: tx.closedOpens(clock(later)) };
   for (let i = 1; i <= 7; i++) {
     const d = (day + i) % 7;
     const first = blocks(d)[0];
-    if (first !== undefined) return { open: false, text: `Closed · opens ${i === 1 ? "tomorrow" : DAYS[d]} ${clock(first)}` };
+    if (first !== undefined) return { open: false, text: tx.closedOpens(`${i === 1 ? tx.tomorrow : weekdayShort(d, lang)} ${clock(first)}`) };
   }
-  return { open: false, text: "Closed" };
+  return { open: false, text: tx.closed };
 }
 
 function Tile({ icon, title, children, tint }: { icon: ReactNode; title: ReactNode; children?: ReactNode; tint: string }) {
@@ -91,7 +91,9 @@ export default function QuickActions({
   onEstimate?: () => void; // price estimate is on
 }) {
   const base = useSiteBase();
+  const tx = pick(home, customer);
   const phone = customer.contact?.phone?.trim() ?? "";
+  const whatsapp = customer.contact?.whatsapp === true;
   const dial = phone.replace(/[^\d+]/g, "");
 
   // Open / closed depends on the time now: worked out in the browser only,
@@ -118,8 +120,8 @@ export default function QuickActions({
     <section className="px-5 py-10 sm:px-6 sm:py-12">
       <div className={`mx-auto grid max-w-6xl gap-4 ${cols} ${tiles === 1 ? "max-w-md" : tiles === 2 ? "max-w-3xl" : ""}`}>
         {dial && (
-          <a href={`tel:${dial}`} aria-label={`Call ${phone}`} className="block">
-            <Tile icon={<FaPhoneAlt />} title="Call" tint="bg-emerald-50 text-emerald-600">
+          <a href={`tel:${dial}`} aria-label={tx.callAria(phone)} className="block">
+            <Tile icon={<FaPhoneAlt />} title={tx.call} tint="bg-emerald-50 text-emerald-600">
               <span className="font-medium text-emerald-700">{phone}</span>
             </Tile>
           </a>
@@ -133,8 +135,8 @@ export default function QuickActions({
                   <FaCommentDots />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-lg font-bold text-gray-900">Message</span>
-                  <span className="mt-0.5 block text-sm text-gray-600">Ask the groomer a question</span>
+                  <span className="block text-lg font-bold text-gray-900">{tx.message}</span>
+                  <span className="mt-0.5 block text-sm text-gray-600">{tx.askGroomerQuestion}</span>
                 </span>
               </button>
             ) : estimateOnly ? (
@@ -143,18 +145,22 @@ export default function QuickActions({
                   <FaCommentDots />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-lg font-bold text-gray-900">Get an estimate</span>
-                  <span className="mt-0.5 block text-sm text-gray-600">See a price for your pet</span>
+                  <span className="block text-lg font-bold text-gray-900">{tx.getEstimate}</span>
+                  <span className="mt-0.5 block text-sm text-gray-600">{tx.seePriceForPet}</span>
                 </span>
               </button>
             ) : (
-              <a href={`sms:${dial}`} className="flex min-w-0 flex-1 items-center gap-4">
+              <a
+                href={whatsapp ? whatsappLink(phone) : `sms:${dial}`}
+                {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="flex min-w-0 flex-1 items-center gap-4"
+              >
                 <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-lg text-indigo-600">
                   <FaCommentDots />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-lg font-bold text-gray-900">Message</span>
-                  <span className="mt-0.5 block text-sm text-gray-600">Send a text</span>
+                  <span className="block text-lg font-bold text-gray-900">{tx.message}</span>
+                  <span className="mt-0.5 block text-sm text-gray-600">{whatsapp ? tx.sendWhatsApp : tx.sendText}</span>
                 </span>
               </a>
             )}
@@ -164,7 +170,7 @@ export default function QuickActions({
                 onClick={onEstimate}
                 className="shrink-0 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
               >
-                Get an estimate
+                {tx.getEstimate}
               </button>
             )}
           </div>
@@ -175,10 +181,10 @@ export default function QuickActions({
             <Tile
               icon={<FaClock />}
               tint={status?.open ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}
-              title="Hours"
+              title={tx.hours}
             >
               <span className={`font-semibold ${status?.open ? "text-emerald-700" : "text-amber-700"}`}>
-                {status ? status.text : "See our hours"}
+                {status ? status.text : tx.seeHours}
               </span>
             </Tile>
           </Link>

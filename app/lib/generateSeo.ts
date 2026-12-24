@@ -1,4 +1,6 @@
 import type { CustomerConfig } from "./customerConfig";
+import { clientLanguage } from "@/app/lib/i18n";
+import { seo as seoText } from "@/app/lib/i18n/text/seo";
 
 export function generateSeo(
   config: CustomerConfig
@@ -38,13 +40,23 @@ export function generateSeo(
       ?.slice(0, 5)
       .join(", ") || "";
 
-  const title = location
+  // Pet grooming sites in another client language: title and description in it.
+  const lang = clientLanguage(config);
+  const local = lang === "en" ? null : seoText[lang];
+
+  const title = local
+    ? location
+      ? `${local.categoryIn(local.category, location)} | ${businessName}`
+      : `${local.category} | ${businessName}`
+    : location
     ? `${category} in ${location} | ${businessName}`
     : `${category} | ${businessName}`;
 
   const description =
     config.about?.description?.trim()
       ? config.about.description
+      : local
+      ? local.homeDescription(businessName, services, location)
       : `${businessName} provides ${services} services ${
           location
             ? `in ${location}`
@@ -53,7 +65,7 @@ export function generateSeo(
 
   const keywords = [
     businessName,
-    category,
+    local ? local.category : category,
     city,
     province,
 

@@ -25,6 +25,8 @@ import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 import NewPetCheck from "@/components/booking/NewPetCheck";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { booking } from "@/app/lib/i18n/text/booking";
 import type { IntakeAnswers } from "@/app/lib/serviceRules";
 
 type DirectBusinessContact = {
@@ -156,6 +158,11 @@ useEffect(() => {
 
   const customerConfig =
     customer as CustomerConfig;
+  // Pet grooming sites can show clients another language; everyone else is English.
+  const lang = clientLanguage(customerConfig);
+  const bx = pick(booking, lang);
+  // Server messages are English: other languages use their own wording.
+  const serverText = (text?: string | null) => (lang === "en" ? text : null);
   // The site's ID: from the page itself, or the browser lookup if that's all we have.
   const siteKey = customerConfig.siteId || customerKey;
 
@@ -239,7 +246,7 @@ if (!businessTimeZone) {
   );
 
   if (Number.isNaN(appointmentDate.getTime())) {
-    alert("Please choose a valid appointment date and time.");
+    alert(bx.invalidTime);
     setLoading(false);
     return;
   }
@@ -338,8 +345,8 @@ appointment_at: appointmentAt,
         "EMAIL_LIMIT_REACHED"
       ) {
         setBookingUnavailableMessage(
-          result.error ||
-            "Online booking requests are temporarily unavailable. Please contact the business directly."
+          serverText(result.error) ||
+            bx.quotaReached
         );
 
         setDirectBusinessContact({
@@ -375,8 +382,8 @@ appointment_at: appointmentAt,
         result?.code === "SERVICE_NOT_AVAILABLE"
       ) {
         setBookingUnavailableMessage(
-          result.error ||
-            "Online booking is temporarily unavailable. Please contact the business directly."
+          serverText(result.error) ||
+            (result?.code === "SERVICE_NOT_AVAILABLE" ? bx.serviceNotAvailable : bx.unavailable)
         );
 
         setDirectBusinessContact({
@@ -405,8 +412,8 @@ appointment_at: appointmentAt,
 
       if (!res.ok || !result?.success) {
         throw new Error(
-          result?.error ||
-            "Booking request could not be sent."
+          serverText(result?.error) ||
+            bx.notSent
         );
       }
 
@@ -424,7 +431,7 @@ appointment_at: appointmentAt,
       alert(
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again."
+          : bx.somethingWrong
       );
 
       // The time may have just been booked: reload the open times.
@@ -443,27 +450,24 @@ appointment_at: appointmentAt,
       <main className="min-h-screen flex items-center justify-center px-6">
         <div className="bg-white rounded-2xl shadow-md p-8 text-center max-w-md w-full">
           <h1 className="text-2xl font-bold">
-            Request sent
+            {bx.sentTitle}
           </h1>
 
 <p className="mt-3 text-gray-600">
-  Your booking request has been sent to the business.
-  You will receive a confirmation email and calendar
-  invitation after the business approves the appointment.
+  {bx.sentText}
 </p>
 
 <div className="mt-5 rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-yellow-900">
-  <strong>No confirmation email is sent yet.</strong>{" "}
-  You will receive one after the business accepts your
-  appointment.
+  <strong>{bx.noEmailYet}</strong>{" "}
+  {bx.noEmailYetText}
 </div>
 
 {customerConfig.payments?.cardOnFile && customerConfig.entitlements?.tier === "pro" && submittedEmail && (
   <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-left text-sm text-indigo-900">
-    <p className="font-semibold">Hold your spot with a card (optional)</p>
+    <p className="font-semibold">{bx.holdSpot}</p>
     <p className="mt-1">
-      Save a card securely with Stripe.
-      {customerConfig.payments?.noShowFee ? ` It's only charged the $${customerConfig.payments.noShowFee} no-show fee if you miss the appointment without notice.` : " It's only charged under the business's no-show policy."}
+      {bx.saveCardText}
+      {customerConfig.payments?.noShowFee ? bx.noShowFee(`${customerConfig.payments.noShowFee}`) : bx.noShowPolicy}
     </p>
     <button
       type="button"
@@ -477,24 +481,23 @@ appointment_at: appointmentAt,
             body: JSON.stringify({ siteId: siteKey, email: submittedEmail }),
           });
           const json = await res.json().catch(() => null);
-          if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open the card form.");
+          if (!res.ok || !json?.url) throw new Error(serverText(json?.error) || bx.cardFormError);
           window.location.href = json.url;
         } catch (error) {
-          alert(error instanceof Error ? error.message : "Couldn't open the card form.");
+          alert(error instanceof Error ? error.message : bx.cardFormError);
           setSavingCard(false);
         }
       }}
       className="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
     >
-      {savingCard ? "Opening secure form…" : "Save a card"}
+      {savingCard ? bx.openingForm : bx.saveCard}
     </button>
   </div>
 )}
 
 {activeDeposit(customerConfig) && (
   <p className="mt-4 text-sm text-gray-600">
-    Your confirmation email will include a link to pay the deposit
-    ({activeDeposit(customerConfig)!.label}).
+    {bx.depositLink(activeDeposit(customerConfig)!.label)}
   </p>
 )}
         </div>
@@ -517,7 +520,7 @@ appointment_at: appointmentAt,
       : null;
   const unavailableMessage =
     bookingUnavailableMessage ||
-    "Online booking isn't available right now. Please contact the business directly to book.";
+    bx.notAvailableNow;
 
   if (directBusinessContact || pausedContact) {
     const contactToShow = (directBusinessContact ?? pausedContact)!;
@@ -530,7 +533,7 @@ appointment_at: appointmentAt,
         <div className="bg-white rounded-3xl shadow-xl p-8 sm:p-10 max-w-xl w-full">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <h1 className="text-2xl font-bold text-gray-900">
-              Contact the business directly
+              {bx.contactDirectly}
             </h1>
 
             <p className="mt-3 leading-7 text-gray-700">
@@ -551,7 +554,7 @@ appointment_at: appointmentAt,
                   href={`tel:${phoneHref}`}
                   className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700"
                 >
-                  Call{" "}
+                  {bx.call}{" "}
                   {
                     contactToShow.phone
                   }
@@ -563,7 +566,7 @@ appointment_at: appointmentAt,
                   href={`mailto:${contactToShow.email}`}
                   className="inline-flex items-center justify-center rounded-xl border border-gray-300 bg-white px-5 py-3 font-semibold text-gray-900 transition hover:bg-gray-50"
                 >
-                  Email{" "}
+                  {bx.email}{" "}
                   {
                     contactToShow.email
                   }
@@ -574,9 +577,7 @@ appointment_at: appointmentAt,
             {!contactToShow.phone &&
               !contactToShow.email && (
                 <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  This business has not provided
-                  public phone or email contact
-                  information.
+                  {bx.noContact}
                 </p>
               )}
           </div>
@@ -593,11 +594,11 @@ appointment_at: appointmentAt,
     <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center px-6 py-10">
       <div className="bg-white rounded-3xl shadow-xl p-10 max-w-xl w-full">
         <h1 className="text-3xl font-bold text-center">
-          {customerConfig?.templateId === "pet" ? "Book Now" : "Book an appointment"}
+          {customerConfig?.templateId === "pet" ? bx.bookNow : "Book an appointment"}
         </h1>
 
         <p className="mt-3 text-center text-gray-600">
-          Request an appointment with{" "}
+          {bx.requestWith}{" "}
           {customerConfig.businessName}
         </p>
 
@@ -605,6 +606,7 @@ appointment_at: appointmentAt,
           <DepositNotice
             deposit={activeDeposit(customerConfig)!}
             businessName={customerConfig.businessName}
+            lang={lang}
           />
         )}
 
@@ -636,12 +638,12 @@ appointment_at: appointmentAt,
             selectedService ? (
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-semibold text-indigo-900">Your services</p>
+                  <p className="text-sm font-semibold text-indigo-900">{bx.yourServices}</p>
                   <a
                     href={servicesHref(selectedService, shopSel)}
                     className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
                   >
-                    + Add more
+                    {bx.addMore}
                   </a>
                 </div>
                 <ul className="mt-2 space-y-1.5 text-sm text-gray-800">
@@ -659,10 +661,10 @@ appointment_at: appointmentAt,
                         <button
                             type="button"
                             onClick={() => removeService(s)}
-                            aria-label={`Remove ${s}`}
+                            aria-label={bx.removeAria(s)}
                             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 shadow-sm transition hover:border-red-400 hover:bg-red-50"
                           >
-                            <span aria-hidden="true">✕</span> Remove
+                            <span aria-hidden="true">✕</span> {bx.remove}
                           </button>
                       </li>
                     );
@@ -687,20 +689,20 @@ appointment_at: appointmentAt,
                               <button
                             type="button"
                             onClick={() => removeItem(l.id)}
-                            aria-label={`Remove ${l.name}`}
+                            aria-label={bx.removeAria(l.name)}
                             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 shadow-sm transition hover:border-red-400 hover:bg-red-50"
                           >
-                            <span aria-hidden="true">✕</span> Remove
+                            <span aria-hidden="true">✕</span> {bx.remove}
                           </button>
                             </li>
                           ))}
-                          <li className="text-xs text-indigo-700">We&apos;ll bring these to your appointment.</li>
+                          <li className="text-xs text-indigo-700">{bx.bringItems}</li>
                         </ul>
                       )}
                       <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
-                        Total: {formatDuration(getServiceDuration(customerConfig, selectedService))}
+                        {bx.total} {formatDuration(getServiceDuration(customerConfig, selectedService))}
                         {price.amount !== null
-                          ? ` · ${price.approximate ? "From " : ""}${fmt(Math.round((price.amount + linesTotal(lines)) * 100) / 100)}`
+                          ? ` · ${price.approximate ? bx.from : ""}${fmt(Math.round((price.amount + linesTotal(lines)) * 100) / 100)}`
                           : price.text
                             ? ` · ${price.text}`
                             : ""}
@@ -711,17 +713,17 @@ appointment_at: appointmentAt,
               </div>
             ) : cleared ? (
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-center">
-                <p className="font-semibold text-indigo-900">No services in your booking</p>
-                <p className="mt-1 text-sm text-indigo-800">Pick the services you&apos;d like, then come back to choose a time.</p>
+                <p className="font-semibold text-indigo-900">{bx.noServicesTitle}</p>
+                <p className="mt-1 text-sm text-indigo-800">{bx.noServicesText}</p>
                 <a
                   href={servicesHref("", shopSel)}
                   className="mt-3 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
                 >
-                  Choose services
+                  {bx.chooseServices}
                 </a>
               </div>
             ) : (
-              <p className="text-center text-gray-500">Loading your services…</p>
+              <p className="text-center text-gray-500">{bx.loadingServices}</p>
             )
           ) : (
           <select
@@ -753,9 +755,9 @@ appointment_at: appointmentAt,
           )}
 			{customerConfig.timeZone?.trim() && (
 			  <p className="text-sm text-gray-600">
-				Appointment times are in{" "}
+				{bx.timesIn}{" "}
 				<strong>{customerConfig.timeZone.trim()}</strong>
-				{" "}— the business’s local time.
+				{" "}{bx.localTime}
 			  </p>
 			)}
           {/* Mobile service: where to go (travel fee + drive time) */}
@@ -775,6 +777,7 @@ appointment_at: appointmentAt,
               refreshKey={slotRefresh}
               travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
               location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
+              lang={lang}
             />
           )}
 
@@ -787,7 +790,7 @@ appointment_at: appointmentAt,
             name="customer_name"
             maxLength={100}
             autoComplete="name"
-            placeholder="Your name (optional)"
+            placeholder={bx.yourName}
             className="w-full border rounded-xl p-3"
           />
 
@@ -798,18 +801,18 @@ appointment_at: appointmentAt,
                 type="text"
                 name="pet_name"
                 maxLength={50}
-                placeholder="Your pet's name (optional)"
+                placeholder={bx.petName}
                 className="min-w-0 flex-1 border rounded-xl p-3"
               />
               <select
                 name="pet_type"
-                aria-label="Type of pet"
+                aria-label={bx.petType}
                 defaultValue={petCheck.answers?.species ?? "dog"}
                 className="select-chevron w-28 shrink-0 border rounded-xl p-3 pr-10"
               >
-                <option value="dog">Dog</option>
-                <option value="cat">Cat</option>
-                <option value="other">Other</option>
+                <option value="dog">{bx.dog}</option>
+                <option value="cat">{bx.cat}</option>
+                <option value="other">{bx.other}</option>
               </select>
             </div>
           )}
@@ -820,7 +823,7 @@ appointment_at: appointmentAt,
             name="email"
             required
             autoComplete="email"
-            placeholder="Your email"
+            placeholder={bx.yourEmail}
             className="w-full border rounded-xl p-3"
           />
 
@@ -832,7 +835,7 @@ appointment_at: appointmentAt,
               autoComplete="tel"
               inputMode="tel"
               maxLength={20}
-              placeholder="Mobile number (optional, for text updates)"
+              placeholder={bx.mobile}
               className="w-full border rounded-xl p-3"
             />
           )}
@@ -845,8 +848,8 @@ appointment_at: appointmentAt,
               <label className="-mt-1 flex items-start gap-2 text-sm text-gray-700">
                 <input type="checkbox" name="sms_consent" defaultChecked className="mt-1" />
                 <span>
-                  Text me a reminder the day before{" "}
-                  <span className="text-gray-500">(add your mobile number above; reply STOP anytime)</span>
+                  {bx.textReminder}{" "}
+                  <span className="text-gray-500">{bx.textReminderNote}</span>
                 </span>
               </label>
             )}
@@ -859,7 +862,7 @@ appointment_at: appointmentAt,
             name="customer_message"
             maxLength={1000}
             rows={4}
-            placeholder="Questions or special requests (optional)"
+            placeholder={bx.message}
             className="w-full border rounded-xl p-3 resize-y"
           />
 
@@ -869,8 +872,8 @@ appointment_at: appointmentAt,
             className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 transition disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading
-              ? "Sending..."
-              : "Request appointment"}
+              ? bx.sending
+              : bx.request}
           </button>
         </form>
         )}

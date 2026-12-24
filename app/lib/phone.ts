@@ -27,6 +27,21 @@ export function formatPhone(phone: string): string {
 }
 
 /*
+ * WhatsApp chat link (wa.me) with the message filled in. WhatsApp needs the
+ * full international number: "+34 612 345 678" works, a local "612 345 678"
+ * doesn't (North American numbers get +1 from cleanPhone).
+ */
+export function whatsappLink(phone: string, body = ""): string {
+  const digits = (cleanPhone(phone) ?? phone).replace(/[^0-9]/g, "");
+  return `https://wa.me/${digits}${body ? `?text=${encodeURIComponent(body)}` : ""}`;
+}
+
+/* A message link: WhatsApp when the site uses it, else the phone's texting app. */
+export function messageLink(phone: string, body: string, ios: boolean, whatsapp?: boolean): string {
+  return whatsapp ? whatsappLink(phone, body) : smsLink(phone, body, ios);
+}
+
+/*
  * sms: link with the message filled in. iPhones want "&body=",
  * Android "?body=".
  */

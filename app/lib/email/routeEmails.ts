@@ -1,7 +1,10 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
+import { emails } from "@/app/lib/i18n/text/emails";
 import {
   EmailBuilder,
   POWERED_BY,
+  poweredBy,
   bold,
   businessContactLine,
   formatDate,
@@ -25,26 +28,32 @@ type Email = { subject: string; html: string; text: string };
 
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim().slice(0, 150);
 
-const shortDay = (date: string) => {
+const shortDay = (date: string, lang: ClientLanguage = "en") => {
   const d = new Date(`${date}T12:00:00Z`);
   return Number.isNaN(d.getTime())
     ? date
-    : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    : d.toLocaleDateString(intlLocale(lang), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 };
 
-function contact(customer: CustomerConfig): Rich | null {
+/* A client email's language and wording (English for groomers and non-pet sites). */
+const clientText = (customer: CustomerConfig) => {
+  const lang = clientLanguage(customer);
+  return { lang, t: pick(emails, lang) };
+};
+
+function contact(customer: CustomerConfig, or = " or "): Rich | null {
   const email = customer.contact?.email?.trim();
   const phone = customer.contact?.phone?.trim();
   const parts: Rich[] = [];
   if (phone) parts.push(link(phone, `tel:${phone.replace(/[^\d+]/g, "")}`));
   if (email) parts.push(link(email, `mailto:${email}`));
   if (!parts.length) return null;
-  return parts.length === 2 ? join(parts[0], " or ", parts[1]) : parts[0];
+  return parts.length === 2 ? join(parts[0], or, parts[1]) : parts[0];
 }
 
 function footer(customer: CustomerConfig, reason: string): Rich[] {
   const branded = !customer.entitlements?.removeBranding;
-  return [businessContactLine(customer), reason, branded ? POWERED_BY : null].filter(Boolean) as Rich[];
+  return [businessContactLine(customer), reason, branded ? poweredBy(clientLanguage(customer)) : null].filter(Boolean) as Rich[];
 }
 
 const whose = (customer: CustomerConfig, pet?: string | null) =>
@@ -63,48 +72,42 @@ export function routeProposalEmail(info: {
   keepUrl: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
   const pet = info.petName?.trim();
-  const newT = formatTime(info.newTime);
-  const oldT = formatTime(info.oldTime);
+  const newT = formatTime(info.newTime, lang);
+  const oldT = formatTime(info.oldTime, lang);
+  const day = shortDay(info.date, lang);
+  const petName = isPetSite(customer) ? pet ?? "" : "";
 
-  const e = new EmailBuilder(
-    themeFor(customer),
-    `Would ${newT} work instead of ${oldT} on ${shortDay(info.date)}? One tap to answer.`
-  );
-  e.heading("Could we adjust your appointment time?");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
+  const e = new EmailBuilder(themeFor(customer), t.routePreheader(newT, oldT, day));
+  e.heading(t.routeHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
   e.paragraph(
     bold(
-      `We're planning our route for **${formatDate(info.date)}** so we spend less time on the road and more time ${
-        isPetSite(customer) ? "grooming" : "with our clients"
-      }. Would **${newT}** work for ${whose(customer, pet)} ${info.service} instead of **${oldT}**?`
+      isPetSite(customer)
+        ? t.routeText(formatDate(info.date, lang), newT, petName, info.service, oldT)
+        : `We're planning our route for **${formatDate(info.date)}** so we spend less time on the road and more time with our clients. Would **${newT}** work for ${whose(customer, pet)} ${info.service} instead of **${oldT}**?`
     )
   );
   e.details([
-    ["Pet", isPetSite(customer) ? pet : undefined],
-    ["Service", info.service],
-    ["Date", formatDate(info.date)],
-    ["Current time", oldT],
-    ["Suggested time", newT],
+    [t.rowPet, isPetSite(customer) ? pet : undefined],
+    [t.rowService, info.service],
+    [t.rowDate, formatDate(info.date, lang)],
+    [t.rowCurrentTime, oldT],
+    [t.rowSuggestedTime, newT],
   ]);
   e.buttons([
-    { label: `Yes, move it to ${newT}`, href: info.acceptUrl },
-    { label: `Keep ${oldT}`, href: info.keepUrl },
+    { label: t.routeYes(newT), href: info.acceptUrl },
+    { label: t.routeKeep(oldT), href: info.keepUrl },
   ]);
-  e.callout(
-    `Nothing changes unless you say yes. If we don't hear from you by ${formatDate(info.deadline.date)} at ${formatTime(
-      info.deadline.time
-    )}, your appointment simply stays at ${oldT}.`,
-    "info",
-    "No pressure"
-  );
-  const c = contact(customer);
-  if (c) e.small(join("Questions? Reach us at ", c, ", or reply to this email."));
+  e.callout(t.routeNoChange(t.at(formatDate(info.deadline.date, lang), formatTime(info.deadline.time, lang)), oldT), "info", t.noPressure);
+  const c = contact(customer, t.or);
+  if (c) e.small(join(t.questionsReach, c, t.orReplyShort));
 
   return {
-    subject: clean(`Could we move your ${shortDay(info.date)} appointment to ${newT}? – ${business}`),
-    ...e.build({ footer: footer(customer, `You're receiving this because you have an appointment with ${business}.`) }),
+    subject: clean(t.routeSubject(day, newT, business)),
+    ...e.build({ footer: footer(customer, t.footHave(business)), lang }),
   };
 }
 
@@ -118,31 +121,28 @@ export function routeMovedClientEmail(info: {
   newTime: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
-  const newT = formatTime(info.newTime);
-  const e = new EmailBuilder(themeFor(customer), `Your new time is ${newT} on ${shortDay(info.date)}. Thank you!`);
-  e.heading("Your new time is confirmed");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(`Thank you for being flexible! ${whose(customer, info.petName).replace(/^y/, "Y")} ${info.service} is now at **${newT}** on **${formatDate(info.date)}**.`)
-  );
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
+  const newT = formatTime(info.newTime, lang);
+  const day = shortDay(info.date, lang);
+  const petName = isPetSite(customer) ? info.petName?.trim() ?? "" : "";
+  const e = new EmailBuilder(themeFor(customer), t.movedPreheader(newT, day));
+  e.heading(t.movedHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.movedText(petName, info.service, newT, formatDate(info.date, lang))));
   e.details([
-    ["Pet", isPetSite(customer) ? info.petName : undefined],
-    ["Service", info.service],
-    ["Date", formatDate(info.date)],
-    ["New time", newT],
-    ["Was", formatTime(info.oldTime)],
+    [t.rowPet, isPetSite(customer) ? info.petName : undefined],
+    [t.rowService, info.service],
+    [t.rowDate, formatDate(info.date, lang)],
+    [t.rowNewTime, newT],
+    [t.rowWas, formatTime(info.oldTime, lang)],
   ]);
-  e.callout(
-    "Your reminder has been updated to the new time. The calendar file attached to this email adds the new time to your calendar.",
-    "success",
-    "All set"
-  );
-  const c = contact(customer);
-  if (c) e.small(join("Need to change something? Reach us at ", c, "."));
+  e.callout(t.movedUpdated, "success", t.allSet);
+  const c = contact(customer, t.or);
+  if (c) e.small(join(t.needChangeReach, c, "."));
   return {
-    subject: clean(`New time confirmed: ${shortDay(info.date)} at ${newT} – ${business}`),
-    ...e.build({ footer: footer(customer, `You're receiving this because you have an appointment with ${business}.`) }),
+    subject: clean(t.movedSubject(day, newT, business)),
+    ...e.build({ footer: footer(customer, t.footHave(business)), lang }),
   };
 }
 
@@ -156,24 +156,22 @@ export function routeKeptClientEmail(info: {
   why: "failed" | "cancelled";
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
-  const oldT = formatTime(info.oldTime);
-  const e = new EmailBuilder(themeFor(customer), `Your appointment stays at ${oldT} on ${shortDay(info.date)}.`);
-  e.heading(`Your appointment stays at ${oldT}`);
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(
-      info.why === "cancelled"
-        ? `Thanks for saying yes to a new time! We've kept our original plan after all, so ${whose(customer, info.petName)} ${info.service} stays at **${oldT}** on **${formatDate(info.date)}**.`
-        : `Thanks for saying yes to a new time! Another appointment couldn't move, so ${whose(customer, info.petName)} ${info.service} stays at its original time: **${oldT}** on **${formatDate(info.date)}**.`
-    )
-  );
-  e.paragraph("There's nothing you need to do. Your reminder stays as it was.");
-  const c = contact(customer);
-  if (c) e.small(join("Questions? Reach us at ", c, "."));
+  const { lang, t } = clientText(customer);
+  const business = customer.businessName || t.YourGroomer;
+  const oldT = formatTime(info.oldTime, lang);
+  const day = shortDay(info.date, lang);
+  const petName = isPetSite(customer) ? info.petName?.trim() ?? "" : "";
+  const date = formatDate(info.date, lang);
+  const e = new EmailBuilder(themeFor(customer), t.keptPreheader(oldT, day));
+  e.heading(t.keptHeading(oldT));
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(info.why === "cancelled" ? t.keptCancelled(petName, info.service, oldT, date) : t.keptFailed(petName, info.service, oldT, date)));
+  e.paragraph(t.keptNothing);
+  const c = contact(customer, t.or);
+  if (c) e.small(join(t.questionsReach, c, "."));
   return {
-    subject: clean(`Your appointment stays at ${oldT} on ${shortDay(info.date)} – ${business}`),
-    ...e.build({ footer: footer(customer, `You're receiving this because you have an appointment with ${business}.`) }),
+    subject: clean(t.keptSubject(oldT, day, business)),
+    ...e.build({ footer: footer(customer, t.footHave(business)), lang }),
   };
 }
 

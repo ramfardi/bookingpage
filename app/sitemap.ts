@@ -36,6 +36,8 @@ const MAIN_PAGES = [
   "/pet-grooming",
   "/pet-grooming/pricing",
   "/pet-grooming/about",
+  "/pet-grooming/es/peluqueria-canina",
+  "/pet-grooming/es/precios",
   "/pet-grooming/tools",
   "/pet-grooming/before-after-carousel",
   "/pet-grooming/dog-grooming-price-calculator",

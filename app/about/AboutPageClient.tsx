@@ -8,6 +8,7 @@ import {
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import type { LandingConfig } from "@/app/lib/landingConfig";
 import AboutIntro, { AboutHeroTitle } from "@/components/AboutIntro";
+import { clientLanguage } from "@/app/lib/i18n";
 
 type PageMode = "sales" | "client";
 type PageConfig = CustomerConfig | LandingConfig;
@@ -238,7 +239,7 @@ function ClientAboutPage({ customer }: { customer: CustomerConfig }) {
       >
         <div className="absolute inset-0 bg-black/55" />
 
-        <AboutHeroTitle about={about} businessName={businessName} />
+        <AboutHeroTitle about={about} businessName={businessName} lang={clientLanguage(customer)} />
       </section>
 
       {/* CONTENT */}

@@ -4,6 +4,7 @@ import { Resend } from "resend";
 import { getSupabase } from "@/app/lib/supabase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
+import { clientLanguage } from "@/app/lib/i18n";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { earliestExpiry, petVaccines } from "@/app/lib/vaccines";
 import { petProfileUrl, readPetProfileToken, type PetProfileRef } from "@/app/lib/petProfileLinks";
@@ -152,6 +153,8 @@ export async function getPetProfile(token: string | null | undefined) {
     name: r.customer.businessName || "Your groomer",
     logoUrl: r.customer.branding?.logoUrl || null,
     phone: r.customer.contact?.phone?.trim() || null,
+    // The pet's owner sees the profile in the site's client language.
+    language: clientLanguage(r.customer),
   };
   if (r.ref.groomer && !(await ownerCanAccess(r.ref.siteId))) {
     return { role: "groomer" as const, needsVerify: true, siteId: r.ref.siteId, business };

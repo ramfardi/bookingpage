@@ -1,4 +1,6 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { pick, type ClientLanguage } from "@/app/lib/i18n";
+import { pages } from "@/app/lib/i18n/text/pages";
 
 /*
  * About page banner content: the optional owner photo, large, to the
@@ -8,11 +10,14 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 export function AboutHeroTitle({
   about,
   businessName,
+  lang = "en",
 }: {
   about?: CustomerConfig["about"] | null;
   businessName?: string;
+  lang?: ClientLanguage; // pet grooming: the site's client language
 }) {
-  const title = about?.title || "About Us";
+  const px = pick(pages, lang);
+  const title = about?.title || px.aboutUs;
   const photo = about?.ownerPhoto?.trim();
   const caption = about?.ownerName?.trim();
 
@@ -31,7 +36,7 @@ export function AboutHeroTitle({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={photo}
-          alt={caption || `${businessName || "Business"} owner`}
+          alt={caption || px.ownerAlt(businessName || px.business)}
           width={288}
           height={288}
           decoding="async"

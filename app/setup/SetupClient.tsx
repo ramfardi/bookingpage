@@ -25,6 +25,8 @@ import { trackSignupConversion } from "@/components/GoogleAdsTag";
 import AgreementSettings from "@/components/pet/AgreementSettings";
 import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agreement";
 import { capitalizeWords } from "@/app/lib/textFormat";
+import { CLIENT_LANGUAGES, LANGUAGE_INFO, isClientLanguage, type ClientLanguage } from "@/app/lib/i18n";
+import { setupDefaults, type StarterTexts } from "@/app/lib/i18n/text/setupDefaults";
 import { parsePrice, salePriceText, SALE_OPTIONS } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -400,6 +402,8 @@ const [petQuote, setPetQuote] =
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
   // Pet grooming: how the groomer gets paid (app/lib/payMethods.ts).
   const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
+  // Pet grooming: the language the site's clients see (English by default).
+  const [clientLang, setClientLang] = useState<ClientLanguage>("en");
   const [payError, setPayError] = useState("");
   // Came from the Pro Plus card (?plan=proplus): offer "Activate Pro Plus" at the end.
   const [wantsProPlus, setWantsProPlus] = useState(false);
@@ -440,7 +444,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile, payments,
+    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -473,6 +477,8 @@ const [petQuote, setPetQuote] =
     if (d.payments && typeof d.payments === "object") setPayments(d.payments);
     if (d.agreement) setAgreement(d.agreement);
     if (d.mobile) setMobile(d.mobile);
+    // Restored texts are already in this language: no swap.
+    if (isClientLanguage(d.clientLanguage)) setClientLang(d.clientLanguage);
     if (d.step && STEPS.includes(d.step)) setStep(d.step);
   }
 
@@ -563,6 +569,71 @@ const [petQuote, setPetQuote] =
     }
   }
 
+  /* ---------------- CLIENT LANGUAGE (pet grooming) ---------------- */
+
+  // The starter texts in a language: English is the template itself.
+  const englishStarter: StarterTexts = {
+    landing: template.defaultData.landing,
+    about: {
+      title: template.defaultData.about.title,
+      description: template.defaultData.about.description,
+      highlights: template.defaultData.about.highlights ?? [],
+    },
+    from: "From",
+    services: Object.fromEntries(
+      ((template.defaultData as { serviceDetails?: TemplateService[] }).serviceDetails ?? []).map((s) => [
+        s.name,
+        { name: s.name, description: s.description ?? "" },
+      ])
+    ),
+  };
+  const starterTexts = (lang: ClientLanguage): StarterTexts => (lang === "en" ? englishStarter : setupDefaults[lang]);
+
+  /* A starter service in another language. Only text still as we wrote it changes; the groomer's own edits stay. */
+  function localizeService<T extends { name: string; description?: string; price?: string; includes?: string[] }>(
+    s: T,
+    from: ClientLanguage,
+    to: ClientLanguage
+  ): T {
+    if (from === to) return s;
+    const a = starterTexts(from).services;
+    const b = starterTexts(to).services;
+    const key = (name: string) => Object.keys(englishStarter.services).find((k) => a[k]?.name === name);
+    const k = key(s.name);
+    if (!k || !b[k]) return s;
+    const fromWord = starterTexts(from).from;
+    return {
+      ...s,
+      name: b[k].name,
+      ...(s.description !== undefined && s.description === a[k].description ? { description: b[k].description } : {}),
+      ...(s.price?.startsWith(`${fromWord} `) ? { price: `${starterTexts(to).from} ${s.price.slice(fromWord.length + 1)}` } : {}),
+      ...(s.includes ? { includes: s.includes.map((n) => { const ik = key(n); return ik && b[ik] ? b[ik].name : n; }) } : {}),
+    };
+  }
+
+  /* Switch the client language: starter texts still as we wrote them follow it. */
+  function changeClientLanguage(next: ClientLanguage) {
+    const prev = clientLang;
+    setClientLang(next);
+    if (templateId !== "pet" || prev === next) return;
+    const a = starterTexts(prev);
+    const b = starterTexts(next);
+    setLanding((cur) => {
+      const out = { ...cur };
+      for (const k of ["header1", "header2", "subheader1", "subheader2"] as const) {
+        if (cur[k] === a.landing[k]) out[k] = b.landing[k];
+      }
+      return out;
+    });
+    setAbout((cur) => ({
+      ...cur,
+      ...(cur.title === a.about.title ? { title: b.about.title } : {}),
+      ...(cur.description === a.about.description ? { description: b.about.description } : {}),
+      ...(JSON.stringify(cur.highlights ?? []) === JSON.stringify(a.about.highlights) ? { highlights: [...b.about.highlights] } : {}),
+    }));
+    setServices((cur) => cur.map((sv) => localizeService(sv, prev, next)));
+  }
+
   /* ---------------- RESET ON TEMPLATE CHANGE ---------------- */
 
 useEffect(() => {
@@ -571,15 +642,16 @@ useEffect(() => {
     skipTemplateReset.current = null;
     return;
   }
-  setLanding(template.defaultData.landing);
+  const local = templateId === "pet" && clientLang !== "en" ? starterTexts(clientLang) : null;
+  setLanding(local ? { ...template.defaultData.landing, ...local.landing } : template.defaultData.landing);
 
   setHeroImage(template.defaultData.heroImage);
   setHeroImageWarning("");
 
   setAbout((prev) => ({
-    title: template.defaultData.about.title,
-    description: template.defaultData.about.description,
-    highlights: template.defaultData.about.highlights ?? [],
+    title: local ? local.about.title : template.defaultData.about.title,
+    description: local ? local.about.description : template.defaultData.about.description,
+    highlights: local ? [...local.about.highlights] : template.defaultData.about.highlights ?? [],
     gallery: [],
     ownerPhoto: prev.ownerPhoto,
     ownerName: prev.ownerName,
@@ -591,7 +663,7 @@ useEffect(() => {
     const details = (template.defaultData as { serviceDetails?: TemplateService[] }).serviceDetails;
     setServices(
       details
-        ? details.map((s) => ({
+        ? details.map((s) => localizeService({
             id: crypto.randomUUID(),
             name: s.name,
             enabled: Boolean(s.enabled),
@@ -600,7 +672,7 @@ useEffect(() => {
             ...(s.description ? { description: s.description } : {}),
             ...(s.imageUrl ? { imageUrl: s.imageUrl } : {}),
             ...(s.includes ? { includes: [...s.includes] } : {}),
-          }))
+          }, "en", templateId === "pet" ? clientLang : "en"))
         : template.defaultData.services.map((s: string) => ({
             id: crypto.randomUUID(),
             name: s,
@@ -1052,6 +1124,7 @@ heroImage,
     })(),
     branding,
     ...(templateId === "pet" && !showPriceList ? { homepage: { showPriceList: false } } : {}),
+    ...(templateId === "pet" && clientLang !== "en" ? { clientLanguage: clientLang } : {}),
     beforeAfter: [],
 
     services: services
@@ -1566,6 +1639,32 @@ if (createdSiteId && createdSubdomain) {
               </option>
             ))}
           </select>
+
+          {/* Pet grooming: what clients see is in this language; the editor stays English. */}
+          {templateId === "pet" && (
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-gray-800" htmlFor="client-language">
+                What language do your clients speak?
+              </label>
+              <select
+                id="client-language"
+                className="w-full border p-3 rounded-md"
+                value={clientLang}
+                onChange={(e) => changeClientLanguage(e.target.value as ClientLanguage)}
+              >
+                {CLIENT_LANGUAGES.map((l) => (
+                  <option key={l} value={l}>
+                    {LANGUAGE_INFO[l].flag} {LANGUAGE_INFO[l].native}
+                    {l === "en" ? "" : ` (${LANGUAGE_INFO[l].name}: ${LANGUAGE_INFO[l].note})`}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Your website, booking page and the emails your clients get will be in this language. Your editor stays in English.
+                {clientLang !== "en" && " We've filled in your starter texts and services in this language; change anything you like."}
+              </p>
+            </div>
+          )}
 
 		<div>
 		  <input

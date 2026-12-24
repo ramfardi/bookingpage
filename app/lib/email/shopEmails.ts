@@ -1,7 +1,9 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import { currencySymbol } from "@/app/lib/servicePrice";
-import { EmailBuilder, POWERED_BY, bold, businessContactLine, formatDate, formatTime, themeFor, type Rich } from "./template";
+import { EmailBuilder, bold, businessContactLine, formatDate, formatTime, poweredBy, themeFor, type Rich } from "./template";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { emails, type EmailText } from "@/app/lib/i18n/text/emails";
 
 /*
  * Shop emails:
@@ -12,12 +14,12 @@ import { EmailBuilder, POWERED_BY, bold, businessContactLine, formatDate, format
 type Email = { subject: string; html: string; text: string };
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ").trim().slice(0, 150);
 
-function itemRows(customer: CustomerConfig, items: ShopLine[]): [string, string][] {
+function itemRows(customer: CustomerConfig, items: ShopLine[], t: EmailText = emails.en): [string, string][] {
   const sym = currencySymbol(customer);
   const fmt = (n: number) => `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
   return [
     ...items.map((l) => [`${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}`, fmt(l.total)] as [string, string]),
-    ["Total", fmt(linesTotal(items))],
+    [t.rowTotal, fmt(linesTotal(items))],
   ];
 }
 
@@ -31,20 +33,21 @@ export function shopConfirmEmail(info: {
   confirmUrl: string;
 }): Email {
   const { customer } = info;
-  const business = customer.businessName || "Your groomer";
-  const e = new EmailBuilder(themeFor(customer), `Confirm the items for your ${formatDate(info.date)} appointment.`);
-  e.heading("Add these items to your next groom?");
-  if (info.clientName) e.paragraph(`Hi ${info.clientName},`);
-  e.paragraph(
-    bold(`Tap the button to add these items to your **${info.service}** on **${formatDate(info.date)} at ${formatTime(info.time)}**. ${business} will bring them, and you pay for them with your groom.`)
-  );
-  e.details(itemRows(customer, info.items));
-  e.button("Yes, add them to my appointment", info.confirmUrl);
-  e.small("Didn't ask for this? Just ignore this email and nothing is added.");
+  const lang = clientLanguage(customer);
+  const t = pick(emails, lang);
+  const business = customer.businessName || t.YourGroomer;
+  const date = formatDate(info.date, lang);
+  const e = new EmailBuilder(themeFor(customer), t.shopPreheader(date));
+  e.heading(t.shopHeading);
+  if (info.clientName) e.paragraph(t.hi(info.clientName));
+  e.paragraph(bold(t.shopText(info.service, date, formatTime(info.time, lang), business)));
+  e.details(itemRows(customer, info.items, t));
+  e.button(t.shopYes, info.confirmUrl);
+  e.small(t.shopIgnore);
   const branded = !customer.entitlements?.removeBranding;
   return {
-    subject: clean(`Confirm your items for ${formatDate(info.date)} – ${business}`),
-    ...e.build({ footer: [businessContactLine(customer), branded ? POWERED_BY : null].filter(Boolean) as Rich[] }),
+    subject: clean(t.shopSubject(date, business)),
+    ...e.build({ footer: [businessContactLine(customer), branded ? poweredBy(lang) : null].filter(Boolean) as Rich[], lang }),
   };
 }
 

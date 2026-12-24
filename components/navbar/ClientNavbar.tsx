@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { getCustomerConfigFromHost } from "@/app/lib/getCustomer";
+import { clientLanguage, pick, type ClientLanguage } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { shopActive } from "@/app/lib/shop";
 
@@ -47,9 +49,12 @@ export default function ClientNavbar({
   const [isPetSite, setIsPetSite] = useState(false);
   // Pet grooming Pro: "Shop" in the menu when the shop is open.
   const [hasShop, setHasShop] = useState(() => shopActive(initialCustomer));
-  const galleryLabel = isPetSite ? "Gallery" : "Portfolio";
+  // Pet grooming sites can show clients another language (English otherwise).
+  const [lang, setLang] = useState<ClientLanguage>(() => clientLanguage(initialCustomer));
+  const tx = pick(home, lang);
+  const galleryLabel = isPetSite ? tx.navGallery : "Portfolio";
   // Pet grooming: the price list is the "Services" page, and bookings start there.
-  const pricingLabel = isPetSite ? "Services" : "Pricing";
+  const pricingLabel = isPetSite ? tx.navServices : "Pricing";
   const [bookingLink, setBookingLink] = useState<string | null>(
     initialCustomer?.booking?.bookingLink || null
   );
@@ -81,6 +86,7 @@ export default function ClientNavbar({
 		  setClientLogoUrl(customer.branding?.logoUrl || null);
 		  setClientBusinessName(customer.businessName || "");
 		  setIsPetSite(customer.templateId === "pet");
+		  setLang(clientLanguage(customer));
 		  setHasShop(shopActive(customer));
 		}
     }
@@ -130,7 +136,7 @@ export default function ClientNavbar({
 				src={clientLogoUrl}
 				alt={
 				  clientBusinessName
-					? `${clientBusinessName} logo`
+					? tx.logoAlt(clientBusinessName)
 					: "Business logo"
 				}
 				className="h-8 sm:h-9 w-auto max-w-[140px] sm:max-w-[200px] object-contain rounded-lg"
@@ -172,7 +178,7 @@ export default function ClientNavbar({
               href={bookingHref}
               className="shrink-0 whitespace-nowrap bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition"
             >
-              {isPetSite ? "Book Now" : "Book appointment"}
+              {isPetSite ? tx.bookNow : "Book appointment"}
             </Link>
 
             <Link
@@ -186,7 +192,7 @@ export default function ClientNavbar({
               href={`${base}/about`}
               className="py-3 text-base font-medium"
             >
-              About
+              {tx.navAbout}
             </Link>
 			
 			<Link
@@ -197,7 +203,7 @@ export default function ClientNavbar({
 		</Link>
 		{hasShop && (
 		  <Link href={`${base}/shop`} className="py-3 text-base font-medium">
-		    Shop
+		    {tx.navShop}
 		  </Link>
 		)}
 		
@@ -205,7 +211,7 @@ export default function ClientNavbar({
 		  href={`${base}/schedule`}
 		  className="py-3 text-base font-medium"
 		>
-		  Schedule
+		  {tx.navSchedule}
 		</Link>
           </div>
 
@@ -213,7 +219,7 @@ export default function ClientNavbar({
           <button
             className="md:hidden flex items-center justify-center w-10 h-10 rounded-lg border"
             onClick={() => setOpen(!open)}
-            aria-label="Toggle menu"
+            aria-label={tx.toggleMenu}
           >
             <span className="text-xl">☰</span>
           </button>
@@ -227,7 +233,7 @@ export default function ClientNavbar({
               className="py-3 text-base font-medium"
               onClick={() => setOpen(false)}
             >
-              About
+              {tx.navAbout}
             </Link>
 			
 			<Link
@@ -239,7 +245,7 @@ export default function ClientNavbar({
 			</Link>
 			{hasShop && (
 			  <Link href={`${base}/shop`} className="py-3 text-base font-medium" onClick={() => setOpen(false)}>
-			    Shop
+			    {tx.navShop}
 			  </Link>
 			)}
 			
@@ -248,7 +254,7 @@ export default function ClientNavbar({
 		  className="py-3 text-base font-medium"
 		  onClick={() => setOpen(false)}
 		>
-		  Schedule
+		  {tx.navSchedule}
 		</Link>
 
             <Link
@@ -264,7 +270,7 @@ export default function ClientNavbar({
               onClick={() => setOpen(false)}
               className="py-3 text-base font-medium text-center bg-indigo-600 text-white rounded-lg"
             >
-              {isPetSite ? "Book Now" : "Book appointment"}
+              {isPetSite ? tx.bookNow : "Book appointment"}
             </Link>
 
             {/* Upsell only in PREVIEW */}

@@ -1,6 +1,8 @@
 "use client";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { pick } from "@/app/lib/i18n";
+import { services } from "@/app/lib/i18n/text/services";
 import { MAX_QTY, itemPrice, shopItems } from "@/app/lib/shop";
 
 /*
@@ -21,6 +23,7 @@ export default function ShopGrid({
   onChange: (next: Record<string, number>) => void;
   showBuy?: boolean; // Shop page: "Buy now" with the groomer's own link
 }) {
+  const tx = pick(services, customer);
   const setQty = (id: string, qty: number) => {
     const next = { ...selection };
     if (qty <= 0) delete next[id];
@@ -51,7 +54,7 @@ export default function ShopGrid({
                 <h3 className="font-semibold text-gray-900">{item.name}</h3>
                 {price.salePercent > 0 && (
                   <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold uppercase text-rose-700">
-                    {price.salePercent}% off
+                    {tx.percentOff(price.salePercent)}
                   </span>
                 )}
               </div>
@@ -65,7 +68,7 @@ export default function ShopGrid({
                   <div className="flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 p-1">
                     <button
                       type="button"
-                      aria-label={`One less ${item.name}`}
+                      aria-label={tx.oneLess(item.name)}
                       onClick={() => setQty(item.id, qty - 1)}
                       className="h-8 w-8 rounded-lg bg-white text-lg font-bold text-indigo-700 shadow-sm hover:bg-indigo-100"
                     >
@@ -74,7 +77,7 @@ export default function ShopGrid({
                     <span className="w-6 text-center font-semibold text-indigo-900">{qty}</span>
                     <button
                       type="button"
-                      aria-label={`One more ${item.name}`}
+                      aria-label={tx.oneMore(item.name)}
                       disabled={qty >= MAX_QTY}
                       onClick={() => setQty(item.id, qty + 1)}
                       className="h-8 w-8 rounded-lg bg-white text-lg font-bold text-indigo-700 shadow-sm hover:bg-indigo-100 disabled:opacity-40"
@@ -88,7 +91,7 @@ export default function ShopGrid({
                     onClick={() => setQty(item.id, 1)}
                     className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                   >
-                    + Add
+                    {tx.addItem}
                   </button>
                 )}
               </div>
@@ -99,7 +102,7 @@ export default function ShopGrid({
                   rel="noopener noreferrer"
                   className="mt-2 text-center text-sm font-semibold text-gray-600 underline underline-offset-2 hover:text-gray-900"
                 >
-                  Or buy now online
+                  {tx.buyOnline}
                 </a>
               )}
             </div>

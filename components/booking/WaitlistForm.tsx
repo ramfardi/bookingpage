@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { booking } from "@/app/lib/i18n/text/booking";
 
 /*
  * Booking page (Pro sites): "No time that works? Join the waitlist".
@@ -27,6 +29,7 @@ export default function WaitlistForm({
   customer: CustomerConfig;
   service: string;
 }) {
+  const tx = pick(booking, customer);
   const today = new Date().toLocaleDateString("en-CA");
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(today);
@@ -50,10 +53,10 @@ export default function WaitlistForm({
         body: JSON.stringify({ siteId, email, name, petName: pet, service, dateFrom: from, dateTo: to }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Couldn't join the waitlist.");
+      if (!res.ok) throw new Error((tx === booking.en && json?.error) || tx.waitlistFailed);
       setDone(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't join the waitlist.");
+      setError(e instanceof Error ? e.message : tx.waitlistFailed);
     } finally {
       setBusy(false);
     }
@@ -62,7 +65,7 @@ export default function WaitlistForm({
   if (done) {
     return (
       <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-        ✓ You&apos;re on the waitlist. If a time opens up between those dates, we&apos;ll email you a link to book it.
+        {tx.waitlistDone}
       </p>
     );
   }
@@ -70,31 +73,31 @@ export default function WaitlistForm({
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold text-indigo-700 hover:underline">
-        No time that works? Join the waitlist
+        {tx.waitlistOpen}
       </button>
     );
   }
 
   return (
     <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3">
-      <p className="text-sm font-semibold text-gray-900">Join the waitlist</p>
+      <p className="text-sm font-semibold text-gray-900">{tx.waitlistTitle}</p>
       <p className="text-xs text-gray-600">
-        We&apos;ll email you if a time opens up{service ? ` for ${service}` : ""} on these dates. First to book gets it.
+        {tx.waitlistText(service)}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-gray-600">
-          From
+          {tx.dateFrom}
           <input type="date" className={input} min={today} value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="text-xs text-gray-600">
-          To
+          {tx.dateTo}
           <input type="date" className={input} min={from} value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>
-      <input className={input} type="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className={input} type="email" placeholder={tx.yourEmail} value={email} onChange={(e) => setEmail(e.target.value)} />
       <div className="grid grid-cols-2 gap-2">
-        <input className={input} placeholder="Your name (optional)" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-        <input className={input} placeholder="Pet's name (optional)" maxLength={50} value={pet} onChange={(e) => setPet(e.target.value)} />
+        <input className={input} placeholder={tx.yourName} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <input className={input} placeholder={tx.petNameShort} maxLength={50} value={pet} onChange={(e) => setPet(e.target.value)} />
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">
@@ -104,10 +107,10 @@ export default function WaitlistForm({
           disabled={busy || !email}
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
-          {busy ? "Joining…" : "Join waitlist"}
+          {busy ? tx.joining : tx.joinWaitlist}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm text-gray-600">
-          Cancel
+          {tx.cancel}
         </button>
       </div>
     </div>

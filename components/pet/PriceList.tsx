@@ -8,6 +8,8 @@ import { isPackage } from "@/app/lib/serviceCombo";
 import { menuItems } from "@/components/pet/ServicesMenu";
 import SectionTitle from "@/components/pet/SectionTitle";
 import PriceTag from "@/components/pet/PriceTag";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 
 /*
  * Pet grooming homepage: the price list. "Select" opens the Services
@@ -16,13 +18,14 @@ import PriceTag from "@/components/pet/PriceTag";
  */
 export default function PriceList({ customer }: { customer: CustomerConfig }) {
   const base = useSiteBase();
+  const tx = pick(home, customer);
   const items = menuItems(customer);
   if (!items.length) return null;
 
   return (
     <section id="prices" className="px-5 py-16 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-4xl">
-        <SectionTitle>Services &amp; Prices</SectionTitle>
+        <SectionTitle>{tx.servicesPrices}</SectionTitle>
 
         <ul className="mt-10 divide-y divide-gray-100 overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
           {items.map((item) => (
@@ -32,12 +35,12 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                   {item.label}
                   {isPackage(item) && (
                     <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-800">
-                      Package
+                      {tx.packageBadge}
                     </span>
                   )}
                   {item.salePercent > 0 && (
                     <span className="ml-2 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
-                      {item.salePercent}% off
+                      {tx.percentOff(item.salePercent)}
                     </span>
                   )}
                 </p>
@@ -47,20 +50,20 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                 </p>
                 {item.price && (
                   <p className="mt-1 sm:hidden">
-                    <PriceTag price={item.price} salePrice={item.salePrice} />
+                    <PriceTag price={item.price} salePrice={item.salePrice} was={tx.was} now={tx.now} />
                   </p>
                 )}
               </div>
               {item.price && (
                 <span className="hidden shrink-0 text-right sm:block">
-                  <PriceTag price={item.price} salePrice={item.salePrice} />
+                  <PriceTag price={item.price} salePrice={item.salePrice} was={tx.was} now={tx.now} />
                 </span>
               )}
               <Link
                 href={`${base}/pricing?service=${encodeURIComponent(item.label)}`}
                 className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
               >
-                Select
+                {tx.select}
               </Link>
             </li>
           ))}
@@ -68,7 +71,7 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
 
         <div className="mt-6 text-center">
           <Link href={`${base}/pricing`} className="font-semibold text-indigo-700 hover:underline">
-            See all services →
+            {tx.seeAllServices}
           </Link>
         </div>
       </div>

@@ -1,4 +1,6 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { dateLong, timeText, type ClientLanguage } from "@/app/lib/i18n";
+import { emails } from "@/app/lib/i18n/text/emails";
 
 /*
  * Shared email layout for every SimpleBookMe email.
@@ -260,14 +262,15 @@ export class EmailBuilder {
     return this;
   }
 
-  build({ footer = [] }: { footer?: Rich[] } = {}) {
+  /* lang: the <html lang> of a client email in another language (pet grooming sites). */
+  build({ footer = [], lang = "en" }: { footer?: Rich[]; lang?: ClientLanguage } = {}) {
     const { brandName, accent, logoUrl } = this.theme;
     const logo = logoUrl
       ? `<img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="" style="display:inline-block;width:36px;height:36px;border-radius:8px;vertical-align:middle;margin-right:10px;border:0;object-fit:cover;" />`
       : "";
 
     const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -305,8 +308,9 @@ ${footer.map((f) => `<p style="margin:0 0 6px;">${richHtml(f)}</p>`).join("")}
 /* ---------------- formatting ---------------- */
 
 /* "2026-12-15" -> "Tuesday, December 15, 2026" (calendar date, no shift). */
-export function formatDate(date: string): string {
+export function formatDate(date: string, lang: ClientLanguage = "en"): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  if (lang !== "en") return dateLong(date, lang); // client emails in another language
   const d = new Date(`${date}T12:00:00Z`);
   return Number.isNaN(d.getTime())
     ? date
@@ -314,9 +318,10 @@ export function formatDate(date: string): string {
 }
 
 /* "14:00" -> "2:00 PM" */
-export function formatTime(time: string): string {
+export function formatTime(time: string, lang: ClientLanguage = "en"): string {
   const m = /^(\d{1,2}):(\d{2})/.exec(time);
   if (!m) return time;
+  if (lang !== "en") return timeText(time, lang); // "14:00" in other client languages
   const h = Number(m[1]);
   return `${((h + 11) % 12) + 1}:${m[2]} ${h >= 12 ? "PM" : "AM"}`;
 }
@@ -329,6 +334,10 @@ export function businessContactLine(customer?: CustomerConfig | null): Rich | nu
   const parts = [name, phone, email].filter(Boolean) as string[];
   return parts.length ? parts.join(" · ") : null;
 }
+
+/* "Booking by SimpleBookMe" in a client email's language. */
+export const poweredBy = (lang: ClientLanguage = "en"): Rich =>
+  lang === "en" ? POWERED_BY : { html: emails[lang].poweredByHtml, text: emails[lang].poweredByText };
 
 export const POWERED_BY: Rich = {
   html: `Booking by <a href="https://simplebookme.com" style="color:#9ca3af;text-decoration:underline;">SimpleBookMe</a>`,

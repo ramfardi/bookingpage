@@ -5,6 +5,8 @@ import { FaInstagram, FaTiktok, FaLinkedin, FaPhoneAlt, FaEnvelope, FaMapMarkerA
 import { FaXTwitter } from "react-icons/fa6";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle from "@/components/pet/SectionTitle";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 
 /*
  * Pet grooming homepage: contact details and social links in one clean
@@ -40,6 +42,7 @@ export function hasContact(customer: CustomerConfig): boolean {
 }
 
 export default function ContactRow({ customer }: { customer: CustomerConfig }) {
+  const tx = pick(home, customer);
   const c = customer.contact ?? {};
   const address = c.hideAddress ? "" : c.address?.trim() ?? "";
   const area = [c.city, c.province].map((v) => v?.trim()).filter(Boolean).join(", ") || customer.branding?.servingCity?.trim() || "";
@@ -58,26 +61,26 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
 
   return (
     <section className="px-5 py-16 sm:px-6 sm:py-20">
-      <SectionTitle>Get in Touch</SectionTitle>
+      <SectionTitle>{tx.getInTouch}</SectionTitle>
       <div className={`mx-auto mt-10 grid max-w-6xl gap-6 ${address ? "md:grid-cols-2" : "max-w-3xl"}`}>
         <div className="rounded-3xl border bg-white p-6 shadow-sm sm:p-8">
           <div className="grid gap-5 sm:grid-cols-2">
             {phone && (
-              <Item icon={<FaPhoneAlt />} label="Phone">
+              <Item icon={<FaPhoneAlt />} label={tx.phone}>
                 <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="font-medium text-indigo-700 hover:underline">
                   {phone}
                 </a>
               </Item>
             )}
             {email && (
-              <Item icon={<FaEnvelope />} label="Email">
+              <Item icon={<FaEnvelope />} label={tx.email}>
                 <a href={`mailto:${email}`} className="font-medium text-indigo-700 hover:underline">
                   {email}
                 </a>
               </Item>
             )}
             {(address || area) && (
-              <Item icon={<FaMapMarkerAlt />} label={address ? "Address" : "Area"}>
+              <Item icon={<FaMapMarkerAlt />} label={address ? tx.address : tx.area}>
                 {address || area}
               </Item>
             )}
@@ -85,7 +88,7 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
 
           {socials.length > 0 && (
             <div className="mt-6 flex flex-wrap items-center gap-2 border-t pt-5">
-              <span className="mr-1 text-sm font-semibold text-gray-500">Follow us</span>
+              <span className="mr-1 text-sm font-semibold text-gray-500">{tx.followUs}</span>
               {socials.map((x) => (
                 <a
                   key={x.label}
@@ -106,7 +109,7 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
         {address && (
           <div className="min-h-[280px] overflow-hidden rounded-3xl border shadow-sm">
             <iframe
-              title="Business location"
+              title={tx.businessLocation}
               src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`}
               className="h-full min-h-[280px] w-full"
               loading="lazy"

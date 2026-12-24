@@ -1,5 +1,7 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import SectionTitle from "@/components/pet/SectionTitle";
+import { pick } from "@/app/lib/i18n";
+import { home } from "@/app/lib/i18n/text/home";
 
 /*
  * Pet grooming homepage, last section (every plan, optional): the owner's
@@ -23,7 +25,7 @@ export default function FaqSection({ customer }: { customer: CustomerConfig }) {
 
   return (
     <section className="px-5 py-16 sm:px-6 sm:py-20">
-      <SectionTitle>Questions &amp; Answers</SectionTitle>
+      <SectionTitle>{pick(home, customer).qa}</SectionTitle>
       <div className="mx-auto mt-10 max-w-3xl space-y-3">
         {items.map((f, i) => (
           <details key={i} className="group rounded-2xl bg-white shadow-sm ring-1 ring-black/5 open:ring-indigo-200">

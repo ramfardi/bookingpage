@@ -36,6 +36,18 @@ export function trackSignupConversion(): void {
   gtag?.("event", "conversion", { send_to: `${GOOGLE_ADS_ID}/${label}` });
 }
 
+/*
+ * Google Ads conversion for "Avísame cuando esté en español" on the Spanish
+ * pet grooming pages. Set NEXT_PUBLIC_GOOGLE_ADS_ES_INTEREST_LABEL to that
+ * conversion's label. Does nothing until it's set.
+ */
+export function trackEsInterestConversion(): void {
+  const label = process.env.NEXT_PUBLIC_GOOGLE_ADS_ES_INTEREST_LABEL;
+  if (!label || typeof window === "undefined") return;
+  const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+  gtag?.("event", "conversion", { send_to: `${GOOGLE_ADS_ID}/${label}` });
+}
+
 export function isPrivateRoute(pathname: string): boolean {
   return PRIVATE_ROUTES.some((route) => route.test(pathname));
 }

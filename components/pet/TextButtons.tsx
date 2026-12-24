@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 
-import { formatPhone, smsLink } from "@/app/lib/phone";
+import { formatPhone, messageLink } from "@/app/lib/phone";
+import { timeText, type ClientLanguage } from "@/app/lib/i18n";
+import { quickTexts } from "@/app/lib/i18n/text/quickTexts";
+import { useMessaging } from "./MessagingContext";
 
 /*
- * "💬 Text" for a client: opens the groomer's own messaging app with a
- * ready-written message (on my way, running late, reminder, done...).
+ * "💬 Text" for a client: opens the groomer's own messaging app (or
+ * WhatsApp, if the site uses it) with a ready-written message in the site's
+ * client language (on my way, running late, reminder, done...).
  * Free, no SMS provider: it's the groomer's phone and number, so replies
  * come straight back to them.
  */
@@ -22,8 +26,18 @@ function displayTime(time?: string | null) {
 
 export function textMessage(
   kind: Kind,
-  v: { business: string; clientName?: string | null; petName?: string | null; time?: string | null; minutes?: number }
+  v: { business: string; clientName?: string | null; petName?: string | null; time?: string | null; minutes?: number },
+  lang: ClientLanguage = "en"
 ) {
+  if (lang !== "en") {
+    return quickTexts[lang][kind]({
+      business: v.business,
+      first: v.clientName?.trim().split(" ")[0] ?? "",
+      pet: v.petName?.trim() ?? "",
+      time: v.time ? timeText(v.time, lang) : "",
+      minutes: v.minutes ?? 15,
+    });
+  }
   const hi = v.clientName?.trim() ? `Hi ${v.clientName.trim().split(" ")[0]}` : "Hi";
   const pet = v.petName?.trim();
   const sign = `– ${v.business}`;
@@ -67,6 +81,7 @@ export default function TextButtons({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const { lang, whatsapp } = useMessaging();
   if (!phone) return null;
 
   const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
@@ -79,21 +94,24 @@ export default function TextButtons({
         onClick={() => setOpen(!open)}
         className="inline-flex items-center gap-1 rounded-lg border border-sky-500 px-3 py-1.5 text-sm font-semibold text-sky-800 hover:bg-sky-50"
       >
-        💬 Text {formatPhone(phone)}
+        💬 {whatsapp ? "WhatsApp" : "Text"} {formatPhone(phone)}
       </button>
       {open && (
         <div className="mt-2 flex flex-wrap gap-2">
           {OPTIONS.map((o) => (
             <a
               key={o.kind}
-              href={smsLink(phone, textMessage(o.kind, { business, clientName, petName, time, minutes }), ios)}
+              href={messageLink(phone, textMessage(o.kind, { business, clientName, petName, time, minutes }, lang), ios, whatsapp)}
+              {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className="rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
             >
               {o.label}
             </a>
           ))}
           <p className="w-full text-xs text-gray-500">
-            Opens your phone&apos;s messages with the text ready to edit and send, from your own number.
+            {whatsapp
+              ? "Opens WhatsApp with the message ready to edit and send."
+              : "Opens your phone's messages with the text ready to edit and send, from your own number."}
           </p>
         </div>
       )}

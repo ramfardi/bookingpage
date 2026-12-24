@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { useHostConfig, type HostConfigProps } from "@/app/lib/useHostConfig";
 import { useSiteBase } from "@/app/lib/useSiteBase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { pages } from "@/app/lib/i18n/text/pages";
 import { currencySymbol } from "@/app/lib/servicePrice";
 import { linesCount, linesTotal, parseSelection, selectionParam, shopActive, shopLines } from "@/app/lib/shop";
 import ShopGrid, { SHOP_STORE } from "@/components/pet/ShopGrid";
@@ -43,6 +45,8 @@ export default function ShopPage(props: HostConfigProps) {
 
   if (mode !== "client") return null;
   const c = customer as CustomerConfig;
+  const lang = clientLanguage(c);
+  const px = pick(pages, lang);
   const on = shopActive(c);
   const lines = shopLines(c, sel);
   const count = linesCount(lines);
@@ -62,13 +66,13 @@ export default function ShopPage(props: HostConfigProps) {
         body: JSON.stringify({ siteId: c.siteId, email, items: selectionParam(sel) }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error((lang === "en" && json?.error) || px.wrong);
       setMessage({
         ok: true,
-        text: `If you have an upcoming appointment, we've emailed ${email.trim()} a link to confirm. Tap it and ${c.businessName || "your groomer"} will bring your items.`,
+        text: px.linkSent(email.trim(), c.businessName || px.yourGroomer),
       });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "Something went wrong." });
+      setMessage({ ok: false, text: err instanceof Error ? err.message : px.wrong });
     } finally {
       setBusy(false);
     }
@@ -78,14 +82,14 @@ export default function ShopPage(props: HostConfigProps) {
     <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-5 pb-32 pt-24 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight text-gray-950 sm:text-5xl">{c.shop?.title?.trim() || "Shop"}</h1>
+          <h1 className="text-4xl font-extrabold tracking-tight text-gray-950 sm:text-5xl">{c.shop?.title?.trim() || px.shop}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-gray-600">
-            {c.shop?.intro?.trim() || `Products ${c.businessName || "we"} use and love. Add them to your next groom and we'll bring them.`}
+            {c.shop?.intro?.trim() || (lang === "en" ? `Products ${c.businessName || "we"} use and love. Add them to your next groom and we'll bring them.` : px.shopIntro(c.businessName || ""))}
           </p>
         </div>
 
         {!on ? (
-          <p className="mt-12 rounded-2xl bg-white p-8 text-center text-gray-500 shadow-sm">The shop isn&apos;t open right now. Please check back soon.</p>
+          <p className="mt-12 rounded-2xl bg-white p-8 text-center text-gray-500 shadow-sm">{px.shopClosed}</p>
         ) : (
           <div className="mt-10">
             <ShopGrid customer={c} selection={sel} onChange={setSel} showBuy />
@@ -100,7 +104,7 @@ export default function ShopPage(props: HostConfigProps) {
             {!panel ? (
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <p className="font-semibold text-gray-900">
-                  🛍 {count} item{count === 1 ? "" : "s"} · {money}
+                  🛍 {px.items(count)} · {money}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button
@@ -108,10 +112,10 @@ export default function ShopPage(props: HostConfigProps) {
                     onClick={() => setPanel(true)}
                     className="rounded-xl border-2 border-indigo-600 px-5 py-2.5 font-semibold text-indigo-700 hover:bg-indigo-50"
                   >
-                    Add to my next groom
+                    {px.addToNext}
                   </button>
                   <Link href={bookHref} className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
-                    Book a groom with these
+                    {px.bookWithThese}
                   </Link>
                 </div>
               </div>
@@ -119,10 +123,10 @@ export default function ShopPage(props: HostConfigProps) {
               <form onSubmit={addToNextGroom} className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-gray-900">Add to your next groom</p>
-                    <p className="text-sm text-gray-600">Enter the email you booked with. We&apos;ll send you a link to confirm.</p>
+                    <p className="font-semibold text-gray-900">{px.addToNextTitle}</p>
+                    <p className="text-sm text-gray-600">{px.addToNextHint}</p>
                   </div>
-                  <button type="button" aria-label="Close" onClick={() => setPanel(false)} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
+                  <button type="button" aria-label={px.close} onClick={() => setPanel(false)} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
                     ×
                   </button>
                 </div>
@@ -131,9 +135,9 @@ export default function ShopPage(props: HostConfigProps) {
                     {message.text}
                     {message.ok && (
                       <p className="mt-2">
-                        No appointment yet?{" "}
+                        {px.noAppointment}{" "}
                         <Link href={bookHref} className="font-semibold underline">
-                          Book a groom with these items
+                          {px.bookWithTheseItems}
                         </Link>
                       </p>
                     )}
@@ -146,11 +150,11 @@ export default function ShopPage(props: HostConfigProps) {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
+                      placeholder={px.emailPlaceholder}
                       className="min-w-0 flex-1 rounded-xl border border-gray-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
                     />
                     <button type="submit" disabled={busy} className="rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
-                      {busy ? "Sending…" : "Send me the link"}
+                      {busy ? px.sending : px.sendLink}
                     </button>
                   </div>
                 )}

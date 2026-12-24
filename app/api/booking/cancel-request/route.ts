@@ -2,6 +2,9 @@ export const runtime = "nodejs";
 
 import { escapeHtml, formatDate, formatTime, themeFor } from "@/app/lib/email/template";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage, pick } from "@/app/lib/i18n";
+import { linkPages } from "@/app/lib/i18n/text/linkPages";
+
 import { activeDeposit } from "@/app/lib/deposit";
 import {
   loadAppointment,
@@ -24,13 +27,14 @@ function page(opts: {
   status?: number;
 }) {
   const accent = opts.customer ? themeFor(opts.customer).accent : "#4f46e5";
+  const lang = clientLanguage(opts.customer);
   const business = opts.customer?.businessName || "SimpleBookMe";
   const contact = [opts.customer?.contact?.phone, opts.customer?.contact?.email]
     .filter(Boolean)
     .map((v) => escapeHtml(String(v)))
     .join(" · ");
   return new Response(
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" /><title>${escapeHtml(opts.title)} – ${escapeHtml(business)}</title></head>
 <body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827">
 <main style="max-width:560px;margin:0 auto">
@@ -38,7 +42,7 @@ function page(opts: {
 <div style="background:#fff;border:1px solid #e5e7eb;border-top:4px solid ${accent};border-radius:16px;padding:28px">
 <h1 style="margin:0 0 12px;font-size:22px">${escapeHtml(opts.title)}</h1>
 ${opts.body}
-${contact ? `<p style="margin-top:22px;font-size:13px;color:#6b7280">Questions? ${contact}</p>` : ""}
+${contact ? `<p style="margin-top:22px;font-size:13px;color:#6b7280">${escapeHtml(pick(linkPages, lang).questions)} ${contact}</p>` : ""}
 </div></main></body></html>`,
     { status: opts.status ?? 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
   );
@@ -73,26 +77,28 @@ export async function GET(request: Request) {
     loadSite(ids.siteId).catch(() => null),
   ]);
   if (!customer) return invalid();
+  const lang = clientLanguage(customer);
+  const t = pick(linkPages, lang);
   if (!row) {
-    return page({ customer, title: "This appointment is cancelled", body: note("It's no longer on the calendar. Nothing else to do.", "info") });
+    return page({ customer, title: t.cancelledTitle, body: note(t.cancelledText, "info") });
   }
 
   const when = localWhen(row, customer);
   const table = details([
-    ["Pet", row.pet_name as string | null],
-    ["Service", String(row.service ?? "")],
-    ["Date", formatDate(when.date)],
-    ["Time", formatTime(when.time)],
+    [t.rowPet, row.pet_name as string | null],
+    [t.rowService, String(row.service ?? "")],
+    [t.rowDate, formatDate(when.date, lang)],
+    [t.rowTime, formatTime(when.time, lang)],
   ]);
 
   if (new Date(row.appointment_at).getTime() <= Date.now()) {
-    return page({ customer, title: "This appointment has already started", body: `${table}${note("Please contact the business directly.", "info")}` });
+    return page({ customer, title: t.startedTitle, body: `${table}${note(t.contactBusiness, "info")}` });
   }
   if (row.cancel_requested_at) {
     return page({
       customer,
-      title: "Cancellation already requested",
-      body: `${table}${note(`${customer.businessName || "The business"} has your request and will confirm by email.`, "info")}`,
+      title: t.alreadyTitle,
+      body: `${table}${note(t.alreadyText(customer.businessName || t.theBusiness), "info")}`,
     });
   }
 
@@ -100,17 +106,17 @@ export async function GET(request: Request) {
   const accent = themeFor(customer).accent;
   return page({
     customer,
-    title: "Cancel your appointment?",
+    title: t.cancelTitle,
     body: `${table}
-${deposit && row.deposit_paid ? note(`About your deposit: ${deposit.policy || "refunds follow the business's policy."}`, "warning") : ""}
+${deposit && row.deposit_paid ? note(t.depositNote(deposit.policy ?? ""), "warning") : ""}
 <form method="post" style="margin-top:18px">
   <input type="hidden" name="t" value="${escapeHtml(token)}" />
-  <label style="display:block;font-size:14px;color:#374151;margin-bottom:6px">Reason (optional)</label>
-  <textarea name="reason" rows="3" maxlength="1000" placeholder="e.g. We'll be away that week."
+  <label style="display:block;font-size:14px;color:#374151;margin-bottom:6px">${escapeHtml(t.reason)}</label>
+  <textarea name="reason" rows="3" maxlength="1000" placeholder="${escapeHtml(t.reasonPlaceholder)}"
     style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:10px;font:inherit;font-size:15px"></textarea>
-  <button type="submit" style="margin-top:14px;width:100%;padding:14px 18px;border:0;border-radius:12px;background:${accent};color:#fff;font-size:16px;font-weight:700;cursor:pointer">Send cancellation request</button>
+  <button type="submit" style="margin-top:14px;width:100%;padding:14px 18px;border:0;border-radius:12px;background:${accent};color:#fff;font-size:16px;font-weight:700;cursor:pointer">${escapeHtml(t.sendRequest)}</button>
 </form>
-<p style="margin-top:12px;font-size:13px;color:#6b7280">${escapeHtml(customer.businessName || "The business")} confirms cancellations. You'll get an email once it's done.</p>`,
+<p style="margin-top:12px;font-size:13px;color:#6b7280">${escapeHtml(t.confirmsCancellations(customer.businessName || t.theBusiness))}</p>`,
   });
 }
 
@@ -129,18 +135,18 @@ export async function POST(request: Request) {
   }
   if (result.status === "not_found") {
     const customer = await loadSite(ids.siteId).catch(() => null);
-    return page({ customer, title: "This appointment is cancelled", body: note("It's no longer on the calendar. Nothing else to do.", "info") });
+    const t0 = pick(linkPages, customer);
+    return page({ customer, title: t0.cancelledTitle, body: note(t0.cancelledText, "info") });
   }
-  const business = result.customer.businessName || "The business";
+  const lang = clientLanguage(result.customer);
+  const t = pick(linkPages, lang);
+  const business = result.customer.businessName || t.theBusiness;
   if (result.status === "past") {
-    return page({ customer: result.customer, title: "This appointment has already started", body: note("Please contact the business directly.", "info") });
+    return page({ customer: result.customer, title: t.startedTitle, body: note(t.contactBusiness, "info") });
   }
   return page({
     customer: result.customer,
-    title: result.status === "already" ? "Cancellation already requested" : "Request sent",
-    body: note(
-      `${business} has your request to cancel ${formatDate(result.when.date)} at ${formatTime(result.when.time)}. You'll get an email once it's cancelled.`,
-      "success"
-    ),
+    title: result.status === "already" ? t.alreadyTitle : t.sentTitle,
+    body: note(t.sentText(business, t.at(formatDate(result.when.date, lang), formatTime(result.when.time, lang))), "success"),
   });
 }

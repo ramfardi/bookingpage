@@ -7,6 +7,8 @@ import {
   answersComplete, askedQuestions, blockedServices, breedsFor, rulesActive,
   type IntakeAnswers,
 } from "@/app/lib/serviceRules";
+import { pick } from "@/app/lib/i18n";
+import { booking } from "@/app/lib/i18n/text/booking";
 
 /*
  * Booking page, every pet grooming site: "Is this your pet's first groom
@@ -54,6 +56,9 @@ export default function NewPetCheck({
   service: string; // the picked service(s), "A + B"
   onPass: (answers: IntakeAnswers | null, firstVisit: boolean) => void;
 }) {
+  const tx = pick(booking, customer);
+  // Option labels in the site's language (English: the lists in serviceRules.ts).
+  const label = (map: Record<string, string>, id: string, fallback: string) => map[id] ?? fallback;
   const cfg = customer.serviceRules;
   const asked = new Set(askedQuestions(cfg));
   const [step, setStep] = useState<"ask" | "form" | "blocked">("ask");
@@ -68,13 +73,13 @@ export default function NewPetCheck({
   if (step === "ask") {
     return (
       <div className="mt-8 text-center">
-        <p className="text-lg font-semibold text-gray-900">Is this your pet&apos;s first groom with us?</p>
+        <p className="text-lg font-semibold text-gray-900">{tx.firstGroom}</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={() => (rulesActive(customer) ? setStep("form") : onPass(null, true))} className="rounded-2xl bg-indigo-600 px-5 py-4 text-base font-semibold text-white transition hover:bg-indigo-700">
-            Yes, first time
+            {tx.yesFirst}
           </button>
           <button type="button" onClick={() => onPass(null, false)} className="rounded-2xl border border-gray-300 bg-white px-5 py-4 text-base font-semibold text-gray-900 transition hover:bg-gray-50">
-            No, we&apos;ve been before
+            {tx.beenBefore}
           </button>
         </div>
       </div>
@@ -84,16 +89,15 @@ export default function NewPetCheck({
   if (step === "blocked") {
     return (
       <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-        <p className="text-lg font-semibold text-amber-900">This service isn&apos;t available to book online</p>
+        <p className="text-lg font-semibold text-amber-900">{tx.blockedTitle}</p>
         <p className="mt-2 text-sm text-amber-900">
-          Based on the information you gave, we can&apos;t book this service online for your pet. Please contact{" "}
-          {customer.businessName?.trim() || "the groomer"} directly, and we&apos;ll find what works best.
+          {tx.blockedText(customer.businessName?.trim() || tx.theGroomer)}
         </p>
         {(phone || email) && (
           <div className="mt-5 flex flex-col items-center gap-2">
             {phone && (
               <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="w-full rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 sm:w-auto">
-                Call {phone}
+                {tx.callPhone(phone)}
               </a>
             )}
             {email && (
@@ -104,7 +108,7 @@ export default function NewPetCheck({
           </div>
         )}
         <button type="button" onClick={() => setStep("form")} className="mt-5 text-sm font-medium text-gray-600 underline">
-          Change my answers
+          {tx.changeAnswers}
         </button>
       </div>
     );
@@ -119,12 +123,12 @@ export default function NewPetCheck({
   return (
     <div className="mt-8 space-y-4">
       <div>
-        <p className="text-lg font-semibold text-gray-900">Tell us about your pet</p>
-        <p className="mt-1 text-sm text-gray-500">A few quick questions so we can plan the right groom.</p>
+        <p className="text-lg font-semibold text-gray-900">{tx.aboutPet}</p>
+        <p className="mt-1 text-sm text-gray-500">{tx.aboutPetHint}</p>
       </div>
 
       {asked.has("species") && (
-        <div className="grid grid-cols-2 gap-3" role="group" aria-label="Dog or cat">
+        <div className="grid grid-cols-2 gap-3" role="group" aria-label={tx.dogOrCat}>
           {SPECIES.map((s) => (
             <button
               key={s.id}
@@ -135,56 +139,56 @@ export default function NewPetCheck({
               }`}
             >
               <span aria-hidden="true" className="mr-2 text-xl">{s.emoji}</span>
-              {s.label}
+              {s.id === "cat" ? tx.cat : s.id === "dog" ? tx.dog : s.label}
             </button>
           ))}
         </div>
       )}
 
       {asked.has("weight") && (
-        <Field label="Approximate weight">
+        <Field label={tx.weight}>
           <select className={selectCls} value={a.weight ?? ""} onChange={(e) => set({ weight: (e.target.value || undefined) as IntakeAnswers["weight"] })}>
-            <option value="">Choose…</option>
-            {WEIGHTS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
+            <option value="">{tx.choose}</option>
+            {WEIGHTS.map((w) => <option key={w.id} value={w.id}>{label(tx.weights, w.id, w.label)}</option>)}
           </select>
         </Field>
       )}
 
       {asked.has("breed") && (
-        <Field label={`Breed (or main mix)`}>
+        <Field label={tx.breed}>
           <select className={selectCls} value={a.breed ?? ""} onChange={(e) => set({ breed: e.target.value || undefined })}>
-            <option value="">Choose…</option>
-            <option value={MIXED}>{MIXED}</option>
+            <option value="">{tx.choose}</option>
+            <option value={MIXED}>{tx.mixed}</option>
             {breedsFor(a.species).map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
         </Field>
       )}
 
       {asked.has("coat") && (
-        <Field label="Coat type">
+        <Field label={tx.coat}>
           <select className={selectCls} value={a.coat ?? ""} onChange={(e) => set({ coat: (e.target.value || undefined) as IntakeAnswers["coat"] })}>
-            <option value="">Choose…</option>
-            {COATS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            <option value="">{tx.choose}</option>
+            {COATS.map((c) => <option key={c.id} value={c.id}>{label(tx.coats, c.id, c.label)}</option>)}
           </select>
         </Field>
       )}
 
       {asked.has("age") && (
-        <Field label="Age">
+        <Field label={tx.age}>
           <select className={selectCls} value={a.age ?? ""} onChange={(e) => set({ age: (e.target.value || undefined) as IntakeAnswers["age"] })}>
-            <option value="">Choose…</option>
-            {AGES.map((x) => <option key={x.id} value={x.id}>{cat ? x.cat : x.label}</option>)}
+            <option value="">{tx.choose}</option>
+            {AGES.map((x) => <option key={x.id} value={x.id}>{cat ? label(tx.agesCat, x.id, x.cat) : label(tx.ages, x.id, x.label)}</option>)}
           </select>
         </Field>
       )}
 
       {asked.has("matting") && (
-        <Toggle label="Heavily matted or overdue?" hint="Mats close to the skin, or no groom for 3+ months" checked={Boolean(a.matted)} onChange={(v) => set({ matted: v })} />
+        <Toggle label={tx.matted} hint={tx.mattedHint} checked={Boolean(a.matted)} onChange={(v) => set({ matted: v })} />
       )}
       {asked.has("behaviour") && (
         <>
-          <Toggle label="Bites or can be aggressive?" hint="With people, during handling or with other pets" checked={Boolean(a.aggressive)} onChange={(v) => set({ aggressive: v })} />
-          <Toggle label="Severe anxiety?" hint="Panics, shakes or struggles hard when handled or groomed" checked={Boolean(a.anxious)} onChange={(v) => set({ anxious: v })} />
+          <Toggle label={tx.aggressive} hint={tx.aggressiveHint} checked={Boolean(a.aggressive)} onChange={(v) => set({ aggressive: v })} />
+          <Toggle label={tx.anxious} hint={tx.anxiousHint} checked={Boolean(a.anxious)} onChange={(v) => set({ anxious: v })} />
         </>
       )}
 
@@ -194,10 +198,10 @@ export default function NewPetCheck({
         disabled={!complete}
         className="w-full rounded-2xl bg-indigo-600 py-4 text-base font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {complete ? "Continue" : "Answer the questions to continue"}
+        {complete ? tx.continue : tx.answerToContinue}
       </button>
       <button type="button" onClick={() => setStep("ask")} className="block w-full text-center text-sm text-gray-500 underline">
-        Back
+        {tx.back}
       </button>
     </div>
   );

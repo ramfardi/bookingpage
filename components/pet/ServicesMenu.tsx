@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
+import { pick } from "@/app/lib/i18n";
+import { services as servicesText } from "@/app/lib/i18n/text/services";
+import { home } from "@/app/lib/i18n/text/home";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol, salePercent, salePriceText } from "@/app/lib/servicePrice";
 import PriceTag from "@/components/pet/PriceTag";
@@ -65,6 +68,7 @@ export function bookingUrl(services: string[], items = "") {
 
 export default function ServicesMenu({ customer }: { customer: CustomerConfig }) {
   const router = useRouter();
+  const tx = pick(servicesText, customer);
   const items = useMemo(() => menuItems(customer), [customer]);
   const [selected, setSelected] = useState<string[]>([]);
   // Shop (Pro, optional): items to bring to the visit.
@@ -145,7 +149,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
   // Service photos are Pro (hidden again if the plan changes).
   const proPhotos = !customer.entitlements || customer.entitlements.tier === "pro";
   const showPhoto = (item: MenuItem) => Boolean(item.imageUrl) && (proPhotos || isBuiltInServiceIcon(item.imageUrl));
-  const title = customer.pricing?.title && customer.pricing.title !== "Pricing" ? customer.pricing.title : "Services";
+  const title = customer.pricing?.title && customer.pricing.title !== "Pricing" ? customer.pricing.title : tx.title;
 
   const card = (item: MenuItem) => {
     const on = selected.includes(item.label);
@@ -165,12 +169,12 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
           <div className="mb-3 flex flex-wrap gap-2">
             {item.includes.length > 0 && (
               <span className="inline-flex w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
-                Package{saving ? ` · save ${sym}${saving}` : ""}
+                {tx.packageBadge(saving ? `${sym}${saving}` : "")}
               </span>
             )}
             {item.salePercent > 0 && (
               <span className="inline-flex w-fit rounded-full bg-rose-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-rose-700">
-                {item.salePercent}% off
+                {tx.percentOff(item.salePercent)}
               </span>
             )}
           </div>
@@ -189,7 +193,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
         )}
         {item.includes.length > 0 && (
           <p className="mt-3 text-sm text-gray-500">
-            <span className="font-semibold text-gray-700">Includes:</span> {item.includes.join(" · ")}
+            <span className="font-semibold text-gray-700">{tx.includes}</span> {item.includes.join(" · ")}
           </p>
         )}
 
@@ -198,7 +202,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
             <p className="text-sm text-gray-500">⏱ {formatDuration(item.minutes)}</p>
             {item.price && (
               <p className="mt-1">
-                <PriceTag price={item.price} salePrice={item.salePrice} large />
+                <PriceTag price={item.price} salePrice={item.salePrice} large was={pick(home, customer).was} now={pick(home, customer).now} />
               </p>
             )}
           </div>
@@ -206,13 +210,13 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
             type="button"
             onClick={() => toggle(item.label)}
             aria-pressed={on}
-            aria-label={on ? `Remove ${item.label}` : `Add ${item.label}`}
+            aria-label={on ? tx.removeAria(item.label) : tx.addAria(item.label)}
             className={`flex h-14 min-w-14 shrink-0 items-center justify-center gap-1 rounded-2xl px-4 text-lg font-bold transition ${
               on ? "bg-gray-900 text-white hover:bg-gray-700" : "bg-indigo-600 text-white hover:bg-indigo-700"
             }`}
           >
             <span className="text-2xl leading-none">{on ? "−" : "+"}</span>
-            <span className="text-base">{on ? "Remove" : "Add"}</span>
+            <span className="text-base">{on ? tx.remove : tx.add}</span>
           </button>
         </div>
       </article>
@@ -225,7 +229,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
         <div className="text-center">
           <h1 className="text-4xl font-extrabold tracking-tight text-gray-950 sm:text-5xl">{title}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-gray-600">
-            {customer.pricing?.subtitle || "Add the services you'd like, then book them together."}
+            {customer.pricing?.subtitle || tx.subtitle}
           </p>
         </div>
 
@@ -237,7 +241,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
               onClick={() => setShopOpen(true)}
               className="inline-flex items-center gap-2 rounded-2xl border-2 border-indigo-200 bg-white px-5 py-3 font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-400 hover:bg-indigo-50"
             >
-              <span aria-hidden="true">🛍</span> Add items to your booking
+              <span aria-hidden="true">🛍</span> {tx.addItems}
               {itemsCount > 0 && (
                 <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">
                   {itemsCount} · {sym}{Number.isInteger(itemsTotal) ? itemsTotal : itemsTotal.toFixed(2)}
@@ -257,12 +261,12 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
             >
               <span className="text-left text-sm sm:text-base">
                 <span className="font-semibold">
-                  {selected.length} {selected.length === 1 ? "service" : "services"}
+                  {tx.serviceCount(selected.length)}
                 </span>
                 {" · "}
                 {formatDuration(totalMinutes)}
                 {total.amount !== null
-                  ? ` · ${total.approximate ? "From " : ""}${sym}${(() => {
+                  ? ` · ${total.approximate ? tx.from : ""}${sym}${(() => {
                       const n = Math.round((total.amount + itemsTotal) * 100) / 100;
                       return Number.isInteger(n) ? n : n.toFixed(2);
                     })()}`
@@ -271,45 +275,45 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
                     : ""}
                 <span className="block max-w-xl truncate text-indigo-100">
                   {selected.join(", ")}
-                  {itemsCount > 0 ? ` + ${itemsCount} item${itemsCount === 1 ? "" : "s"}` : ""}
+                  {itemsCount > 0 ? ` + ${tx.itemCount(itemsCount)}` : ""}
                 </span>
               </span>
-              <span className="text-2xl font-extrabold sm:text-3xl">Book now →</span>
+              <span className="text-2xl font-extrabold sm:text-3xl">{tx.bookNow}</span>
             </button>
           </div>
         )}
 
         {packages.length > 0 && (
           <section className="mt-10">
-            <h2 className="mb-4 text-2xl font-bold text-gray-900">Packages</h2>
+            <h2 className="mb-4 text-2xl font-bold text-gray-900">{tx.packages}</h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{packages.map(card)}</div>
           </section>
         )}
 
         {services.length > 0 ? (
           <section className="mt-10">
-            {packages.length > 0 && <h2 className="mb-4 text-2xl font-bold text-gray-900">Services</h2>}
+            {packages.length > 0 && <h2 className="mb-4 text-2xl font-bold text-gray-900">{tx.services}</h2>}
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{services.map(card)}</div>
           </section>
         ) : (
           !packages.length && (
             <p className="mt-12 text-center text-gray-500">
-              Services will be listed here soon. Please contact the business directly.
+              {tx.noServices}
             </p>
           )
         )}
       </div>
       {shopOpen && (
-        <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Add items to your booking">
+        <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={tx.addItems}>
           <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-t-3xl bg-gray-50 shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3 border-b bg-white px-5 py-4 sm:rounded-t-3xl">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">{customer.shop?.title?.trim() || "Add items to your booking"}</h2>
+                <h2 className="text-xl font-bold text-gray-900">{customer.shop?.title?.trim() || tx.addItems}</h2>
                 <p className="text-sm text-gray-600">
-                  {customer.shop?.intro?.trim() || "We'll bring them to your appointment. You pay for them with your groom."}
+                  {customer.shop?.intro?.trim() || tx.shopIntro}
                 </p>
               </div>
-              <button type="button" aria-label="Close" onClick={() => setShopOpen(false)} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
+              <button type="button" aria-label={tx.close} onClick={() => setShopOpen(false)} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
                 ×
               </button>
             </div>
@@ -319,15 +323,15 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
             <div className="flex items-center justify-between gap-3 border-t bg-white px-5 py-4 sm:rounded-b-3xl">
               <p className="text-sm text-gray-700">
                 {itemsCount
-                  ? `${itemsCount} item${itemsCount === 1 ? "" : "s"} · ${sym}${Number.isInteger(itemsTotal) ? itemsTotal : itemsTotal.toFixed(2)}`
-                  : "No items added"}
+                  ? `${tx.itemCount(itemsCount)} · ${sym}${Number.isInteger(itemsTotal) ? itemsTotal : itemsTotal.toFixed(2)}`
+                  : tx.noItems}
               </p>
               <button
                 type="button"
                 onClick={() => setShopOpen(false)}
                 className="rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
               >
-                {itemsCount ? "Add to my booking" : "Done"}
+                {itemsCount ? tx.addToBooking : tx.done}
               </button>
             </div>
           </div>
