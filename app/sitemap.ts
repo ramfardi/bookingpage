@@ -37,6 +37,7 @@ const MAIN_PAGES = [
   "/pet-grooming/pricing",
   "/pet-grooming/about",
   "/pet-grooming/tools",
+  "/pet-grooming/before-after-carousel",
   "/pet-grooming/dog-grooming-price-calculator",
   "/pet-grooming/grooming-consent-form",
   "/pet-grooming/mobile-grooming-travel-fee-calculator",

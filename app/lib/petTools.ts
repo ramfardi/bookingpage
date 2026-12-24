@@ -17,6 +17,13 @@ export type PetTool = {
 
 export const GROOMING_TOOLS: PetTool[] = [
   {
+    title: "Before & After Instagram Carousel Maker",
+    href: "/pet-grooming/before-after-carousel",
+    emoji: "↔️",
+    description:
+      "Turn a before and after photo into Instagram slides that feel like a slider when followers swipe, with a hand-drawn \"swipe\" arrow. Photos stay on your phone.",
+  },
+  {
     title: "Dog Grooming Price Calculator",
     href: "/pet-grooming/dog-grooming-price-calculator",
     emoji: "💲",
