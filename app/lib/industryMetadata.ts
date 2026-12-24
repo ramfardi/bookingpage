@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { INDUSTRIES, planSummary, type IndustrySlug } from "./industries";
 import { INDUSTRY_LANDING_CONTENT } from "./industryLandingContent";
+import { pageLanguages } from "./marketing";
 
 const BASE = "https://simplebookme.com";
 
@@ -12,7 +13,9 @@ const BASE = "https://simplebookme.com";
 const SPANISH: Partial<Record<IndustrySlug, { landing: string; pricing: string }>> = {
   "pet-grooming": { landing: "/pet-grooming/es/peluqueria-canina", pricing: "/pet-grooming/es/precios" },
 };
-const languages = (url: string, es?: string) => (es ? { languages: { en: url, es: `${BASE}${es}`, "x-default": url } } : {});
+/* Pet grooming also has full French (Quebec) and Spanish (Mexico) sites (app/lib/marketing). */
+const languages = (url: string, es?: string, page?: "home" | "pricing") =>
+  es ? { languages: { ...(page ? pageLanguages(page) : {}), en: url, es: `${BASE}${es}`, "x-default": url } } : {};
 
 export function industryLandingMetadata(slug: IndustrySlug): Metadata {
   const industry = INDUSTRIES[slug];
@@ -27,7 +30,7 @@ export function industryLandingMetadata(slug: IndustrySlug): Metadata {
     title: meta.title,
     description,
     keywords: meta.keywords,
-    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.landing) },
+    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.landing, "home") },
     openGraph: {
       title: meta.title,
       description: meta.ogDescription,
@@ -61,7 +64,7 @@ export function industryPricingMetadata(slug: IndustrySlug): Metadata {
   return {
     title,
     description,
-    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.pricing) },
+    alternates: { canonical: url, ...languages(url, SPANISH[slug]?.pricing, "pricing") },
     openGraph: {
       title,
       description,

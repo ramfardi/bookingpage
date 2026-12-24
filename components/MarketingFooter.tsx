@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LocalFooter } from "@/components/pet/marketing/local/LocalNav";
+import { marketingSiteFromPath } from "@/app/lib/marketing";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import { SAASHUB_BADGE } from "@/app/lib/siteProfiles";
 import {
@@ -91,6 +93,10 @@ export default function MarketingFooter() {
   if (HIDDEN_ROUTES.some((route) => route.test(pathname))) {
     return null;
   }
+
+  // Translated pet grooming sites have their own footer.
+  const localSite = marketingSiteFromPath(pathname);
+  if (localSite) return <LocalFooter site={localSite} />;
 
   const columns = industry
     ? COLUMNS.map((column) => ({

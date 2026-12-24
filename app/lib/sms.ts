@@ -6,6 +6,8 @@ import { withEntitlements } from "@/app/lib/plan";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
 import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { PRO_PLUS_TEXTS } from "@/app/lib/petPlans";
+import { clientLanguage, intlLocale, type ClientLanguage } from "@/app/lib/i18n";
+import { smsAt, smsReminder } from "@/app/lib/i18n/text/smsReminder";
 
 /*
  * Automatic text reminders (Pro Plus, pet grooming), sent with Twilio.
@@ -95,7 +97,39 @@ function whenText(row: Row, customer: CustomerConfig): string {
   return `${day} at ${time}`;
 }
 
+/* The appointment's day and time in a client language other than English. */
+function localWhen(row: Row, customer: CustomerConfig, lang: Exclude<ClientLanguage, "en">): string {
+  const locale = intlLocale(lang);
+  const tz = customer.timeZone?.trim();
+  const at = new Date(String(row.appointment_at));
+  const dayOpts = { weekday: "short", month: "short", day: "numeric" } as const;
+  if (tz && !Number.isNaN(at.getTime())) {
+    try {
+      return `${at.toLocaleDateString(locale, { ...dayOpts, timeZone: tz })} ${smsAt[lang]} ${at.toLocaleTimeString(locale, { timeZone: tz, hour: "numeric", minute: "2-digit" })}`;
+    } catch {
+      // bad time zone: fall through
+    }
+  }
+  const date = String(row.appointment_date ?? "");
+  const [h, m] = String(row.appointment_time ?? "00:00").slice(0, 5).split(":").map(Number);
+  const d = new Date(`${date}T12:00:00Z`);
+  const day = Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(locale, { ...dayOpts, timeZone: "UTC" });
+  const clock = new Date(Date.UTC(2000, 0, 1, h || 0, m || 0)).toLocaleTimeString(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
+  return `${day} ${smsAt[lang]} ${clock}`;
+}
+
 export function reminderText(row: Row, customer: CustomerConfig): string {
+  const lang = clientLanguage(customer);
+  if (lang !== "en") {
+    const phone = customer.contact?.phone?.trim();
+    return smsReminder[lang]({
+      business: (customer.businessName || "").replace(/\s+/g, " ").trim().slice(0, 40),
+      pet: String(row.pet_name ?? "").trim(),
+      service: String(row.service ?? "").trim().slice(0, 80),
+      when: localWhen(row, customer, lang).replace(/\.$/, ""), // "2:00 p.m." + "." -> one period
+      phone: phone ? formatPhone(cleanPhone(phone) ?? phone) || phone : "",
+    });
+  }
   const business = (customer.businessName || "your groomer").replace(/\s+/g, " ").trim().slice(0, 40);
   const pet = String(row.pet_name ?? "").trim();
   const service = String(row.service ?? "appointment").trim().slice(0, 80);

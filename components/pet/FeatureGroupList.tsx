@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { FEATURE_GROUPS, type PetFeature } from "@/app/lib/petPlans";
+import { FEATURE_GROUPS, type FeatureGroupKey, type PetFeature } from "@/app/lib/petPlans";
 
 /*
  * Features shown as one line per group (Smart booking, Integrated
@@ -13,16 +13,20 @@ export default function FeatureGroupList({
   features,
   detailed = false,
   showPlan = false,
+  groupText,
+  toggleText,
 }: {
   features: PetFeature[];
   detailed?: boolean; // landing page: blurbs, descriptions
   showPlan?: boolean; // mark Pro / Pro Plus features
+  groupText?: Record<FeatureGroupKey, { label: string; blurb: string }>; // translated sites (app/lib/marketing)
+  toggleText?: { show: string; hide: string }; // screen-reader label before the group name
 }) {
-  const groups = FEATURE_GROUPS.map((g) => ({ ...g, items: features.filter((f) => f.group === g.key) })).filter((g) => g.items.length);
+  const groups = FEATURE_GROUPS.map((g) => ({ ...g, ...(groupText?.[g.key] ?? {}), items: features.filter((f) => f.group === g.key) })).filter((g) => g.items.length);
   return (
     <ul className={`flex flex-col ${detailed ? "gap-3" : "gap-1.5"}`}>
       {groups.map((g) => (
-        <Group key={g.key} group={g} detailed={detailed} showPlan={showPlan} />
+        <Group key={g.key} group={g} detailed={detailed} showPlan={showPlan} toggleText={toggleText} />
       ))}
     </ul>
   );
@@ -32,10 +36,12 @@ function Group({
   group,
   detailed,
   showPlan,
+  toggleText,
 }: {
   group: (typeof FEATURE_GROUPS)[number] & { items: PetFeature[] };
   detailed: boolean;
   showPlan: boolean;
+  toggleText?: { show: string; hide: string };
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -69,7 +75,9 @@ function Group({
         >
           {open ? "×" : "?"}
         </span>
-        <span className="sr-only">{open ? "Hide" : "Show"} the features in {group.label}</span>
+        <span className="sr-only">
+          {toggleText ? `${open ? toggleText.hide : toggleText.show} ${group.label}` : <>{open ? "Hide" : "Show"} the features in {group.label}</>}
+        </span>
       </button>
 
       {open && (

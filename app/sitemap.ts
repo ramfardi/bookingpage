@@ -4,6 +4,7 @@ import { getHostCustomer, getRequestHostname } from "./lib/getHostCustomer";
 import { getSiteFromHost } from "./lib/getSiteFromHost";
 import { getSiteCleaningQuote } from "./lib/getSiteCleaningQuote";
 import { getSitePricing } from "./lib/getSitePricing";
+import { MARKETING_SITES, siteAbout, siteFeature, siteHome, sitePricing } from "./lib/marketing";
 
 const MAIN_DOMAIN = "simplebookme.com";
 
@@ -82,6 +83,14 @@ const MAIN_PAGES = [
   "/es/generador-codigo-qr",
   "/fa/generator-qr-code",
   "/ar/generator-qr-code",
+
+  // Translated pet grooming sites (app/lib/marketing): fr-CA, es-MX.
+  ...Object.values(MARKETING_SITES).flatMap((s) => [
+    siteHome(s),
+    sitePricing(s),
+    siteAbout(s),
+    ...s.features.map((f) => siteFeature(s, f.slug)),
+  ]),
 ];
 
 function mainSitemap(): MetadataRoute.Sitemap {

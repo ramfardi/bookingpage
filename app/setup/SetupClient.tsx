@@ -684,6 +684,15 @@ useEffect(() => {
     setBooking(template.defaultData.booking);
     setDeposit(template.defaultData.deposit);
   }, [templateId]);
+
+  // From a translated marketing site (?lang=fr, /fr/toilettage): its clients'
+  // language is picked, with the starter texts in it. Runs after the reset
+  // above, so it switches the fresh starter texts. A restored draft wins.
+  useEffect(() => {
+    const lang = new URLSearchParams(window.location.search).get("lang");
+    if (templateId === "pet" && isClientLanguage(lang) && lang !== "en") changeClientLanguage(lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   useEffect(() => {
   const sessionId =

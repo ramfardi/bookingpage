@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import FeatureIcon from "@/components/pet/marketing/FeatureIcon";
 import { featureBreadcrumb } from "@/app/lib/petSchema";
+import { pageLanguages } from "@/app/lib/marketing";
 import FeatureShot from "@/components/pet/marketing/FeatureShot";
 import { FeatureCard } from "@/components/pet/marketing/PetFeatureCards";
 import { INDUSTRIES, pricingHref, setupHref } from "@/app/lib/industries";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: f.meta.title,
     description: f.meta.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, languages: pageLanguages({ feature: f.slug }) },
     openGraph: {
       title: f.meta.title,
       description: f.meta.description,

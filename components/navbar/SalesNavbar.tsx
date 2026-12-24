@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
+import { LocalNavbar } from "@/components/pet/marketing/local/LocalNav";
+import { marketingSiteFromPath } from "@/app/lib/marketing";
 import {
   aboutHref,
   pricingHref,
@@ -62,6 +64,10 @@ export default function SalesNavbar() {
   if (pathname.startsWith("/site/") || pathname.startsWith("/pet-profile") || pathname.startsWith("/today/")) {
     return null;
   }
+
+  // Translated pet grooming sites (/fr/toilettage, /es/estetica-canina) have their own menu.
+  const localSite = marketingSiteFromPath(pathname);
+  if (localSite) return <LocalNavbar site={localSite} />;
 
   return (
     <nav className="fixed top-0 inset-x-0 z-50 bg-white/90 backdrop-blur border-b">

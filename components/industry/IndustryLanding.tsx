@@ -4,6 +4,7 @@ import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
 import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
+import { sitePricing, siteSetup, type MarketingSite } from "@/app/lib/marketing";
 import { petBreadcrumb, petSoftwareSchema } from "@/app/lib/petSchema";
 import {
   freeOffer,
@@ -30,28 +31,33 @@ const CONTAINER = "mx-auto max-w-6xl px-6";
 export default function IndustryLanding({
   industry,
   content,
+  site,
 }: {
   industry: Industry;
   content: IndustryLandingContent;
+  site?: MarketingSite; // a translated pet grooming site (app/lib/marketing)
 }) {
   const { accent, plan } = industry;
-  const setup = setupHref(industry);
-  const pricing = pricingHref(industry);
+  const setup = site ? siteSetup(site) : setupHref(industry);
+  const pricing = site ? sitePricing(site) : pricingHref(industry);
   const trialChip = freeOffer(plan);
   const isPet = industry.slug === "pet-grooming";
+  const createNote = site ? site.ui.createNote : CREATE_NOTE;
 
   const faqItems = [
     ...content.faq.items,
-    {
-      q: "What does it cost?",
-      a: `${planSummary(plan)}. No contract, cancel anytime.`,
-    },
+    site
+      ? { q: site.ui.costQ, a: site.ui.costA }
+      : {
+          q: "What does it cost?",
+          a: `${planSummary(plan)}. No contract, cancel anytime.`,
+        },
   ];
 
   return (
     <div className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
-      {isPet && <JsonLd data={petSoftwareSchema()} />}
-      {isPet && <JsonLd data={petBreadcrumb()} />}
+      {isPet && !site && <JsonLd data={petSoftwareSchema()} />}
+      {isPet && !site && <JsonLd data={petBreadcrumb()} />}
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -71,7 +77,7 @@ export default function IndustryLanding({
         <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-5">
           {isPet && (
             <span className="w-fit rounded-full bg-amber-100 px-4 py-1.5 text-sm font-bold text-amber-900 ring-1 ring-amber-300">
-              🎉 {trialChip} · no card, no login
+              {site ? site.ui.freeBadge : `🎉 ${trialChip} · no card, no login`}
             </span>
           )}
           <span
@@ -90,16 +96,16 @@ export default function IndustryLanding({
               href={setup}
               className={`rounded-xl px-6 py-4 font-semibold text-white transition ${accent.bg} ${accent.bgHover}`}
             >
-              {isPet ? "Start free: 100 grooms on us" : "Create your free booking page"}
+              {site ? site.ui.startFree : isPet ? "Start free: 100 grooms on us" : "Create your free booking page"}
             </Link>
             <a
               href={isPet ? "#top-features" : "#how"}
               className="rounded-xl border border-slate-300 bg-white px-5 py-4 font-semibold text-slate-900 transition hover:border-slate-400"
             >
-              {isPet ? "See the features" : "How it works"}
+              {site ? site.ui.seeFeatures : isPet ? "See the features" : "How it works"}
             </a>
           </div>
-          {isPet && <p className="-mt-1 text-[15px] font-medium text-slate-700">✓ {CREATE_NOTE}</p>}
+          {isPet && <p className="-mt-1 text-[15px] font-medium text-slate-700">✓ {createNote}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-slate-600">
             {!isPet && <span>{trialChip}</span>}
             {content.chips.map((chip) => (
@@ -135,15 +141,15 @@ export default function IndustryLanding({
       </section>
 
       {/* Pet grooming: six headline features, each with its own page */}
-      {isPet && <PetFeatureCards />}
+      {isPet && <PetFeatureCards site={site} />}
 
       {/* ================= INDUSTRY-ONLY FEATURES ================= */}
       {content.spotlight && (
-        <Spotlight accent={accent} spotlight={content.spotlight} />
+        <Spotlight accent={accent} spotlight={content.spotlight} site={site} />
       )}
 
       {/* Pet grooming: all features, mobile vs every groomer (app/lib/petPlans.ts) */}
-      {industry.slug === "pet-grooming" && <PetFeatureColumns pricingHref={pricingHref(industry)} />}
+      {industry.slug === "pet-grooming" && <PetFeatureColumns pricingHref={pricing} site={site} />}
 
       {/* ================= WHY ================= */}
       <section className="border-y border-slate-200 bg-white">
@@ -230,14 +236,14 @@ export default function IndustryLanding({
                 {i === faqItems.length - 1 && (
                   <>
                     {" "}
-                    See{" "}
+                    {site ? site.ui.seePricingBefore : "See"}{" "}
                     <Link
                       href={pricing}
                       className={`underline ${accent.text} ${accent.textHover}`}
                     >
-                      pricing
+                      {site ? site.ui.seePricingLink : "pricing"}
                     </Link>{" "}
-                    for what&apos;s included.
+                    {site ? site.ui.seePricingAfter : <>for what&apos;s included.</>}
                   </>
                 )}
               </p>
@@ -258,10 +264,10 @@ export default function IndustryLanding({
             href={setup}
             className="rounded-xl bg-white px-6 py-4 font-semibold text-slate-900 transition hover:bg-slate-100"
           >
-            Create your free booking page
+            {site ? site.ui.createPage : "Create your free booking page"}
           </Link>
           <span className="text-[15px] text-slate-300">
-            {isPet ? CREATE_NOTE : `${trialChip} · Set up in minutes`}
+            {isPet ? createNote : `${trialChip} · Set up in minutes`}
           </span>
         </div>
       </section>
@@ -274,9 +280,11 @@ export default function IndustryLanding({
 function Spotlight({
   accent,
   spotlight,
+  site,
 }: {
   accent: IndustryAccent;
   spotlight: NonNullable<IndustryLandingContent["spotlight"]>;
+  site?: MarketingSite;
 }) {
   return (
     <section className="border-t border-slate-200 bg-white">
@@ -313,7 +321,7 @@ function Spotlight({
                   </li>
                 ))}
               </ul>
-              <SpotlightPreviewCard accent={accent} preview={item.preview} />
+              <SpotlightPreviewCard accent={accent} preview={item.preview} site={site} />
             </div>
           ))}
         </div>
@@ -325,9 +333,11 @@ function Spotlight({
 function SpotlightPreviewCard({
   accent,
   preview,
+  site,
 }: {
   accent: IndustryAccent;
   preview: SpotlightPreview;
+  site?: MarketingSite;
 }) {
   if (preview.kind === "email") {
     return (
@@ -336,7 +346,7 @@ function SpotlightPreviewCard({
         className="mt-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
       >
         <div className="border-b border-slate-100 px-5 py-3 text-sm">
-          <span className="text-slate-500">Subject: </span>
+          <span className="text-slate-500">{site ? site.ui.subject : "Subject: "}</span>
           <span className="font-semibold">{preview.subject}</span>
         </div>
         <div className="flex flex-col gap-2 px-5 py-4 text-sm text-slate-700">
@@ -368,7 +378,7 @@ function SpotlightPreviewCard({
       </div>
       <div className={`flex items-center justify-between px-5 py-3 ${accent.soft}`}>
         <span className={`text-sm font-semibold ${accent.softText}`}>
-          Estimated price
+          {site ? site.ui.estimatedPrice : "Estimated price"}
         </span>
         <span className={`text-2xl font-extrabold ${accent.softText}`}>
           {preview.total}

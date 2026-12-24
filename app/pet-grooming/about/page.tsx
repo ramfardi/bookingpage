@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { pageLanguages } from "@/app/lib/marketing";
 import Link from "next/link";
 
 import JsonLd from "@/components/JsonLd";
@@ -22,7 +23,7 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: PAGE_URL },
+  alternates: { canonical: PAGE_URL, languages: pageLanguages("about") },
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,

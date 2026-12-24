@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_PLANS, formatPlanPrice, visibleFeatures, type FeatureAudience } from "@/app/lib/petPlans";
+import { localPetFeatures, type MarketingSite } from "@/app/lib/marketing";
 
 /*
  * /pet-grooming landing page: every feature, split into "for mobile
@@ -25,7 +26,8 @@ const COLUMNS: { audience: FeatureAudience; icon: string; title: string; intro: 
   },
 ];
 
-export default function PetFeatureColumns({ pricingHref }: { pricingHref: string }) {
+export default function PetFeatureColumns({ pricingHref, site }: { pricingHref: string; site?: MarketingSite }) {
+  if (site) return <LocalColumns pricingHref={pricingHref} site={site} />;
   return (
     <section id="features" className="border-t border-slate-200 bg-stone-50">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20">
@@ -63,6 +65,52 @@ export default function PetFeatureColumns({ pricingHref }: { pricingHref: string
         <p className="text-center text-sm text-slate-600">
           <Link href={pricingHref} className="font-semibold text-teal-700 underline hover:text-teal-900">
             Compare Basic and Pro
+          </Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* The same section on a translated site (app/lib/marketing). */
+function LocalColumns({ pricingHref, site }: { pricingHref: string; site: MarketingSite }) {
+  const t = site.ui;
+  const features = localPetFeatures(site);
+  const cols: { audience: FeatureAudience; icon: string; title: string; intro: string }[] = [
+    { audience: "mobile", icon: "🚐", title: t.colMobileTitle, intro: t.colMobileIntro },
+    { audience: "all", icon: "🏠", title: t.colAllTitle, intro: t.colAllIntro },
+  ];
+  return (
+    <section id="features" className="border-t border-slate-200 bg-stone-50">
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <span className="text-sm font-semibold uppercase tracking-widest text-teal-700">{t.colsEyebrow}</span>
+          <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{t.colsH2}</h2>
+          <p className="text-lg text-slate-700">
+            {t.colsIntro(formatPlanPrice(PET_PLANS.pro), formatPlanPrice(PET_PLANS.basic))} {t.colsTap}
+          </p>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {cols.map((col) => (
+            <div
+              key={col.audience}
+              className={`flex flex-col gap-5 rounded-3xl border bg-white p-7 ${
+                col.audience === "mobile" ? "border-teal-600 ring-1 ring-teal-600" : "border-slate-200"
+              }`}
+            >
+              <div>
+                <h3 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+                  <span aria-hidden="true">{col.icon}</span> {col.title}
+                </h3>
+                <p className="mt-1 text-base text-slate-600">{col.intro}</p>
+              </div>
+              <FeatureGroupList features={features.filter((f) => f.audience === col.audience)} detailed showPlan groupText={site.groups} toggleText={t.groupToggle} />
+            </div>
+          ))}
+        </div>
+        <p className="text-center text-sm text-slate-600">
+          <Link href={pricingHref} className="font-semibold text-teal-700 underline hover:text-teal-900">
+            {t.compare}
           </Link>
         </p>
       </div>
