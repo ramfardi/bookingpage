@@ -270,10 +270,10 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
       ],
     },
     heroBeforeAfter: {
-      before: "/images/pet/before-after/before-pomeranian.webp",
-      after: "/images/pet/before-after/after-pomeranian.webp",
-      beforeAlt: "Before: a fluffy, untidy Pomeranian",
-      afterAlt: "After: the same Pomeranian, groomed into a neat teddy-bear shape",
+      before: "/images/pet/before-after/before-pomeranian-santa.webp",
+      after: "/images/pet/before-after/after-pomeranian-santa.webp",
+      beforeAlt: "Before: a fluffy, untidy Pomeranian in a Santa hat",
+      afterAlt: "After: the same Pomeranian in a Santa hat and bow tie, groomed into a neat round shape",
       caption: "Drag to compare. Your before-and-after photos sit right next to the Book button.",
     },
     why: {

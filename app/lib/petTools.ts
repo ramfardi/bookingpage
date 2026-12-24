@@ -76,6 +76,13 @@ export const MARKETING_TOOLS: PetTool[] = [
       "Show the days and areas you're free this week as an Instagram-ready image. Great for mobile groomers posting open spots.",
   },
   {
+    title: "Instagram Grid Maker",
+    href: "/tools/instagram-grid-maker",
+    emoji: "🔲",
+    description:
+      "Split a sale or grand-opening picture into 3, 6 or 9 posts that form one big image on your profile, or into a seamless swipe carousel.",
+  },
+  {
     title: "Business Card with QR Code",
     href: "/tools/business-card",
     emoji: "🪪",

@@ -64,6 +64,7 @@ const MAIN_PAGES = [
   "/advertising-budget-calculator",
   "/service-price-calculator",
   "/tools/business-card",
+  "/tools/instagram-grid-maker",
 
   "/guide",
   "/guide/google-business",

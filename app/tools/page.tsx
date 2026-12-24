@@ -56,6 +56,12 @@ export default function ToolsPage() {
     "Create high-converting promo flyers for Instagram and TikTok in seconds. Add discounts, offers, and contact details, then download a ready-to-post PNG designed to attract clients and boost bookings."
 },
 {
+  title: "Instagram Grid Maker & Seamless Carousel",
+  link: "/tools/instagram-grid-maker",
+  description:
+    "Split one picture into 3, 6 or 9 posts that form a big image on your Instagram profile, sized for the new 3:4 grid, or into a seamless carousel people swipe through. Pieces are numbered in the order to post them."
+},
+{
   title: "Free Business Card Generator with QR Code",
   link: "/tools/business-card",
   description:

@@ -15,13 +15,16 @@ import { currencySymbol, parsePrice, salePercent, salePriceText } from "@/app/li
  */
 
 type Template = "sale" | "spots" | "prices";
-type Size = "post" | "story";
+type Size = "post" | "story" | "grid";
 type SpotDay = { date: string; label: string; zone: string | null; times: string[] };
 
 const SIZES: Record<Size, { w: number; h: number; label: string }> = {
   post: { w: 1080, h: 1080, label: "Post (square)" },
   story: { w: 1080, h: 1920, label: "Story (tall)" },
+  // A 3 x 3 profile grid (3:4 tiles) is 3:4 overall: drawn at 3x, then cut into 9 posts.
+  grid: { w: 1080, h: 1440, label: "Profile grid" },
 };
+const PICKER_SIZES: Size[] = ["post", "story"];
 const COLORS = ["#4f46e5", "#0f766e", "#e11d48", "#d97706", "#111827", "#7c3aed"];
 const FONT = `system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -82,7 +85,17 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: string; customer: CustomerConfig; hasPro: boolean }) {
+export default function MarketingStudio({
+  siteId,
+  customer,
+  hasPro,
+  onMakeGrid,
+}: {
+  siteId: string;
+  customer: CustomerConfig;
+  hasPro: boolean;
+  onMakeGrid?: (dataUrl: string) => void; // "Turn into a profile grid": the post drawn big, for the grid maker
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawId = useRef(0); // only the latest drawing is shown
   const [template, setTemplate] = useState<Template>("sale");
@@ -178,16 +191,14 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
   useEffect(() => setCaptionEdit(null), [caption]);
 
   /* ---- drawing ---- */
-  const draw = useCallback(async () => {
-    const visible = canvasRef.current;
-    if (!visible) return;
-    const id = ++drawId.current;
-    // Drawn off screen, then copied, so quick changes never mix two drawings.
+  const render = useCallback(async (sz: Size, scale = 1): Promise<HTMLCanvasElement> => {
+    // Drawn off screen (at scale x for sharp exports), in W x H units.
     const canvas = document.createElement("canvas");
-    const { w: W, h: H } = SIZES[size];
-    canvas.width = W;
-    canvas.height = H;
+    const { w: W, h: H } = SIZES[sz];
+    canvas.width = W * scale;
+    canvas.height = H * scale;
     const ctx = canvas.getContext("2d")!;
+    ctx.scale(scale, scale);
     const pad = 80;
 
     // Background: photo (cover) or the colour, then the dark overlay.
@@ -212,7 +223,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
     ctx.fillRect(0, 0, W, H);
 
     // Header: logo + business name.
-    let y = size === "story" ? 170 : 90;
+    let y = sz === "story" ? 170 : sz === "grid" ? 150 : 90;
     const logo = customer.branding?.logoUrl;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
@@ -234,7 +245,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
     ctx.fillText(business, W / 2, y + 40);
     y += 90;
 
-    const footerTop = H - (size === "story" ? 330 : 210);
+    const footerTop = H - (sz === "story" ? 330 : 210);
 
     if (template === "sale" && sItem) {
       ctx.font = `700 40px ${FONT}`;
@@ -242,7 +253,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
       ctx.fillText(saleHeadline.toUpperCase(), W / 2, y + 30);
       y += 70;
       // Big percent badge.
-      const r = size === "story" ? 230 : 170;
+      const r = sz === "story" ? 230 : sz === "grid" ? 190 : 170;
       const cy = y + r + 10;
       ctx.beginPath();
       ctx.arc(W / 2, cy, r, 0, Math.PI * 2);
@@ -283,7 +294,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
       ctx.fillStyle = "#ffffff";
       ctx.fillText(spotsHeadline, W / 2, y + 50);
       y += 110;
-      const rows = (spots ?? []).slice(0, size === "story" ? 7 : 5);
+      const rows = (spots ?? []).slice(0, sz === "story" ? 7 : 5);
       const rowH = Math.min(150, (footerTop - y - 20) / Math.max(rows.length, 1));
       if (!rows.length) {
         ctx.font = `600 44px ${FONT}`;
@@ -311,7 +322,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
       ctx.fillStyle = "#ffffff";
       ctx.fillText(pricesHeadline, W / 2, y + 50);
       y += 100;
-      const list = items.slice(0, size === "story" ? 11 : 7);
+      const list = items.slice(0, sz === "story" ? 11 : 7);
       const boxH = footerTop - y - 20;
       const rowH = Math.min(110, boxH / Math.max(list.length, 1));
       ctx.fillStyle = "rgba(255,255,255,0.94)";
@@ -371,11 +382,20 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
       ctx.fillText("Made with SimpleBookMe", W - 30, H - 26);
     }
 
+    return canvas;
+  }, [color, bgSrc, overlay, template, customer, business, sItem, saleHeadline, sPct, saleItem, sOld, sNew, saleEnds, spots, spotsLoading, spotsHeadline, pricesHeadline, items, site, hasPro]);
+
+  const draw = useCallback(async () => {
+    const visible = canvasRef.current;
+    if (!visible) return;
+    const id = ++drawId.current;
+    // Drawn off screen, then copied, so quick changes never mix two drawings.
+    const canvas = await render(size);
     if (id !== drawId.current) return;
-    visible.width = W;
-    visible.height = H;
+    visible.width = canvas.width;
+    visible.height = canvas.height;
     visible.getContext("2d")!.drawImage(canvas, 0, 0);
-  }, [size, color, bgSrc, overlay, template, customer, business, sItem, saleHeadline, sPct, saleItem, sOld, sNew, saleEnds, spots, spotsLoading, spotsHeadline, pricesHeadline, items, site, hasPro]);
+  }, [render, size]);
 
   useEffect(() => {
     setMsg("");
@@ -529,7 +549,7 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
 
         {/* Look */}
         <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(SIZES) as Size[]).map((s) => (
+          {PICKER_SIZES.map((s) => (
             <button key={s} type="button" className={tabBtn(size === s)} onClick={() => setSize(s)}>
               {SIZES[s].label}
             </button>
@@ -587,6 +607,22 @@ export default function MarketingStudio({ siteId, customer, hasPro }: { siteId: 
           Download
         </button>
       </div>
+      {onMakeGrid && (
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              const big = await render("grid", 3);
+              onMakeGrid(big.toDataURL("image/jpeg", 0.92));
+            } catch {
+              setMsg("This background photo can't be used for a grid. Upload it from your device instead.");
+            }
+          }}
+          className="mt-2 w-full rounded-xl border border-indigo-200 bg-indigo-50 py-3 font-semibold text-indigo-800 hover:bg-indigo-100"
+        >
+          🔲 Turn this into a 9-post profile grid
+        </button>
+      )}
       {msg && <p className="mt-2 text-sm text-gray-700">{msg}</p>}
 
       <label className="mt-4 block text-sm">

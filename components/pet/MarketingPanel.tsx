@@ -5,6 +5,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { MARKETING_TOOLS } from "@/app/lib/petTools";
 import MarketingStudio from "./MarketingStudio";
 import BeforeAfterCarousel from "./tools/BeforeAfterCarousel";
+import InstagramSplitter from "@/components/tools/InstagramSplitter";
 
 /*
  * Editor toolbar → Marketing (pet grooming, every plan): full-screen panel,
@@ -12,14 +13,17 @@ import BeforeAfterCarousel from "./tools/BeforeAfterCarousel";
  *   - Instagram posts (MarketingStudio): sale, open spots, price list;
  *   - Before & after carousel: the free tool (/pet-grooming/before-after-carousel)
  *     with the site's name, logo, link and before / after photos filled in;
+ *   - Profile grid: /tools/instagram-grid-maker, fed with a sale / price post
+ *     from the post maker ("Turn this into a 9-post profile grid");
  *   - More free tools: our other marketing tools that suit groomers.
  */
 
-type Tab = "posts" | "carousel" | "tools";
+type Tab = "posts" | "carousel" | "grid" | "tools";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "posts", label: "📸 Instagram posts" },
   { id: "carousel", label: "↔️ Before & after" },
+  { id: "grid", label: "🔲 Profile grid" },
   { id: "tools", label: "🧰 More free tools" },
 ];
 
@@ -38,6 +42,7 @@ export default function MarketingPanel({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("posts");
+  const [gridSrc, setGridSrc] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -78,7 +83,15 @@ export default function MarketingPanel({
         <div className="mx-auto max-w-2xl">
           {tab === "posts" && (
             <>
-              <MarketingStudio siteId={siteId} customer={customer} hasPro={hasPro} />
+              <MarketingStudio
+                siteId={siteId}
+                customer={customer}
+                hasPro={hasPro}
+                onMakeGrid={(src) => {
+                  setGridSrc(src);
+                  setTab("grid");
+                }}
+              />
               <p className="text-center text-xs text-gray-500">
                 Open spots come from your saved schedule and bookings. Changed your hours? Save first, then tap Refresh.
               </p>
@@ -99,6 +112,17 @@ export default function MarketingPanel({
                 defaultCredit={!hasPro}
                 tone="indigo"
               />
+            </>
+          )}
+
+          {tab === "grid" && (
+            <>
+              <p className="mb-4 text-sm text-gray-600">
+                {gridSrc
+                  ? "Your post from the Instagram posts tab, ready to cut into 9 posts. Change it there and tap “Turn this into a 9-post profile grid” again, or choose another picture."
+                  : "Make one big picture across your profile, great for a sale or a grand opening. Tip: design a sale in Instagram posts, then tap “Turn this into a 9-post profile grid”."}
+              </p>
+              <InstagramSplitter initialSrc={gridSrc} />
             </>
           )}
 
