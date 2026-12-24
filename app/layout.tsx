@@ -3,7 +3,7 @@ import Navbar from "@/components/navbar/Navbar";
 import { Providers } from "./providers";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Analytics } from "@vercel/analytics/react";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import GoogleAdsTag from "@/components/GoogleAdsTag";
 import MarketingFooter from "@/components/MarketingFooter";
@@ -329,7 +329,7 @@ export default async function RootLayout({
 
         <GoogleAdsTag />
 
-        <Analytics />
+        <SiteAnalytics />
 
         <SpeedInsights />
       </body>
