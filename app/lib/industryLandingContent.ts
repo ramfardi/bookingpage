@@ -270,10 +270,10 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
       ],
     },
     heroBeforeAfter: {
-      before: "/images/before.webp",
-      after: "/images/after.webp",
-      beforeAlt: "Before: a Shiba Inu in a pink mask",
-      afterAlt: "After: the same Shiba Inu in a yellow knit hat",
+      before: "/images/pet/before-after/before-pomeranian.webp",
+      after: "/images/pet/before-after/after-pomeranian.webp",
+      beforeAlt: "Before: a fluffy, untidy Pomeranian",
+      afterAlt: "After: the same Pomeranian, groomed into a neat teddy-bear shape",
       caption: "Drag to compare. Your before-and-after photos sit right next to the Book button.",
     },
     why: {

@@ -24,6 +24,12 @@ type Fit = { zoom: number; x: number; y: number }; // x, y: -1..1 of the room to
 type Pic = { src: string; img: HTMLImageElement };
 
 const START_FIT: Fit = { zoom: 1, x: 0, y: 0 };
+
+/* Example photos shown until the visitor adds their own. */
+export const EXAMPLE_PHOTOS = {
+  before: "/images/pet/before-after/before-pomeranian.webp",
+  after: "/images/pet/before-after/after-pomeranian.webp",
+};
 const HAND = "'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', 'Chalkboard SE', cursive";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -210,6 +216,7 @@ export default function BeforeAfterCarousel({
   pairs = [],
   defaultCredit = true,
   tone = "teal",
+  examples = true,
 }: {
   brandName?: string;
   logoUrl?: string;
@@ -217,6 +224,7 @@ export default function BeforeAfterCarousel({
   pairs?: { beforeImage: string; afterImage: string }[]; // the site's own before / after photos
   defaultCredit?: boolean;
   tone?: "teal" | "indigo";
+  examples?: boolean; // start with the example Pomeranian photos
 }) {
   const [pics, setPics] = useState<Record<Side, Pic | null>>({ before: null, after: null });
   const [fits, setFits] = useState<Record<Side, Fit>>({ before: START_FIT, after: START_FIT });
@@ -233,6 +241,7 @@ export default function BeforeAfterCarousel({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [caption, setCaption] = useState<string | null>(null);
+  const [example, setExample] = useState<Record<Side, boolean>>({ before: false, after: false });
 
   const alignRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -244,17 +253,26 @@ export default function BeforeAfterCarousel({
     loadImage(logoUrl).then(setLogo).catch(() => setLogo(null));
   }, [logoUrl]);
 
-  async function setPhoto(side: Side, src: string) {
+  async function setPhoto(side: Side, src: string, isExample = false) {
     setMsg("");
     try {
       const img = await loadImage(src);
       setPics((p) => ({ ...p, [side]: { src, img } }));
       setFits((f) => ({ ...f, [side]: START_FIT }));
-      setActive(side === "before" ? "after" : "before");
+      setExample((e) => ({ ...e, [side]: isExample }));
+      if (!isExample) setActive(side === "before" ? "after" : "before");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Couldn't open that photo.");
     }
   }
+
+  // Show the example straight away, so visitors see what they'll get.
+  useEffect(() => {
+    if (!examples) return;
+    void setPhoto("before", EXAMPLE_PHOTOS.before, true);
+    void setPhoto("after", EXAMPLE_PHOTOS.after, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examples]);
 
   function onFile(side: Side, file?: File | null) {
     if (!file) return;
@@ -444,6 +462,11 @@ export default function BeforeAfterCarousel({
       {/* 1. Photos */}
       <div className={box}>
         <p className="mb-3 font-semibold text-slate-900">1. Your photos</p>
+        {(example.before || example.after) && (
+          <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            👀 These are example photos. Tap <strong>Before</strong> or <strong>After</strong> to use your own.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {(["before", "after"] as Side[]).map((side) => (
             <label
@@ -467,7 +490,7 @@ export default function BeforeAfterCarousel({
               )}
               {pics[side] && (
                 <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold uppercase text-slate-800">
-                  {side} · change
+                  {example[side] ? `${side} · example · use yours` : `${side} · change`}
                 </span>
               )}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(side, e.target.files?.[0])} />
