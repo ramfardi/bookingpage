@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
 import { FREE_BOOKINGS, PET_PLANS, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
+import { staffOffered, staffPriceText } from "@/app/lib/staff";
 
 /*
  * Billing in the website editor (pet grooming): current plan / trial,
- * choose Basic or Pro (Stripe Checkout in a new tab), and Manage
- * subscription (Stripe Customer Portal: cancel, switch, card, invoices).
+ * choose Basic or Pro (Stripe Checkout in a new tab), switch plans
+ * (/api/billing/change-plan) and Manage subscription (Stripe Customer
+ * Portal: cancel, card, invoices). Team seats are changed on the Team tab.
  */
 
 const secondary =
@@ -88,6 +90,32 @@ export default function BillingPanel({
     }
   }
 
+  const [switching, setSwitching] = useState<PetPlanKey | null>(null);
+  async function switchPlan(plan: PetPlanKey) {
+    const seats = ent?.staffSeats ?? 0;
+    const note =
+      plan === "basic" && seats > 0
+        ? ` Your ${seats} team seat${seats === 1 ? "" : "s"} will be removed: your groomers stay saved, but clients can only book you.`
+        : "";
+    if (!window.confirm(`Switch to ${PET_PLANS[plan].name}? The difference is prorated on your next invoice.${note}`)) return;
+    setSwitching(plan);
+    setError("");
+    try {
+      const res = await fetch("/api/billing/change-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ siteId, plan }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't switch plans.");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't switch plans.");
+    } finally {
+      setSwitching(null);
+    }
+  }
+
   const subscribed = ent?.source === "subscription";
   const checkoutHref = (plan: PetPlanKey) =>
     `/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
@@ -105,7 +133,10 @@ export default function BillingPanel({
         title: `${PET_PLANS[ent.plan ?? "basic"].name} plan`,
         body: ent.cancelAtPeriodEnd
           ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
-          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime in Manage subscription.`,
+          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime in Manage subscription.` +
+            (staffOffered() && ent.staffSeats > 0
+              ? ` Team: ${ent.staffSeats} groomer${ent.staffSeats === 1 ? "" : "s"} × ${staffPriceText()}/month.`
+              : ""),
         tone: ent.cancelAtPeriodEnd ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
       };
     } else if (ent.source === "trial") {
@@ -183,10 +214,11 @@ export default function BillingPanel({
                   ) : (
                     <button
                       type="button"
-                      onClick={openPortal}
-                      className="block w-full rounded-xl border border-teal-700 px-5 py-3 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                      onClick={() => switchPlan(plan)}
+                      disabled={switching !== null}
+                      className="block w-full rounded-xl border border-teal-700 px-5 py-3 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
                     >
-                      Switch to {PET_PLANS[plan].name}
+                      {switching === plan ? "Switching…" : `Switch to ${PET_PLANS[plan].name}`}
                     </button>
                   )
                 ) : (

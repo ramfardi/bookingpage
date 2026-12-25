@@ -11,6 +11,8 @@ import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
 import { vaccineAlert } from "@/app/lib/vaccines";
 import { petCareFrom, type PetCare } from "@/app/lib/petCare";
 import { cleanLines, linesTotal, type ShopLine } from "@/app/lib/shop";
+import { staffIdFor } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 
 /*
  * Upcoming tab in the editor: confirmed appointments that haven't
@@ -52,7 +54,12 @@ export type UpcomingAppointment = {
   petCare: PetCare | null;
   // Shop items to bring (already in total).
   shopItems: ShopLine[];
+  // Team (app/lib/staff.ts): the groomer's id (OWNER_STAFF_ID for the owner).
+  staffId: string;
 };
+
+/* A groomer as the editor shows them (Upcoming, day view). */
+export type UpcomingGroomer = { id: string; name: string; color: string };
 
 export type UpcomingList = {
   currency: string;
@@ -60,6 +67,7 @@ export type UpcomingList = {
   appointments: UpcomingAppointment[];
   total: number; // sum of known totals
   missingPrices: number; // appointments without a price in the price list
+  groomers: UpcomingGroomer[]; // the owner + bookable groomers (one entry: no team)
 };
 
 const MINUTE = 60_000;
@@ -83,6 +91,8 @@ export async function getUpcoming(
   now = Date.now()
 ): Promise<UpcomingList> {
   const supabase = getSupabase();
+  // Team: a removed groomer's visits show as the owner's.
+  const team = await loadGroomers(siteId, customer);
   const timeZone = customer.timeZone?.trim() || null;
 
   // Anything that started up to a day ago may still be running.
@@ -163,6 +173,7 @@ export async function getUpcoming(
       vaccineAlert: vaccineAlert(profilePet as { vaccines?: unknown; vaccination_expiry?: string | null } | undefined, timeZone ? start.date : String(r.appointment_date ?? start.date)),
       petCare: petCareFrom(profilePet as Record<string, unknown> | undefined),
       shopItems,
+      staffId: staffIdFor(team, r.staff_id as string | null | undefined),
       cancelRequest: r.cancel_requested_at
         ? { at: String(r.cancel_requested_at), note: (r.cancel_request_note as string | null) ?? null }
         : null,
@@ -177,5 +188,6 @@ export async function getUpcoming(
     appointments,
     total: round2(appointments.reduce((sum, a) => sum + (a.total ?? 0), 0)),
     missingPrices: appointments.filter((a) => a.total === null).length,
+    groomers: team.map((g) => ({ id: g.id, name: g.name, color: g.color })),
   };
 }

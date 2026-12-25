@@ -6,6 +6,7 @@ import { withEntitlements } from "@/app/lib/plan";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
 import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { PRO_PLUS_TEXTS } from "@/app/lib/petPlans";
+import { STAFF_TEXTS } from "@/app/lib/staff";
 import { clientLanguage, intlLocale, type ClientLanguage } from "@/app/lib/i18n";
 import { smsAt, smsReminder } from "@/app/lib/i18n/text/smsReminder";
 
@@ -28,6 +29,7 @@ import { smsAt, smsReminder } from "@/app/lib/i18n/text/smsReminder";
  * TWILIO_MESSAGING_SERVICE_SID must be set (and SMS_REMINDERS not "off").
  * SMS_MONTHLY_CAP (default PRO_PLUS_TEXTS = 300) limits texts sent per site
  * per month: reminders and the groomer's replies (incoming texts don't count).
+ * Teams get STAFF_TEXTS (200) more for each paid groomer seat (app/lib/staff.ts).
  *
  * Canada only (app/lib/canada.ts), so the bill can't run away:
  * - only businesses in Canada send texts, and only to Canadian numbers;
@@ -60,10 +62,20 @@ export const platformMonthlyCap = () => {
   return Number.isFinite(n) && n >= 0 ? n : 3000;
 };
 
-export const monthlyCap = () => {
+/* Texts a site may send this month: the base allowance + STAFF_TEXTS per paid groomer seat. */
+export const monthlyCap = (staffSeats = 0) => {
   const n = Number(process.env.SMS_MONTHLY_CAP);
-  return Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS;
+  return (Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS) + Math.max(0, staffSeats) * STAFF_TEXTS;
 };
+
+/* Paid groomer seats (site_subscriptions.staff_seats, supabase/staff.sql); 0 if unknown. */
+export async function paidStaffSeats(siteId: string): Promise<number> {
+  const { data, error } = await getSupabase().from("site_subscriptions").select("staff_seats").eq("site_id", siteId).maybeSingle();
+  return error ? 0 : Math.max(0, Number(data?.staff_seats) || 0);
+}
+
+/* This site's monthly text allowance. */
+export const siteTextCap = async (siteId: string) => monthlyCap(await paidStaffSeats(siteId));
 
 /* The site sends automatic reminders: platform on, owner switched it on, Pro Plus plan. */
 export function autoRemindersOn(customer: CustomerConfig | null | undefined): boolean {
@@ -202,7 +214,8 @@ export async function insertSmsRow(row: Record<string, unknown>): Promise<boolea
 /* null when the site may send one more text this month, else why not. Never sends unchecked. */
 export async function capReason(siteId: string): Promise<string | null> {
   try {
-    if ((await usedThisMonth(siteId)) >= monthlyCap()) return `You've used all ${monthlyCap()} texts for this month. They reset on the 1st.`;
+    const cap = await siteTextCap(siteId);
+    if ((await usedThisMonth(siteId)) >= cap) return `You've used all ${cap} texts for this month. They reset on the 1st.`;
     if ((await usedThisMonth(null)) >= platformMonthlyCap()) {
       console.error(`Texts paused: the platform reached ${platformMonthlyCap()} texts this month (SMS_PLATFORM_MONTHLY_CAP).`);
       return "Texting is paused for the moment. Please try again later or call the client.";

@@ -8,7 +8,7 @@ import { withEntitlements } from "@/app/lib/plan";
 import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { cleanPhone, formatPhone, smsLink } from "@/app/lib/phone";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join, themeFor } from "@/app/lib/email/template";
-import { capReason, insertSmsRow, monthlyCap, sendText, siteServiceSid, smsConfigured, usedThisMonth } from "@/app/lib/sms";
+import { capReason, insertSmsRow, monthlyCap, sendText, siteTextCap, siteServiceSid, smsConfigured, usedThisMonth } from "@/app/lib/sms";
 
 /*
  * Two-way texting (Pro Plus, pet grooming).
@@ -252,7 +252,7 @@ export async function markRead(siteId: string, phone: string) {
 }
 
 export async function textUsage(siteId: string): Promise<{ used: number; cap: number }> {
-  return { used: await usedThisMonth(siteId).catch(() => 0), cap: monthlyCap() };
+  return { used: await usedThisMonth(siteId).catch(() => 0), cap: await siteTextCap(siteId).catch(() => monthlyCap()) };
 }
 
 /* ---------------- replies ---------------- */

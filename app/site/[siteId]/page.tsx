@@ -1865,6 +1865,11 @@ const galleryImages = (
   <EditorBlock id="team" keywords={BLOCK_KEYWORDS.team} shown={shown("team", "team")}>
     <div className="mb-8">
       <TeamSettings
+        siteId={siteId ?? ""}
+        editToken={editToken ?? ""}
+        onSeatsChange={(staffSeats) =>
+          setCustomer({ ...customer, entitlements: customer.entitlements ? { ...customer.entitlements, staffSeats } : customer.entitlements })
+        }
         staff={customer.staff}
         services={customer.services ?? []}
         schedule={customer.schedule}

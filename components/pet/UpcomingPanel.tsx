@@ -11,6 +11,7 @@ import PaymentControl from "./PaymentControl";
 import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
+import TeamDayView from "./TeamDayView";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
@@ -20,6 +21,9 @@ import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
  * haven't finished, soonest first, with service + travel = total (before
  * tax). Finished appointments, and ones marked done / no-show in
  * Clients, drop off. Data: /api/site/{siteId}/upcoming.
+ *
+ * Teams (app/lib/staff.ts): each visit shows its groomer and can be moved
+ * to another one; filter by groomer, or see a day with a column each.
  */
 
 type Appointment = {
@@ -50,7 +54,10 @@ type Appointment = {
   cancelRequest?: { at: string; note: string | null } | null;
   petCare?: PetCare | null;
   shopItems?: ShopLine[];
+  staffId?: string;
 };
+
+type Groomer = { id: string; name: string; color: string };
 
 type Upcoming = {
   currency: string;
@@ -58,6 +65,7 @@ type Upcoming = {
   appointments: Appointment[];
   total: number;
   missingPrices: number;
+  groomers?: Groomer[];
 };
 
 const secondary =
@@ -149,9 +157,39 @@ export default function UpcomingPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Team: filter by groomer, list or day view, move a visit to another groomer.
+  const groomers = data?.groomers ?? [];
+  const team = groomers.length > 1;
+  const [only, setOnly] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "day">("list");
+  const [viewDate, setViewDate] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  async function assign(eventUID: string, staffId: string, force = false) {
+    setMoving(eventUID);
+    setError("");
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/appointments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ action: "assign", eventUID, staffId, force }),
+      });
+      const json = await res.json().catch(() => null);
+      if (json?.code === "GROOMER_BUSY" && !force) {
+        if (window.confirm(`${json.error} Give them this visit anyway?`)) return assign(eventUID, staffId, true);
+        return;
+      }
+      if (!res.ok) throw new Error(json?.error || "Couldn't change the groomer.");
+      setData((d) => d && { ...d, appointments: d.appointments.map((a) => (a.eventUID === eventUID ? { ...a, staffId } : a)) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't change the groomer.");
+    } finally {
+      setMoving(null);
+    }
+  }
+
   const money = (n: number) => `${data?.currency ?? "$"}${n.toFixed(2)}`;
   const now = Date.now();
-  const list = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now);
+  const list = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now && (!team || !only || a.staffId === only));
   const total = Math.round(list.reduce((s, a) => s + (a.total ?? 0), 0) * 100) / 100;
   const missing = list.filter((a) => a.total === null).length;
 
@@ -207,6 +245,81 @@ export default function UpcomingPanel({
                 </div>
               )}
 
+              {team && (
+                <div className="mb-5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-full border bg-white p-0.5 text-sm">
+                      {(["list", "day"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={view === v}
+                          onClick={() => setView(v)}
+                          className={`rounded-full px-3 py-1 font-medium ${view === v ? "bg-slate-900 text-white" : "text-gray-700"}`}
+                        >
+                          {v === "list" ? "List" : "Day view"}
+                        </button>
+                      ))}
+                    </div>
+                    {view === "list" && (
+                      <>
+                        <button
+                          type="button"
+                          aria-pressed={!only}
+                          onClick={() => setOnly(null)}
+                          className={`rounded-full border px-3 py-1 text-sm ${!only ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}
+                        >
+                          Everyone
+                        </button>
+                        {groomers.map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            aria-pressed={only === g.id}
+                            onClick={() => setOnly(only === g.id ? null : g.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${only === g.id ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}
+                          >
+                            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: g.color }} />
+                            {g.name}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                  {view === "day" && (() => {
+                    const all = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now);
+                    const dates = [...new Set([today, ...all.map((a) => a.date)])].sort();
+                    const date = viewDate && dates.includes(viewDate) ? viewDate : dates[0];
+                    return (
+                      <>
+                        <div className="flex flex-wrap gap-1.5">
+                          {dates.slice(0, 14).map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              aria-pressed={d === date}
+                              onClick={() => setViewDate(d)}
+                              className={`rounded-full border px-3 py-1 text-sm ${d === date ? "border-teal-700 bg-teal-700 text-white" : "bg-white"}`}
+                            >
+                              {dayHeading(d, today, tomorrow)}
+                            </button>
+                          ))}
+                        </div>
+                        <TeamDayView
+                          visits={all.filter((a) => a.date === date).map((a) => ({ ...a, staffId: a.staffId ?? groomers[0].id }))}
+                          groomers={groomers}
+                          onOpen={(uid) => {
+                            setView("list");
+                            setOnly(null);
+                            setTimeout(() => document.getElementById(`appt-${uid}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+                          }}
+                        />
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+
               {loading && !data && <p className="text-sm text-gray-500">Loading…</p>}
 
               {data && list.length === 0 && (
@@ -215,7 +328,7 @@ export default function UpcomingPanel({
                 </p>
               )}
 
-              <div className="space-y-6">
+              <div className={`space-y-6 ${team && view === "day" ? "hidden" : ""}`}>
                 {days.map((day) => (
                   <section key={day.date}>
                     <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
@@ -223,7 +336,7 @@ export default function UpcomingPanel({
                     </h3>
                     <ul className="space-y-2">
                       {day.items.map((a) => (
-                        <li key={a.eventUID} className="rounded-xl border bg-white p-4">
+                        <li key={a.eventUID} id={`appt-${a.eventUID}`} className="scroll-mt-24 rounded-xl border bg-white p-4">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-teal-700">
@@ -250,6 +363,28 @@ export default function UpcomingPanel({
                                 )}
                               </p>
                               {a.location && <p className="mt-0.5 truncate text-xs text-gray-500">📍 {a.location}</p>}
+                              {team && (
+                                <label className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gray-600">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-2.5 w-2.5 rounded-full"
+                                    style={{ backgroundColor: groomers.find((g) => g.id === a.staffId)?.color ?? groomers[0].color }}
+                                  />
+                                  <span className="sr-only">Groomer</span>
+                                  <select
+                                    value={a.staffId ?? groomers[0].id}
+                                    disabled={moving === a.eventUID}
+                                    onChange={(e) => assign(a.eventUID, e.target.value)}
+                                    className="rounded-md border bg-white px-1.5 py-0.5 text-xs"
+                                  >
+                                    {groomers.map((g) => (
+                                      <option key={g.id} value={g.id}>
+                                        {g.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
                               <PetCareBadges care={a.petCare} />
                               <BringItems items={a.shopItems} currency={data?.currency} />
                               {a.vaccineAlert && (

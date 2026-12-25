@@ -8,6 +8,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { findConflict, localToEpoch } from "@/app/lib/bookingConflicts";
+import { hasTeam, staffColumn, staffIdFor } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 import {
   loadBusiness,
   syncConfirmedAppointment,
@@ -97,6 +99,11 @@ export async function extendSeries(series: Series, customer: CustomerConfig, now
 
   const duration = getServiceDuration(customer, source.service);
   const travel = travelFromRow(source);
+  // Team (app/lib/staff.ts): repeats stay with the latest visit's groomer
+  // and only clash with that groomer's calendar.
+  const groomers = await loadGroomers(series.site_id, customer);
+  const team = hasTeam(groomers);
+  const staffId = staffIdFor(groomers, (latest as { staff_id?: string | null }).staff_id);
 
   for (let guard = 0; guard < 26; guard++) {
     date = date.add({ days: series.weeks * 7 });
@@ -108,7 +115,7 @@ export async function extendSeries(series: Series, customer: CustomerConfig, now
     if (alreadySkipped.has(dateText)) continue;
 
     const eventUID = `series-${series.id}-${dateText}`.slice(0, 120);
-    const conflict = await findConflict(series.site_id, customer, startMs, duration, eventUID, travel?.driveMinutes ?? 0);
+    const conflict = await findConflict(series.site_id, customer, startMs, duration, eventUID, travel?.driveMinutes ?? 0, team ? { groomers, staffId } : undefined);
     if (conflict) {
       result.skipped.push({ date: dateText, time });
       alreadySkipped.add(dateText);
@@ -132,6 +139,7 @@ export async function extendSeries(series: Series, customer: CustomerConfig, now
       .update({
         series_id: series.id,
         recurrence_weeks: series.weeks,
+        ...(team ? { staff_id: staffColumn(staffId) } : {}),
         ...(source.pet_name ? { pet_name: source.pet_name } : {}),
         ...(source.pet_type ? { pet_type: source.pet_type } : {}),
         ...((source as { customer_phone?: string | null }).customer_phone

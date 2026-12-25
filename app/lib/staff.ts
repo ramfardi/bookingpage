@@ -35,6 +35,10 @@ export const TIME_CLOCK = false;
 
 export const staffOffered = () => process.env.NEXT_PUBLIC_STAFF === "on";
 
+/* Monthly price per extra groomer. Must match the Stripe price in STRIPE_PRICE_PET_STAFF. */
+export const STAFF_PRICE = Number(process.env.NEXT_PUBLIC_STAFF_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_STAFF_PRICE) : 5;
+export const staffPriceText = () => `$${STAFF_PRICE % 1 ? STAFF_PRICE.toFixed(2) : STAFF_PRICE}`;
+
 export type StaffMember = {
   id: string; // permanent
   name: string;

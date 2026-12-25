@@ -1,11 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ScheduleConfig, ScheduleDay } from "@/app/lib/customerConfig";
+import type { Entitlements } from "@/app/lib/petPlans";
+import { supabaseBrowser } from "@/app/lib/supabase-browser";
+import { prepareOwnerPhoto } from "@/app/lib/ownerPhoto";
 import {
   MAX_STAFF,
   STAFF_COLORS,
+  STAFF_PRICE,
+  TRIAL_STAFF_SEATS,
   newStaffId,
+  staffPriceText,
   type StaffConfig,
   type StaffMember,
 } from "@/app/lib/staff";
@@ -17,7 +23,9 @@ import {
  * hides them: their upcoming appointments count as the owner's.
  *
  * seats: extra groomers the plan lets clients book. Groomers past that
- * are kept but can't be booked until the plan has a seat for them.
+ * are kept but can't be booked until the plan has a seat for them. On a
+ * paid Pro / Pro Plus plan the owner buys or drops seats here
+ * (/api/billing/staff, prorated).
  */
 
 const DAYS: { key: ScheduleDay; label: string }[] = [
@@ -42,6 +50,9 @@ const timeLabel = (t: string) => {
 };
 
 export default function TeamSettings({
+  siteId,
+  editToken,
+  onSeatsChange,
   staff,
   services,
   schedule,
@@ -51,6 +62,9 @@ export default function TeamSettings({
   onUpgrade,
   onChange,
 }: {
+  siteId: string;
+  editToken: string;
+  onSeatsChange: (seats: number) => void; // after buying / dropping seats
   staff: StaffConfig | undefined;
   services: string[];
   schedule: ScheduleConfig | undefined;
@@ -65,6 +79,47 @@ export default function TeamSettings({
   const removed = team.members.filter((m) => m.hidden);
   const step = schedule?.intervalMinutes && schedule.intervalMinutes > 0 ? schedule.intervalMinutes : 30;
   const [open, setOpen] = useState<string | null>(null);
+
+  // Plan details (paid or free start) for the seat controls.
+  const [plan, setPlan] = useState<Pick<Entitlements, "source" | "plan" | "staffSeats"> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [seatError, setSeatError] = useState("");
+  const loadPlan = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/billing/status?site=${encodeURIComponent(siteId)}`, {
+        headers: { "x-edit-token": editToken },
+        cache: "no-store",
+      });
+      if (res.ok) setPlan(await res.json());
+    } catch {
+      // Offline: no seat controls.
+    }
+  }, [siteId, editToken]);
+  useEffect(() => {
+    if (!locked) loadPlan();
+  }, [locked, loadPlan]);
+
+  const paid = plan?.source === "subscription" && (plan.plan === "pro" || plan.plan === "proplus");
+  async function setSeats(next: number) {
+    setBusy(true);
+    setSeatError("");
+    try {
+      const res = await fetch("/api/billing/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ siteId, seats: next }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't change your seats.");
+      onSeatsChange(next);
+      await loadPlan();
+    } catch (e) {
+      setSeatError(e instanceof Error ? e.message : "Couldn't change your seats.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const money = (n: number) => `$${(n * STAFF_PRICE).toFixed(2).replace(/\.00$/, "")}`;
 
   const set = (patch: Partial<StaffConfig>) => onChange({ ...team, ...patch });
   const setMember = (id: string, patch: Partial<StaffMember>) =>
@@ -106,7 +161,37 @@ export default function TeamSettings({
         <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">
           {visible.length} of {seats} groomer seat{seats === 1 ? "" : "s"} used (you&apos;re not counted).
           {visible.length > seats && " Groomers past your seats are saved but can't be booked yet."}
+          {plan?.source === "trial" &&
+            ` Free during your free start (up to ${TRIAL_STAFF_SEATS}). On Pro, each groomer is ${staffPriceText()}/month.`}
+          {paid && ` You pay ${staffPriceText()}/month per groomer.`}
         </p>
+        {paid && visible.length > seats && (
+          <button
+            type="button"
+            disabled={busy || visible.length > MAX_STAFF}
+            onClick={() => {
+              const more = visible.length - seats;
+              if (window.confirm(`Add ${more} seat${more === 1 ? "" : "s"} for +${money(more)}/month? You pay only for the rest of this month now (prorated).`)) setSeats(visible.length);
+            }}
+            className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {busy ? "Saving…" : `Add ${visible.length - seats} seat${visible.length - seats === 1 ? "" : "s"} (+${money(visible.length - seats)}/month)`}
+          </button>
+        )}
+        {paid && visible.length < seats && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const fewer = seats - visible.length;
+              if (window.confirm(`Remove ${fewer} unused seat${fewer === 1 ? "" : "s"}? You save ${money(fewer)}/month (credited, prorated).`)) setSeats(visible.length);
+            }}
+            className="mt-3 rounded-xl border px-4 py-2 text-sm font-semibold text-gray-800 disabled:opacity-60"
+          >
+            {busy ? "Saving…" : `Remove ${seats - visible.length} unused seat${seats - visible.length === 1 ? "" : "s"} (−${money(seats - visible.length)}/month)`}
+          </button>
+        )}
+        {seatError && <p className="mt-2 text-sm text-red-700">{seatError}</p>}
       </div>
 
       {/* ---------- The owner ---------- */}
@@ -134,13 +219,18 @@ export default function TeamSettings({
         return (
           <div key={m.id} className="rounded-2xl border bg-white p-4">
             <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-semibold text-white"
-                style={{ backgroundColor: m.color || STAFF_COLORS[(i + 1) % STAFF_COLORS.length] }}
-              >
-                {m.name.trim().charAt(0).toUpperCase() || "?"}
-              </span>
+              {m.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.photo} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-semibold text-white"
+                  style={{ backgroundColor: m.color || STAFF_COLORS[(i + 1) % STAFF_COLORS.length] }}
+                >
+                  {m.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{m.name.trim() || `Groomer ${i + 2}`}</p>
                 <p className={`text-xs ${bookable ? "text-gray-500" : "text-amber-700"}`}>
@@ -167,6 +257,8 @@ export default function TeamSettings({
                     className="mt-1 w-full rounded-xl border p-2.5"
                   />
                 </label>
+
+                <PhotoPicker photo={m.photo} onChange={(photo) => setMember(m.id, { photo })} />
 
                 <div>
                   <p className="text-sm font-medium text-gray-700">Calendar colour</p>
@@ -260,6 +352,58 @@ export default function TeamSettings({
         </details>
       )}
     </section>
+  );
+}
+
+/* Optional groomer photo (shown on the booking page). Compressed in the browser, public "gallery" bucket. */
+function PhotoPicker({ photo, onChange }: { photo?: string; onChange: (next: string | undefined) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function upload(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      const { blob, ext } = await prepareOwnerPhoto(file);
+      const path = `staff/${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabaseBrowser.storage
+        .from("gallery")
+        .upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
+      if (uploadError) throw new Error("Upload failed. Please try again.");
+      onChange(supabaseBrowser.storage.from("gallery").getPublicUrl(path).data.publicUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <p className="text-sm font-medium text-gray-700">
+        Photo <span className="font-normal text-gray-500">(optional, shown when clients choose a groomer)</span>
+      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        <label className="inline-flex cursor-pointer items-center rounded-lg border px-3 py-1.5 text-sm font-medium">
+          {busy ? "Optimizing…" : photo ? "Change photo" : "Upload photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) upload(file);
+            }}
+          />
+        </label>
+        {photo && (
+          <button type="button" onClick={() => onChange(undefined)} className="text-sm text-gray-600 underline">
+            Remove photo
+          </button>
+        )}
+      </div>
+      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+    </div>
   );
 }
 

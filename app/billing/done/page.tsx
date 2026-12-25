@@ -29,7 +29,7 @@ const MESSAGES: Record<string, { title: string; body: string; tone: "ok" | "info
   },
   switch: {
     title: "You already have a plan",
-    body: "To switch between Basic and Pro, open your editor and click Billing → Manage subscription. Your change applies straight away, with the price difference prorated.",
+    body: "To switch between Basic and Pro, open your editor, click Billing, then the Switch button on the plan you want. Your change applies straight away, with the price difference prorated.",
     tone: "info",
   },
   connected: {

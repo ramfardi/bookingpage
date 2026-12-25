@@ -6,10 +6,18 @@ import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
 import { withEntitlements } from "@/app/lib/plan";
 import { cancelAppointment } from "@/app/lib/cancellation";
+import { findConflict } from "@/app/lib/bookingConflicts";
+import { getServiceDuration } from "@/app/lib/bookingSlots";
+import { getSupabase } from "@/app/lib/supabase";
+import { staffColumn } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
  * POST /api/site/{siteId}/appointments
  *   { action: "cancel", eventUID, notify: boolean, message? }
+ *   { action: "assign", eventUID, staffId, force? }  team: give the visit to
+ *     another groomer (checks they're free; force=true books anyway)
  *
  * The groomer removes an appointment from Upcoming, Route or Clients.
  * Everything else follows (app/lib/cancellation.ts). Edit token + owner
@@ -39,6 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
 
   const body = await request.json().catch(() => null);
   const eventUID = String(body?.eventUID ?? "").trim();
+  if (body?.action === "assign" && eventUID) return assign(siteId, site.data, eventUID, String(body.staffId ?? ""), body.force === true);
   if (body?.action !== "cancel" || !eventUID) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400, headers: noStore });
   }
@@ -61,4 +70,49 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
     console.error("Cancel appointment failed:", error);
     return NextResponse.json({ error: "Couldn't cancel it. Please try again." }, { status: 500, headers: noStore });
   }
+}
+
+/* Team (app/lib/staff.ts): move an appointment to another groomer. */
+async function assign(siteId: string, customer: CustomerConfig, eventUID: string, staffId: string, force: boolean) {
+  const groomers = await loadGroomers(siteId, customer);
+  const groomer = groomers.find((g) => g.id === staffId);
+  if (!groomer) return NextResponse.json({ error: "Choose a groomer from your team." }, { status: 400, headers: noStore });
+
+  const db = getSupabase();
+  const { data: row, error } = await db
+    .from("booking_appointments")
+    .select("event_uid, service, appointment_at, travel_minutes")
+    .eq("site_id", siteId)
+    .eq("event_uid", eventUID)
+    .maybeSingle();
+  if (error || !row) return NextResponse.json({ error: "That appointment is gone." }, { status: 404, headers: noStore });
+
+  if (!force) {
+    const clash = await findConflict(
+      siteId,
+      customer,
+      new Date(String(row.appointment_at)).getTime(),
+      getServiceDuration(customer, String(row.service ?? "")),
+      eventUID,
+      Number(row.travel_minutes) || 0,
+      { groomers, staffId: groomer.id }
+    );
+    if (clash) {
+      return NextResponse.json(
+        { error: `${groomer.name} already has an appointment then.`, code: "GROOMER_BUSY" },
+        { status: 409, headers: noStore }
+      );
+    }
+  }
+
+  const { error: saveError } = await db
+    .from("booking_appointments")
+    .update({ staff_id: staffColumn(groomer.id) })
+    .eq("site_id", siteId)
+    .eq("event_uid", eventUID);
+  if (saveError) {
+    console.error("Assigning a groomer failed:", saveError.message);
+    return NextResponse.json({ error: "Couldn't change the groomer. Please try again." }, { status: 500, headers: noStore });
+  }
+  return NextResponse.json({ ok: true, staffId: groomer.id }, { headers: noStore });
 }

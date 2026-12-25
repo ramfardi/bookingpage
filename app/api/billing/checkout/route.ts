@@ -6,7 +6,8 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "@/app/lib/supabase";
 import { isPetSite, loadSubscriptionRow } from "@/app/lib/plan";
 import { ACTIVE_STATUSES, PET_PLANS, isPetPlanKey } from "@/app/lib/petPlans";
-import { BASE_URL, BILLING_VERSION, priceIdFor, stripe } from "@/app/lib/petBilling";
+import { BASE_URL, BILLING_VERSION, priceIdFor, staffPriceId, stripe } from "@/app/lib/petBilling";
+import { MAX_STAFF, staffOffered, visibleMembers } from "@/app/lib/staff";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
@@ -60,6 +61,11 @@ export async function GET(request: Request) {
     return done(row.plan === plan ? "already" : "switch", siteId);
   }
 
+  // Team (app/lib/staff.ts): Pro / Pro Plus pays for the groomers already on the Team tab.
+  const staffPrice = staffPriceId();
+  const groomers = Math.min(MAX_STAFF, visibleMembers(site.data as CustomerConfig).length);
+  const staffLine = plan !== "basic" && staffOffered() && staffPrice && groomers > 0 ? [{ price: staffPrice, quantity: groomers }] : [];
+
   const meta = { siteId, plan, billingVersion: BILLING_VERSION };
   const existingCustomer = row.stripe_customer_id || undefined;
   const ownerEmail =
@@ -69,7 +75,7 @@ export async function GET(request: Request) {
   try {
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price, quantity: 1 }],
+      line_items: [{ price, quantity: 1 }, ...staffLine],
       client_reference_id: siteId,
       metadata: meta,
       subscription_data: { metadata: meta, description: `SimpleBookMe ${PET_PLANS[plan].name} · ${(site.data as CustomerConfig).businessName ?? siteId}` },

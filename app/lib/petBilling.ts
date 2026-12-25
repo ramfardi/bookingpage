@@ -14,8 +14,13 @@ import { PET_PLANS, isPetPlanKey, type PetPlanKey } from "@/app/lib/petPlans";
  * - The webhook calls syncSubscription() for checkout.session.completed
  *   and customer.subscription.created/updated/deleted. It re-reads the
  *   subscription from Stripe, so event payload versions don't matter.
- * - Owners cancel / switch / update their card in Stripe's Customer
- *   Portal (/api/billing/portal).
+ * - Owners cancel / update their card in Stripe's Customer Portal
+ *   (/api/billing/portal). Plans are switched with our own button
+ *   (/api/billing/change-plan): the portal can't switch a subscription
+ *   that has more than one line, which staff seats add.
+ * - Staff (app/lib/staff.ts): each extra groomer is a second line on the
+ *   same subscription (STRIPE_PRICE_PET_STAFF, quantity = seats), changed
+ *   with /api/billing/staff, prorated.
  */
 
 export const BILLING_VERSION = "pet-sub-1";
@@ -28,6 +33,11 @@ export function stripe(): Stripe {
 
 export function priceIdFor(plan: PetPlanKey): string | null {
   return process.env[PET_PLANS[plan].priceEnv]?.trim() || null;
+}
+
+/* $5/month per extra groomer (USD and CAD on the same Stripe price). */
+export function staffPriceId(): string | null {
+  return process.env.STRIPE_PRICE_PET_STAFF?.trim() || null;
 }
 
 export function planForPriceId(priceId?: string | null): PetPlanKey | null {
@@ -64,14 +74,15 @@ export async function syncSubscription(
     return null;
   }
 
-  const item = sub.items.data[0];
+  // The plan line, found by its price (the staff line may come first).
+  const item = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => i.price?.id !== staffPriceId()) ?? sub.items.data[0];
+  const staffItem = staffPriceId() ? sub.items.data.find((i) => i.price?.id === staffPriceId()) : undefined;
   const plan = planForPriceId(item?.price?.id) ?? (isPetPlanKey(sub.metadata?.plan) ? sub.metadata.plan : null);
   const periodEnd =
     (sub as unknown as { current_period_end?: number }).current_period_end ??
     (item as unknown as { current_period_end?: number })?.current_period_end;
 
-  const { error } = await supabase.from("site_subscriptions").upsert(
-    {
+  const row = {
       site_id: siteId,
       plan,
       status: sub.status,
@@ -82,9 +93,11 @@ export async function syncSubscription(
       current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
       cancel_at_period_end: Boolean(sub.cancel_at_period_end),
       updated_at: new Date().toISOString(),
-    },
-    { onConflict: "site_id" }
-  );
+  };
+  const save = (r: Record<string, unknown>) => supabase.from("site_subscriptions").upsert(r, { onConflict: "site_id" });
+  let { error } = await save({ ...row, staff_seats: staffItem?.quantity ?? 0 });
+  // staff_seats not added yet (supabase/staff.sql).
+  if (error && /staff_seats/.test(error.message)) ({ error } = await save(row));
   if (error) throw new Error(`site_subscriptions: ${error.message}`);
   return siteId;
 }
@@ -115,4 +128,73 @@ export async function handleSubscriptionEvent(event: Stripe.Event): Promise<bool
   }
 
   return false;
+}
+
+/* ---------------- changes from the editor ---------------- */
+
+type ChangeResult = { ok: true } | { ok: false; error: string; status: number };
+
+async function liveSubscription(siteId: string) {
+  const { data } = await getSupabase()
+    .from("site_subscriptions")
+    .select("stripe_subscription_id, status, plan")
+    .eq("site_id", siteId)
+    .maybeSingle();
+  if (!data?.stripe_subscription_id || !["active", "trialing", "past_due"].includes(String(data.status))) return null;
+  return stripe().subscriptions.retrieve(data.stripe_subscription_id);
+}
+
+/*
+ * Paid groomer seats (Pro / Pro Plus only). Adds, changes or removes the
+ * staff line; Stripe prorates the difference on the next invoice.
+ */
+export async function setStaffSeats(siteId: string, seats: number): Promise<ChangeResult> {
+  const price = staffPriceId();
+  if (!price) {
+    console.error("Missing STRIPE_PRICE_PET_STAFF.");
+    return { ok: false, error: "Team seats aren't available right now.", status: 500 };
+  }
+  const sub = await liveSubscription(siteId);
+  if (!sub) return { ok: false, error: "Choose the Pro plan first, then add your team.", status: 400 };
+  const planItem = sub.items.data.find((i) => planForPriceId(i.price?.id));
+  const plan = planForPriceId(planItem?.price?.id);
+  if (!plan || plan === "basic") return { ok: false, error: "Team seats come with Pro and Pro Plus. Switch to Pro first.", status: 400 };
+
+  const staffItem = sub.items.data.find((i) => i.price?.id === price);
+  const items =
+    seats > 0
+      ? [staffItem ? { id: staffItem.id, quantity: seats } : { price, quantity: seats }]
+      : staffItem
+        ? [{ id: staffItem.id, deleted: true }]
+        : [];
+  if (!items.length) return { ok: true };
+  await stripe().subscriptions.update(sub.id, { items, proration_behavior: "create_prorations" });
+  await syncSubscription(sub.id, siteId);
+  return { ok: true };
+}
+
+/* Switch Basic / Pro / Pro Plus. Moving to Basic removes the staff line. */
+export async function changePlan(siteId: string, plan: PetPlanKey): Promise<ChangeResult> {
+  const price = priceIdFor(plan);
+  if (!price) {
+    console.error(`Missing Stripe price env for pet plan "${plan}".`);
+    return { ok: false, error: "Couldn't switch plans right now.", status: 500 };
+  }
+  const sub = await liveSubscription(siteId);
+  if (!sub) return { ok: false, error: "No active plan to switch. Choose a plan instead.", status: 400 };
+  const planItem = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => i.price?.id !== staffPriceId());
+  if (!planItem) return { ok: false, error: "Couldn't find your plan in Stripe.", status: 500 };
+  if (planItem.price?.id === price) return { ok: true };
+
+  const staffItem = staffPriceId() ? sub.items.data.find((i) => i.price?.id === staffPriceId()) : undefined;
+  await stripe().subscriptions.update(sub.id, {
+    items: [
+      { id: planItem.id, price },
+      ...(plan === "basic" && staffItem ? [{ id: staffItem.id, deleted: true }] : []),
+    ],
+    proration_behavior: "create_prorations",
+    metadata: { ...sub.metadata, plan },
+  });
+  await syncSubscription(sub.id, siteId);
+  return { ok: true };
 }

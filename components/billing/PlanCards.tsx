@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import CanadaFlag from "@/components/CanadaFlag";
 import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_FEATURES, PET_PLANS, FREE_BOOKINGS, PRO_PLUS_TEXTS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
+import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffOffered, staffPriceText } from "@/app/lib/staff";
 
 /*
  * Basic / Pro (/ Pro Plus, when offered) cards with what each includes. Used on /pet-grooming/pricing
  * and in the editor's Billing panel; the caller supplies each card's button.
+ * English only (the translated sites have their own cards), so the Team
+ * add-on (app/lib/staff.ts) is shown here when it's offered.
  */
 export default function PlanCards({
   action,
@@ -103,6 +106,20 @@ export default function PlanCards({
                   <FeatureGroupList features={PET_FEATURES.filter((f) => f.audience === "mobile" && f.plan === "pro")} />
                 </div>
               </>
+            )}
+            {(pro || plus) && staffOffered() && (
+              <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+                <p className="text-sm font-semibold text-slate-900">
+                  👥 Team: +{staffPriceText()}/month per groomer
+                </p>
+                <ul className="mt-1.5 space-y-1 text-[13px] text-slate-700">
+                  <li>✓ Each groomer has their own hours and calendar</li>
+                  <li>✓ Clients choose a groomer, or &ldquo;anyone available&rdquo;</li>
+                  <li>✓ Day view with a column per groomer</li>
+                  {plus && <li>✓ {STAFF_TEXTS} more texts a month per groomer</li>}
+                </ul>
+                <p className="mt-1.5 text-xs text-slate-500">Working solo? You pay nothing extra. Up to {TRIAL_STAFF_SEATS} groomers free during the free start.</p>
+              </div>
             )}
             {pro && (
               <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
