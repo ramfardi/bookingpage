@@ -905,14 +905,16 @@ export function dayPlanEmail(info: {
   visits: import("@/app/lib/dayPlan").DayVisit[];
   todayUrl: string | null; // offline Today screen, when it's on
   settingsNote: string;
+  groomer?: { name: string; dayUrl: string }; // team: a groomer's own email, with their "My day" link
 }): Email {
   const { customer, visits } = info;
   const n = visits.length;
   const day = formatDate(info.date);
   const e = new EmailBuilder(themeFor(customer), `${n} visit${n === 1 ? "" : "s"} today, first at ${formatTime(visits[0]?.time ?? "")}.`);
-  e.heading(`Your day: ${day}`);
+  e.heading(info.groomer ? `${info.groomer.name}, your day: ${day}` : `Your day: ${day}`);
   e.paragraph(`${n} visit${n === 1 ? "" : "s"}, prepared ${info.preparedAt}. Keep this email: it opens even without signal.`);
-  if (info.todayUrl) e.paragraph(join("For bookings or changes after that, ", link("open Today", info.todayUrl), "."));
+  if (info.groomer) e.paragraph(join("For bookings or changes after that, ", link("open My day", info.groomer.dayUrl), "."));
+  else if (info.todayUrl) e.paragraph(join("For bookings or changes after that, ", link("open Today", info.todayUrl), "."));
 
   visits.forEach((v, i) => {
     e.divider();
@@ -920,6 +922,7 @@ export function dayPlanEmail(info: {
     const p = v.pet;
     e.details([
       ["Service", v.service],
+      ["Groomer", info.groomer ? null : v.groomer],
       ["Phone", v.phone ? formatPhone(v.phone) : null],
       ["Address", v.location],
       ["Pet", [v.petType === "cat" ? "Cat" : v.petType === "dog" ? "Dog" : null, p.breed, p.size, p.coat].filter(Boolean).join(" · ") || null],
@@ -933,7 +936,7 @@ export function dayPlanEmail(info: {
     ]);
     if (v.location && v.mapsUrl) e.paragraph(link("Open in Maps", v.mapsUrl));
     if (v.vaccineAlert) e.callout(v.vaccineAlert, "warning");
-    if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", "Your notes");
+    if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", info.groomer ? "Salon notes" : "Your notes");
     if (p.ownerNotes) e.callout(p.ownerNotes, "info", "From the owner");
     if (v.message) e.callout(v.message, "info", "Booking message");
   });
@@ -945,6 +948,13 @@ export function dayPlanEmail(info: {
   e.small(info.settingsNote);
   return {
     subject: clean(`Your day: ${n} visit${n === 1 ? "" : "s"} on ${day}`),
-    ...e.build({ footer: ["You're receiving this because you turned on the morning email in your SimpleBookMe editor.", POWERED_BY] }),
+    ...e.build({
+      footer: [
+        info.groomer
+          ? `You're receiving this because ${customer.businessName || "your salon"} added you to their team.`
+          : "You're receiving this because you turned on the morning email in your SimpleBookMe editor.",
+        POWERED_BY,
+      ],
+    }),
   };
 }

@@ -62,6 +62,8 @@ type Day = {
   timeZone: string | null;
   base: { lat: number; lon: number; label: string } | null;
   stops: Stop[];
+  groomers?: { id: string; name: string; color: string }[]; // team (app/lib/staff.ts)
+  staffId?: string | null;
 };
 
 const secondary =
@@ -137,6 +139,9 @@ export default function RoutePanel({
   const [optimizeOpen, setOptimizeOpen] = useState(false);
   const [previewOrder, setPreviewOrder] = useState<string[] | null>(null);
   const startedRef = useRef(false);
+  // Team: whose route (null = everyone on the map; the optimizer uses one groomer).
+  const staffRef = useRef<string | null>(null);
+  const [staff, setStaffState] = useState<string | null>(null);
 
   const mapBox = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
@@ -150,7 +155,10 @@ export default function RoutePanel({
       setError("");
       try {
         const res = await fetch(
-          `/api/site/${encodeURIComponent(siteId)}/route-day${wanted ? `?date=${wanted}` : ""}`,
+          `/api/site/${encodeURIComponent(siteId)}/route-day?${new URLSearchParams({
+            ...(wanted ? { date: wanted } : {}),
+            ...(staffRef.current ? { staff: staffRef.current } : {}),
+          })}`,
           { headers: { "x-edit-token": editToken }, cache: "no-store" }
         );
         const json = await res.json().catch(() => null);
@@ -322,6 +330,27 @@ export default function RoutePanel({
 
   return (
     <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Route map">
+      {(day?.groomers?.length ?? 0) > 1 && !needsVerify && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b bg-white px-4 py-2 text-sm" role="group" aria-label="Whose route">
+          {[{ id: null as string | null, name: "Everyone", color: "" }, ...day!.groomers!].map((g) => (
+            <button
+              key={g.id ?? "all"}
+              type="button"
+              aria-pressed={staff === g.id}
+              onClick={() => {
+                staffRef.current = g.id;
+                setStaffState(g.id);
+                setPreviewOrder(null);
+                load(date);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 ${staff === g.id ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}
+            >
+              {g.color && <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: g.color }} />}
+              {g.name}
+            </button>
+          ))}
+        </div>
+      )}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-lg font-semibold">Route</h2>
@@ -382,6 +411,8 @@ export default function RoutePanel({
               <RouteOptimizer
                 siteId={siteId}
                 editToken={editToken}
+                staffId={(day?.groomers?.length ?? 0) > 1 ? staff ?? day!.groomers![0].id : null}
+                staffName={(day?.groomers?.length ?? 0) > 1 ? day!.groomers!.find((g) => g.id === (staff ?? day!.groomers![0].id))?.name ?? null : null}
                 date={date}
                 onDateChange={(d) => load(d)}
                 onClose={() => setOptimizeOpen(false)}

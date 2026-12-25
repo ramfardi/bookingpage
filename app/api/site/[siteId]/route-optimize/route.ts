@@ -8,12 +8,16 @@ import { requirePro } from "@/app/lib/plan";
 import { todayFor } from "@/app/lib/routeDay";
 import { firstOptimizableDate } from "@/app/lib/routeOptimize";
 import { RouteError, cancelRoutePlan, previewRoute, sendRoutePlan } from "@/app/lib/routeProposals";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { OWNER_STAFF_ID, hasTeam } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 
 /*
  * "Optimize my route" for the editor's Route map (Pro).
  *
- * GET  ?date=YYYY-MM-DD[&keep=uid,uid]  -> the suggestion + any plan already sent
- * POST { action: "send", date, keep }   -> email the new times to clients
+ * GET  ?date=YYYY-MM-DD[&keep=uid,uid][&staff=id]  -> the suggestion + any plan already sent
+ * POST { action: "send", date, keep, staff? }     -> email the new times to clients
+ * (staff: teams optimize one groomer's route; default the owner's)
  * POST { action: "cancel", planId }     -> cancel requests still open
  *
  * Same protection as Route: edit token + owner session (emailed code).
@@ -52,6 +56,14 @@ const keepList = (value: unknown) =>
     .filter(Boolean)
     .slice(0, 100);
 
+/* Teams optimize one groomer at a time (the owner when none is chosen); no team: null. */
+async function routeStaff(siteId: string, customer: CustomerConfig, wanted: unknown): Promise<string | null> {
+  const groomers = await loadGroomers(siteId, customer);
+  if (!hasTeam(groomers)) return null;
+  const id = String(wanted ?? "");
+  return groomers.some((g) => g.id === id) ? id : OWNER_STAFF_ID;
+}
+
 function fail(error: unknown, fallback: string) {
   if (error instanceof RouteError) return NextResponse.json({ error: error.message }, { status: error.status, headers: noStore });
   console.error(fallback, error);
@@ -68,7 +80,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
   const date = DATE.test(requested) ? requested : firstOptimizableDate(todayFor(site.data.timeZone));
 
   try {
-    return NextResponse.json(await previewRoute(siteId, site.data, date, keepList(url.searchParams.get("keep"))), {
+    return NextResponse.json(await previewRoute(siteId, site.data, date, keepList(url.searchParams.get("keep")), await routeStaff(siteId, site.data, url.searchParams.get("staff"))), {
       headers: noStore,
     });
   } catch (e) {
@@ -86,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
     if (body?.action === "send") {
       const date = String(body.date ?? "");
       if (!DATE.test(date)) return NextResponse.json({ error: "Invalid date." }, { status: 400, headers: noStore });
-      return NextResponse.json(await sendRoutePlan(siteId, site.data, date, keepList(body.keep)), { headers: noStore });
+      return NextResponse.json(await sendRoutePlan(siteId, site.data, date, keepList(body.keep), await routeStaff(siteId, site.data, body.staff)), { headers: noStore });
     }
     if (body?.action === "cancel") {
       const planId = String(body.planId ?? "");

@@ -15,6 +15,9 @@ import type { CustomerConfig, ScheduleConfig, ScheduleDay } from "./customerConf
  *   count as the owner's (staffIdFor).
  * - Not offered until NEXT_PUBLIC_STAFF=on (English sites only for now).
  *
+ * Each groomer has a private "My day" link (no login, app/lib/staffDay.ts)
+ * and, optionally, a morning email. Earnings: app/lib/staffEarnings.ts.
+ *
  * Clock in / out is not built. The ids here are permanent so time
  * records can be attached to a groomer later (see TIME_CLOCK).
  */
@@ -47,13 +50,21 @@ export type StaffMember = {
   services?: string[]; // services they do; empty or missing = all
   days?: Partial<Record<ScheduleDay, string[]>>; // own weekly hours; missing = the business hours
   hidden?: boolean; // removed: kept for old appointments
+  email?: string; // their "My day" morning email (optional)
+  morningEmail?: boolean; // false = no morning email (default on when there's an email)
+  linkVersion?: number; // bumped to reset their private "My day" link
+  pay?: PayRate[]; // commission history, oldest first (earnings, app/lib/staffEarnings.ts)
 };
+
+/* Commission from a date on: "50% from 2027-01-01". Earlier visits keep the older rate. */
+export type PayRate = { from: string; percent: number };
 
 export type StaffConfig = {
   members: StaffMember[]; // extra groomers (not the owner)
   ownerName?: string; // how clients see the owner, e.g. "Maria"
   ownerServices?: string[]; // services the owner does; empty = all
   clientsChoose?: boolean; // clients pick a groomer (default true)
+  showPhones?: boolean; // groomers see clients' phone numbers on their "My day" page / email (default off)
 };
 
 export const STAFF_COLORS = ["#0f766e", "#7c3aed", "#db2777", "#ea580c", "#2563eb", "#65a30d", "#0891b2", "#9333ea"];
@@ -139,6 +150,12 @@ export function groomerName(groomers: Groomer[], staffId: string | null | undefi
   return groomers.find((g) => g.id === staffIdFor(groomers, staffId))?.name ?? groomers[0]?.name ?? "";
 }
 
+/* The commission rate for a visit on `date` (YYYY-MM-DD), or null when none is set yet. */
+export function rateOn(pay: PayRate[] | undefined, date: string): number | null {
+  const r = [...(pay ?? [])].filter((p) => p.from <= date).sort((a, b) => a.from.localeCompare(b.from)).pop();
+  return r ? r.percent : null;
+}
+
 /* Cleans the team saved by the editor (app/api/site/[siteId]/route.ts). */
 export function cleanStaff(value: unknown): StaffConfig | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -167,6 +184,10 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
       ...(names(m.services)?.length ? { services: names(m.services) } : {}),
       ...(m.days ? { days: days(m.days) } : {}),
       ...(m.hidden === true ? { hidden: true } : {}),
+      ...(typeof m.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email.trim()) ? { email: m.email.trim().toLowerCase().slice(0, 200) } : {}),
+      ...(m.morningEmail === false ? { morningEmail: false } : {}),
+      ...(Number.isInteger(m.linkVersion) && m.linkVersion! > 0 ? { linkVersion: Math.min(m.linkVersion!, 1_000_000) } : {}),
+      ...(Array.isArray(m.pay) && m.pay.length ? { pay: cleanPay(m.pay) } : {}),
     }));
   // Never more than MAX_STAFF visible groomers.
   let visible = 0;
@@ -176,5 +197,16 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
     ...(typeof v.ownerName === "string" && v.ownerName.trim() ? { ownerName: v.ownerName.trim().slice(0, 60) } : {}),
     ...(names(v.ownerServices)?.length ? { ownerServices: names(v.ownerServices) } : {}),
     ...(v.clientsChoose === false ? { clientsChoose: false } : {}),
+    ...(v.showPhones === true ? { showPhones: true } : {}),
   };
+}
+
+function cleanPay(list: unknown[]): PayRate[] {
+  const byDate = new Map<string, number>();
+  for (const p of list) {
+    const r = p as Partial<PayRate>;
+    const percent = Math.round(Number(r?.percent) * 100) / 100;
+    if (typeof r?.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.from) && percent >= 0 && percent <= 100) byDate.set(r.from, percent);
+  }
+  return [...byDate].sort(([a], [b]) => a.localeCompare(b)).slice(-50).map(([from, percent]) => ({ from, percent }));
 }

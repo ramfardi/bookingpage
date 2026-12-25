@@ -42,7 +42,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : todayFor(site.data.timeZone);
 
   try {
-    return NextResponse.json(await getRouteDay(siteId, site.data, date), { headers: noStore });
+    // Team: ?staff= shows one groomer's route (app/lib/staff.ts).
+    const staff = (new URL(request.url).searchParams.get("staff") ?? "").trim().slice(0, 40) || null;
+    return NextResponse.json(await getRouteDay(siteId, site.data, date, staff), { headers: noStore });
   } catch (error) {
     console.error("Route day failed:", error);
     return NextResponse.json({ error: "Couldn't load this day. Please try again." }, { status: 500, headers: noStore });

@@ -117,7 +117,7 @@ export type MarketingSite = {
   features: LocalFeaturePage[];
   /* PET_FEATURES (app/lib/petPlans.ts) by their English title. */
   petFeatures: Record<string, { title: string; text: string }>;
-  groups: Record<FeatureGroupKey, { label: string; blurb: string }>;
+  groups: Partial<Record<FeatureGroupKey, { label: string; blurb: string }>>; // "team" is English only for now
   pricingFaq: { q: string; a: string }[];
 
   about: {

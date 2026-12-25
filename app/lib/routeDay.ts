@@ -13,6 +13,8 @@ import { normalizeEmail } from "@/app/lib/clients";
 import { vaccineAlert } from "@/app/lib/vaccines";
 import { petCareFrom, type PetCare } from "@/app/lib/petCare";
 import { cleanLines, type ShopLine } from "@/app/lib/shop";
+import { hasTeam, staffIdFor } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 
 /*
  * One day of appointments for the editor's Route map (mobile groomers).
@@ -48,6 +50,7 @@ export type RouteStop = {
   cancelRequested: boolean; // the client asked to cancel
   petCare: PetCare | null; // pet card: difficulty, groom time, health
   shopItems: ShopLine[]; // shop items to bring
+  staffId: string; // team: the groomer (OWNER_STAFF_ID for the owner)
 };
 
 export type RouteDay = {
@@ -55,6 +58,9 @@ export type RouteDay = {
   timeZone: string | null;
   base: { lat: number; lon: number; label: string } | null;
   stops: RouteStop[];
+  // Team (app/lib/staff.ts): everyone who can have visits, and whose day this is (null: everyone).
+  groomers: { id: string; name: string; color: string }[];
+  staffId: string | null;
 };
 
 const toNum = (v: unknown): number | null => {
@@ -83,8 +89,12 @@ export function todayFor(timeZone?: string | null): string {
   }
 }
 
-export async function getRouteDay(siteId: string, customer: CustomerConfig, date: string): Promise<RouteDay> {
+/* staffId (teams): only that groomer's visits, their own route. */
+export async function getRouteDay(siteId: string, customer: CustomerConfig, date: string, staffId: string | null = null): Promise<RouteDay> {
   const supabase = getSupabase();
+  const groomers = await loadGroomers(siteId, customer);
+  const team = hasTeam(groomers);
+  const only = team && staffId && groomers.some((g) => g.id === staffId) ? staffId : null;
   const timeZone = customer.timeZone?.trim() || null;
 
   let fromIso: string, toIso: string;
@@ -109,7 +119,9 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
     ? await query.gte("appointment_at", fromIso).lt("appointment_at", toIso).order("appointment_at").limit(200)
     : await query.eq("appointment_date", date).order("appointment_at").limit(200);
   if (error) throw new Error(`appointments: ${error.message}`);
-  dayRows = (data ?? []) as Record<string, unknown>[];
+  dayRows = ((data ?? []) as Record<string, unknown>[]).filter(
+    (r) => !only || staffIdFor(groomers, r.staff_id as string | null | undefined) === only
+  );
 
   const emails = [...new Set(dayRows.map((r) => normalizeEmail(String(r.customer_email ?? ""))).filter(Boolean))];
 
@@ -171,6 +183,7 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       cancelRequested: Boolean(r.cancel_requested_at),
       petCare: petCareFrom(profilePet as Record<string, unknown> | undefined),
       shopItems: cleanLines(r.shop_items),
+      staffId: staffIdFor(groomers, r.staff_id as string | null | undefined),
     };
   });
 
@@ -181,5 +194,12 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
     base = null;
   }
 
-  return { date, timeZone, base, stops };
+  return {
+    date,
+    timeZone,
+    base,
+    stops,
+    groomers: team ? groomers.map((g) => ({ id: g.id, name: g.name, color: g.color })) : [],
+    staffId: only,
+  };
 }

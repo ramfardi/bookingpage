@@ -28,6 +28,7 @@ import {
   routeProposalEmail,
   type RouteOwnerLine,
 } from "@/app/lib/email/routeEmails";
+import { staffColumn } from "@/app/lib/staff";
 
 /*
  * "Optimize my route": proposals of new times sent to clients, their
@@ -136,12 +137,12 @@ const db = () => getSupabase();
 
 /* ---------- the day ---------- */
 
-/* Working hours that weekday (weekly schedule), or null. */
-function workingWindow(customer: CustomerConfig, date: string) {
+/* Working hours that weekday (weekly schedule; a groomer's own hours for teams), or null. */
+function workingWindow(customer: CustomerConfig, date: string, days?: Partial<Record<string, string[]>>) {
   const schedule = customer.schedule;
   const day = weekdayOf(date);
   if (!hasWeeklySchedule(schedule) || !day) return null;
-  const blocks = (schedule.days?.[day] ?? []).map(toMinutes);
+  const blocks = ((days ?? schedule.days)?.[day] ?? []).map(toMinutes);
   if (!blocks.length) return null;
   const step = schedule.intervalMinutes > 0 ? schedule.intervalMinutes : 30;
   return { start: Math.min(...blocks), end: Math.max(...blocks) + step };
@@ -183,15 +184,17 @@ function optStops(stops: RouteStop[], infos: StopInfo[]): OptStop[] {
     });
 }
 
+/* staffId (teams): one groomer's day, their hours and their own plans. */
 export async function previewRoute(
   siteId: string,
   customer: CustomerConfig,
   date: string,
-  keep: string[] = []
+  keep: string[] = [],
+  staffId: string | null = null
 ): Promise<RoutePreview> {
   const today = todayFor(customer.timeZone);
   const firstAllowed = firstOptimizableDate(today);
-  const [day, plan] = await Promise.all([getRouteDay(siteId, customer, date), getPlanStatus(siteId, date)]);
+  const [day, plan] = await Promise.all([getRouteDay(siteId, customer, date, staffId), getPlanStatus(siteId, date, staffId)]);
 
   // Clients with an open request can't be asked again until it's settled.
   const locked = new Set(
@@ -203,7 +206,11 @@ export async function previewRoute(
   const allowed = date >= firstAllowed;
 
   const result = allowed
-    ? optimizeRoute({ base: day.base, stops: optStops(day.stops, stops), window: workingWindow(customer, date) })
+    ? optimizeRoute({
+        base: day.base,
+        stops: optStops(day.stops, stops),
+        window: workingWindow(customer, date, day.staffId ? customer.staff?.members?.find((m) => m.id === day.staffId)?.days : undefined),
+      })
     : null;
 
   return { date, today, firstAllowed, allowed, unit: unitOf(customer), hasBase: Boolean(day.base), stops, result, plan };
@@ -244,14 +251,11 @@ async function loadPlan(planId: string) {
 }
 
 /* The newest plan for a day (settling any answers that are overdue). */
-export async function getPlanStatus(siteId: string, date: string): Promise<PlanStatus | null> {
-  const { data, error } = await db()
-    .from("route_plans")
-    .select("id")
-    .eq("site_id", siteId)
-    .eq("plan_date", date)
-    .order("created_at", { ascending: false })
-    .limit(1);
+/* staffId (teams): that groomer's plans only (route_plans.staff_id, null = the owner). */
+export async function getPlanStatus(siteId: string, date: string, staffId: string | null = null): Promise<PlanStatus | null> {
+  let query = db().from("route_plans").select("id").eq("site_id", siteId).eq("plan_date", date);
+  if (staffId) query = staffColumn(staffId) ? query.eq("staff_id", staffColumn(staffId)!) : query.is("staff_id", null);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1);
   if (error) {
     // Table not created yet (supabase/route_optimization.sql): no plans.
     console.error("route_plans lookup failed:", error.message);
@@ -306,9 +310,9 @@ function localParts(ms: number, timeZone: string | null, fallbackDate: string) {
   return { date: z.toPlainDate().toString(), time: z.toPlainTime().toString({ smallestUnit: "minute" }) };
 }
 
-export async function sendRoutePlan(siteId: string, customerIn: CustomerConfig, date: string, keep: string[]) {
+export async function sendRoutePlan(siteId: string, customerIn: CustomerConfig, date: string, keep: string[], staffId: string | null = null) {
   const customer = await withEntitlements(siteId, customerIn);
-  const preview = await previewRoute(siteId, customer, date, keep);
+  const preview = await previewRoute(siteId, customer, date, keep, staffId);
   if (!preview.allowed) {
     throw new RouteError(`Optimizing starts ${3} days ahead, so clients have time to answer. Try ${preview.firstAllowed} or later.`);
   }
@@ -318,12 +322,19 @@ export async function sendRoutePlan(siteId: string, customerIn: CustomerConfig, 
   const result = preview.result;
   if (!result?.changes.length) throw new RouteError("There's nothing to change: this day is already in a good order.");
 
-  const day = await getRouteDay(siteId, customer, date);
+  const day = await getRouteDay(siteId, customer, date, staffId);
   const byId = new Map(day.stops.map((s) => [s.eventUID, s]));
 
   const { data: plan, error } = await db()
     .from("route_plans")
-    .insert({ site_id: siteId, plan_date: date, status: "active", km_before: result.kmBefore, km_after: result.kmAfter })
+    .insert({
+      site_id: siteId,
+      plan_date: date,
+      status: "active",
+      km_before: result.kmBefore,
+      km_after: result.kmAfter,
+      ...(day.staffId ? { staff_id: staffColumn(day.staffId) } : {}),
+    })
     .select("*")
     .single();
   if (error || !plan) {
@@ -387,7 +398,7 @@ export async function sendRoutePlan(siteId: string, customerIn: CustomerConfig, 
     }
   }
 
-  return { sent, failed, plan: await getPlanStatus(siteId, date) };
+  return { sent, failed, plan: await getPlanStatus(siteId, date, day.staffId) };
 }
 
 export async function cancelRoutePlan(siteId: string, planId: string) {

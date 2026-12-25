@@ -18,6 +18,8 @@ import { mapsUrl } from "@/app/lib/mobileService";
 
 export type DayVisit = {
   eventUID: string;
+  groomer: string | null; // team: who the visit is with (null: no team)
+  staffId: string;
   date: string; // business-local YYYY-MM-DD
   time: string;
   endTime: string;
@@ -73,11 +75,13 @@ export async function getDayPlan(
   siteId: string,
   customer: CustomerConfig,
   dates: string[],
-  opts: { privateNotes: boolean } = { privateNotes: true }
+  // staffId: one groomer's visits only (their "My day"); hidePhones: no client phone numbers.
+  opts: { privateNotes: boolean; staffId?: string; hidePhones?: boolean } = { privateNotes: true }
 ): Promise<DayPlan> {
   const supabase = getSupabase();
   const list = await getUpcoming(siteId, customer);
-  const wanted = list.appointments.filter((a) => dates.includes(a.date));
+  const wanted = list.appointments.filter((a) => dates.includes(a.date) && (!opts.staffId || a.staffId === opts.staffId));
+  const team = list.groomers.length > 1;
 
   // Pet details and booking messages for these visits.
   const emails = [...new Set(wanted.map((a) => a.clientEmail))];
@@ -110,7 +114,9 @@ export async function getDayPlan(
       service: a.service,
       durationMinutes: a.durationMinutes,
       clientName: a.clientName,
-      phone: a.phone,
+      phone: opts.hidePhones ? null : a.phone,
+      groomer: team ? list.groomers.find((g) => g.id === a.staffId)?.name ?? null : null,
+      staffId: a.staffId,
       location: a.location,
       mapsUrl: a.location ? mapsUrl(a.location) : null,
       petName: a.petName,

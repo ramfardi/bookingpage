@@ -110,9 +110,13 @@ export default function RouteOptimizer({
   onClose,
   onPreviewOrder,
   onChanged,
+  staffId = null,
+  staffName = null,
 }: {
   siteId: string;
   editToken: string;
+  staffId?: string | null; // team: optimize this groomer's route (app/lib/staff.ts)
+  staffName?: string | null;
   date: string;
   onDateChange: (date: string) => void;
   onClose: () => void;
@@ -151,6 +155,7 @@ export default function RouteOptimizer({
       setError("");
       try {
         const q = new URLSearchParams({ date });
+        if (staffId) q.set("staff", staffId);
         if (keepIds.length) q.set("keep", keepIds.join(","));
         const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/route-optimize?${q}`, {
           headers: { "x-edit-token": editToken },
@@ -170,7 +175,7 @@ export default function RouteOptimizer({
         setLoading(false);
       }
     },
-    [siteId, editToken, date]
+    [siteId, editToken, date, staffId]
   );
 
   useEffect(() => {
@@ -200,7 +205,7 @@ export default function RouteOptimizer({
       const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/route-optimize`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-edit-token": editToken },
-        body: JSON.stringify(body),
+        body: JSON.stringify(staffId ? { ...body, staff: staffId } : body),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error || "Something went wrong. Please try again.");
@@ -255,7 +260,7 @@ export default function RouteOptimizer({
     <div className="fixed inset-0 z-[10001] flex flex-col bg-white md:absolute md:inset-auto md:bottom-4 md:right-4 md:top-4 md:z-[1100] md:w-[27rem] md:rounded-2xl md:shadow-2xl">
       <header className="flex items-start justify-between gap-3 border-b px-4 py-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">✨ Optimize my route</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">✨ Optimize {staffName ? `${staffName}’s` : "my"} route</p>
           <p className="text-lg font-semibold text-gray-900">{niceDate(date)}</p>
         </div>
         <div className="flex items-center gap-2">

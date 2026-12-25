@@ -13,7 +13,7 @@
  * "Bookings" = rows in booking_appointments (cancelled ones are deleted, so
  * they don't count). Sites created before this keep their old end date.
  */
-import { TRIAL_STAFF_SEATS } from "./staff";
+import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffOffered, staffPriceText } from "./staff";
 
 export const FREE_BOOKINGS = 100;
 export const TRIAL_DAYS = 90;
@@ -59,7 +59,7 @@ export type FeatureAudience = "mobile" | "all";
  * group with a "?" that opens its features (components/pet/FeatureGroupList.tsx).
  */
 export type FeatureGroupKey =
-  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing"
+  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing" | "team"
   | "m-route" | "m-optimize" | "m-travel" | "m-zones" | "m-day" | "m-report";
 
 export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string; blurb: string }[] = [
@@ -69,6 +69,7 @@ export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string
   { key: "clients", icon: "🐾", label: "Clients & pet profiles", blurb: "Every pet's history, notes and vaccines in one place." },
   { key: "website", icon: "🌐", label: "Your grooming website", blurb: "A homepage, gallery and services page that look like you." },
   { key: "marketing", icon: "📣", label: "Marketing & sales", blurb: "Reviews, Instagram posts, sales and a small shop." },
+  { key: "team", icon: "👥", label: "Staff & team", blurb: `Add your groomers for ${staffPriceText()}/month each. Working alone? Nothing extra.` },
   { key: "m-route", icon: "🗺️", label: "Route map & navigation", blurb: "Your whole day on a map, then one tap to Google Maps." },
   { key: "m-optimize", icon: "⚡", label: "Shorter driving days", blurb: "A better order for your stops, and bookings that fit your route." },
   { key: "m-travel", icon: "🚗", label: "Travel fees & drive time", blurb: "Travel fees by distance, and time to drive between visits." },
@@ -169,7 +170,25 @@ export const PRO_MOBILE_FEATURES = titles("mobile", "pro");
 export const PRO_PLUS_FEATURES = titles("all", "proplus");
 
 /* The feature list to show publicly: Pro Plus features only when it's offered. */
-export const visibleFeatures = () => PET_FEATURES.filter((f) => f.plan !== "proplus" || proPlusOffered());
+/*
+ * Staff & team (app/lib/staff.ts): an add-on, so it's not in PET_FEATURES
+ * (plan cards, emails and the translated sites leave it out). Shown on
+ * the English landing page when NEXT_PUBLIC_STAFF is on.
+ */
+export const TEAM_FEATURES: PetFeature[] = [
+  { audience: "all", plan: "pro", group: "team", title: `Add your groomers: ${staffPriceText()}/month each`, text: `Each groomer you add is a seat on your Pro plan, and you're never counted. Working alone? You pay nothing extra. Up to ${TRIAL_STAFF_SEATS} groomers are free during your free start.` },
+  { audience: "all", plan: "pro", group: "team", title: "Own hours and calendar for each groomer", text: "Set the days and hours each groomer works and the services they do. Their bookings never clash with each other." },
+  { audience: "all", plan: "pro", group: "team", title: "Clients choose a groomer, or anyone available", text: "Clients see your team with photos. \"Anyone available\" shows the most open times and gives the visit to whoever is free (the closest van for mobile visits)." },
+  { audience: "all", plan: "pro", group: "team", title: "Day view with a column per groomer", text: "See the whole team's day side by side, filter Upcoming by groomer and move a visit to someone else in one tap." },
+  { audience: "all", plan: "pro", group: "team", title: "A private \"My day\" page for each groomer", text: "No logins: each groomer gets their own link with today's and tomorrow's visits, pet details and notes. Client phone numbers only if you allow it." },
+  { audience: "all", plan: "pro", group: "team", title: "Morning email for each groomer", text: "Each groomer can get their day by email every morning, with only their own visits." },
+  { audience: "all", plan: "pro", group: "team", title: "A route for each van", text: "Mobile teams see each groomer's route on the map and optimize each van's day on its own." },
+  { audience: "all", plan: "pro", group: "team", title: "Commissions, tips and payroll export", text: "Set each groomer's commission with a start date (past pay never changes), see their card tips, and download a payroll CSV." },
+  { audience: "all", plan: "proplus", group: "team", title: `${STAFF_TEXTS} more texts a month per groomer`, text: "On Pro Plus, every groomer seat adds to your monthly text allowance, so reminders never run out." },
+];
+
+export const visibleFeatures = () =>
+  [...PET_FEATURES, ...(staffOffered() ? TEAM_FEATURES : [])].filter((f) => f.plan !== "proplus" || proPlusOffered());
 
 export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
   basic: {

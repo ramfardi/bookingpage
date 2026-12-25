@@ -19,7 +19,7 @@ export default function FeatureGroupList({
   features: PetFeature[];
   detailed?: boolean; // landing page: blurbs, descriptions
   showPlan?: boolean; // mark Pro / Pro Plus features
-  groupText?: Record<FeatureGroupKey, { label: string; blurb: string }>; // translated sites (app/lib/marketing)
+  groupText?: Partial<Record<FeatureGroupKey, { label: string; blurb: string }>>; // translated sites (app/lib/marketing)
   toggleText?: { show: string; hide: string }; // screen-reader label before the group name
 }) {
   const groups = FEATURE_GROUPS.map((g) => ({ ...g, ...(groupText?.[g.key] ?? {}), items: features.filter((f) => f.group === g.key) })).filter((g) => g.items.length);

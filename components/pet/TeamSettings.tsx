@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ScheduleConfig, ScheduleDay } from "@/app/lib/customerConfig";
 import type { Entitlements } from "@/app/lib/petPlans";
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
+import TeamEarnings from "./TeamEarnings";
+import OwnerVerify from "./OwnerVerify";
 import { prepareOwnerPhoto } from "@/app/lib/ownerPhoto";
 import {
   MAX_STAFF,
@@ -12,6 +14,8 @@ import {
   TRIAL_STAFF_SEATS,
   newStaffId,
   staffPriceText,
+  rateOn,
+  type PayRate,
   type StaffConfig,
   type StaffMember,
 } from "@/app/lib/staff";
@@ -79,6 +83,31 @@ export default function TeamSettings({
   const removed = team.members.filter((m) => m.hidden);
   const step = schedule?.intervalMinutes && schedule.intervalMinutes > 0 ? schedule.intervalMinutes : 30;
   const [open, setOpen] = useState<string | null>(null);
+
+  // Each groomer's private "My day" link (for the saved team; needs the owner session).
+  const [links, setLinks] = useState<Record<string, string> | null>(null);
+  const [linksNeedVerify, setLinksNeedVerify] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const loadLinks = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(siteId)}/staff-links`, {
+        headers: { "x-edit-token": editToken },
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") return setLinksNeedVerify(true);
+      if (res.ok) {
+        setLinksNeedVerify(false);
+        setLinks(json.links ?? {});
+      }
+    } catch {
+      // Offline: no links shown.
+    }
+  }, [siteId, editToken]);
+  useEffect(() => {
+    if (!locked && visible.length) loadLinks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, loadLinks]);
 
   // Plan details (paid or free start) for the seat controls.
   const [plan, setPlan] = useState<Pick<Entitlements, "source" | "plan" | "staffSeats"> | null>(null);
@@ -286,6 +315,74 @@ export default function TeamSettings({
                   onChange={(days) => setMember(m.id, { days })}
                 />
 
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Email <span className="font-normal text-gray-500">(optional, for their morning email)</span>
+                    <input
+                      type="email"
+                      value={m.email ?? ""}
+                      placeholder="sam@example.com"
+                      maxLength={200}
+                      onChange={(e) => setMember(m.id, { email: e.target.value || undefined })}
+                      className="mt-1 w-full rounded-xl border p-2.5"
+                    />
+                  </label>
+                  <label className="mt-2 flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={!m.email}
+                      checked={Boolean(m.email) && m.morningEmail !== false}
+                      onChange={(e) => setMember(m.id, { morningEmail: e.target.checked ? undefined : false })}
+                    />
+                    Email them their day every morning (only their visits)
+                  </label>
+                </div>
+
+                <div className="rounded-xl bg-gray-50 p-3">
+                  <p className="text-sm font-medium text-gray-700">Their private &ldquo;My day&rdquo; page</p>
+                  <p className="mt-1 text-xs text-gray-600">
+                    Today&apos;s and tomorrow&apos;s visits with pet details, plus their earnings this month. No login: send them this
+                    link. They only see their own visits.
+                  </p>
+                  {linksNeedVerify ? (
+                    <div className="mt-2">
+                      <OwnerVerify siteId={siteId} onVerified={loadLinks} />
+                    </div>
+                  ) : links?.[m.id] ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <input readOnly value={links[m.id]} aria-label="My day link" className="min-w-0 flex-1 rounded-lg border bg-white p-1.5 text-xs" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(links[m.id]).then(() => {
+                            setCopied(m.id);
+                            setTimeout(() => setCopied(null), 2000);
+                          });
+                        }}
+                        className="rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold"
+                      >
+                        {copied === m.id ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-gray-600">Save your changes to get their link.</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm("Make a new link? The old one stops working once you save.")) {
+                        setMember(m.id, { linkVersion: (m.linkVersion ?? 0) + 1 });
+                        setLinks((l) => (l ? Object.fromEntries(Object.entries(l).filter(([k]) => k !== m.id)) : l));
+                      }
+                    }}
+                    className="mt-2 text-xs font-medium text-gray-700 underline"
+                  >
+                    Reset link (if it was shared by mistake)
+                  </button>
+                </div>
+
+                <PayEditor pay={m.pay} onChange={(pay) => setMember(m.id, { pay })} />
+
                 <button
                   type="button"
                   onClick={() => {
@@ -330,6 +427,20 @@ export default function TeamSettings({
           </span>
         </label>
       )}
+
+      {visible.length > 0 && (
+        <label className="flex items-start gap-3 rounded-2xl border bg-white p-4 text-sm">
+          <input type="checkbox" className="mt-1" checked={team.showPhones === true} onChange={(e) => set({ showPhones: e.target.checked || undefined })} />
+          <span>
+            <span className="font-medium text-gray-900">Groomers see clients&apos; phone numbers</span>
+            <span className="block text-gray-600">
+              On their &ldquo;My day&rdquo; page and morning email. Off: they see the address and pet details, but call through you.
+            </span>
+          </span>
+        </label>
+      )}
+
+      {(visible.length > 0 || removed.length > 0) && <TeamEarnings siteId={siteId} editToken={editToken} />}
 
       {removed.length > 0 && (
         <details className="rounded-2xl border bg-white p-4 text-sm">
@@ -403,6 +514,75 @@ function PhotoPicker({ photo, onChange }: { photo?: string; onChange: (next: str
         )}
       </div>
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/*
+ * Commission history: "50% from Jan 1". A new rate starts on its date;
+ * earlier visits keep the rate they had (earnings never change backwards).
+ */
+function PayEditor({ pay, onChange }: { pay: PayRate[] | undefined; onChange: (next: PayRate[] | undefined) => void }) {
+  const list = [...(pay ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  const todayIso = new Date().toLocaleDateString("en-CA");
+  const [from, setFrom] = useState(todayIso);
+  const [percent, setPercent] = useState("");
+  const current = rateOn(list, todayIso);
+  const add = () => {
+    const p = Math.round(Number(percent) * 100) / 100;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !(p >= 0 && p <= 100) || percent.trim() === "") return;
+    onChange([...list.filter((r) => r.from !== from), { from, percent: p }].sort((a, b) => a.from.localeCompare(b.from)));
+    setPercent("");
+  };
+  return (
+    <div>
+      <p className="text-sm font-medium text-gray-700">
+        Commission {current !== null && <span className="font-normal text-gray-500">(now {current}%)</span>}
+      </p>
+      {list.length > 0 && (
+        <ul className="mt-1 space-y-1 text-sm">
+          {list.map((r) => (
+            <li key={r.from} className="flex items-center justify-between rounded-lg bg-gray-50 px-2 py-1">
+              <span>
+                {r.percent}% from {r.from}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = list.filter((x) => x.from !== r.from);
+                  onChange(next.length ? next : undefined);
+                }}
+                className="text-xs text-gray-600 underline"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2 flex flex-wrap items-end gap-2 text-sm">
+        <label className="flex flex-col">
+          Rate (%)
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step="0.5"
+            value={percent}
+            placeholder="50"
+            onChange={(e) => setPercent(e.target.value)}
+            className="w-24 rounded-lg border p-1.5"
+          />
+        </label>
+        <label className="flex flex-col">
+          Starting
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-1.5" />
+        </label>
+        <button type="button" onClick={add} className="rounded-lg border px-3 py-1.5 font-semibold">
+          {list.length ? "Add new rate" : "Set rate"}
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">Of your listed service price. A new rate never changes earlier visits.</p>
     </div>
   );
 }
