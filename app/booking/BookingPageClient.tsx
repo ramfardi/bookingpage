@@ -25,6 +25,9 @@ import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 import NewPetCheck from "@/components/booking/NewPetCheck";
+import GroomerPicker from "@/components/booking/GroomerPicker";
+import { bookableGroomers, clientsChoose, groomerDoes } from "@/app/lib/staff";
+import { splitCombo } from "@/app/lib/serviceCombo";
 import { clientLanguage, pick } from "@/app/lib/i18n";
 import { booking } from "@/app/lib/i18n/text/booking";
 import type { IntakeAnswers } from "@/app/lib/serviceRules";
@@ -82,6 +85,26 @@ export default function BookingPage(props: HostConfigProps) {
   // Pet grooming: "first groom with us?" answered, plus the new pet's
   // answers when Service rules are on.
   const [petCheck, setPetCheck] = useState<{ done: boolean; answers: IntakeAnswers | null; firstVisit: boolean }>({ done: false, answers: null, firstVisit: false });
+  // Team: the groomer the client picked (null = anyone available), remembered on this device.
+  const [groomerId, setGroomerId] = useState<string | null>(null);
+  const groomerKey = `sbm_groomer:${(customer as CustomerConfig | null)?.siteId ?? ""}`;
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(groomerKey);
+      if (saved) setGroomerId(saved);
+    } catch {
+      // Private mode: nothing remembered.
+    }
+  }, [groomerKey]);
+  const chooseGroomer = (id: string | null) => {
+    setGroomerId(id);
+    try {
+      if (id) localStorage.setItem(groomerKey, id);
+      else localStorage.removeItem(groomerKey);
+    } catch {
+      // Private mode.
+    }
+  };
   useEffect(() => {
     setShopSel(parseSelection(new URLSearchParams(window.location.search).get("items")));
   }, []);
@@ -165,6 +188,16 @@ useEffect(() => {
   const serverText = (text?: string | null) => (lang === "en" ? text : null);
   // The site's ID: from the page itself, or the browser lookup if that's all we have.
   const siteKey = customerConfig.siteId || customerKey;
+
+  // Team (app/lib/staff.ts): "Choose your groomer". A remembered groomer who
+  // left, or doesn't do the chosen service, falls back to anyone available.
+  const groomers = isPet ? bookableGroomers(customerConfig, customerConfig.entitlements?.staffSeats) : [];
+  const showGroomers = isPet && clientsChoose(customerConfig, groomers);
+  const serviceParts = splitCombo(customerConfig, selectedService);
+  const groomersForService = new Set(
+    groomers.filter((g) => !selectedService || groomerDoes(g, serviceParts.length ? serviceParts : [selectedService])).map((g) => g.id)
+  );
+  const staffChoice = showGroomers && groomerId && groomersForService.has(groomerId) ? groomerId : null;
 
   /* Pet grooming: change the picked services / items without leaving the page. */
   const servicesHref = (services: string, items: Record<string, number>) => {
@@ -298,6 +331,9 @@ appointment_at: appointmentAt,
   ...(petCheck.answers ? { pet_intake: petCheck.answers } : {}),
   // First groom for this pet: the client is asked to fill in its profile once confirmed.
   ...(petCheck.firstVisit ? { first_visit: true } : {}),
+
+  // Team: the chosen groomer, or "any" (the server picks one who's free).
+  ...(showGroomers ? { staff_id: staffChoice ?? "any" } : {}),
 
   // Shop items to bring to the visit (checked again on the server).
   shop_items: selectionParam(shopSel),
@@ -769,9 +805,20 @@ appointment_at: appointmentAt,
               onLocation={setClientLocation}
             />
           )}
+          {/* Team: choose a groomer (or anyone available) */}
+          {showGroomers && selectedService && (
+            <GroomerPicker
+              groomers={groomers}
+              available={groomersForService}
+              value={staffChoice}
+              onChange={chooseGroomer}
+              lang={lang}
+            />
+          )}
           {/* Date + open times (booked times are blocked) */}
           {(!isPet || selectedService) && (
             <TimePicker
+              staffId={staffChoice}
               siteId={siteKey || null}
               service={selectedService}
               refreshKey={slotRefresh}

@@ -38,6 +38,8 @@ import { AMENITIES, AMENITY_GROUPS, amenityIds } from "@/app/lib/petAmenities";
 import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
+import TeamSettings from "@/components/pet/TeamSettings";
+import { staffOffered } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import TextsPanel from "@/components/pet/TextsPanel";
@@ -972,7 +974,7 @@ const galleryImages = (
 
 		{/* Tabs: one part of the website at a time */}
 		<nav aria-label="Settings sections" className="mt-3 flex flex-wrap gap-1.5">
-		  {EDITOR_TABS.filter((t) => !t.pet || customer.templateId === "pet").map((t) => {
+		  {EDITOR_TABS.filter((t) => (!t.pet || customer.templateId === "pet") && (!t.staff || staffOffered())).map((t) => {
 		    const active = !matches && tab === t.id;
 		    const hit = matches && BLOCKS_BY_TAB[t.id].some((b) => matches.has(b));
 		    return (
@@ -1857,6 +1859,22 @@ const galleryImages = (
         services={normalizedItems.map((i: { label?: string }) => i.label?.trim() ?? "").filter(Boolean)}
       />
     </section>
+  </EditorBlock>
+)}
+{customer.templateId === "pet" && staffOffered() && (
+  <EditorBlock id="team" keywords={BLOCK_KEYWORDS.team} shown={shown("team", "team")}>
+    <div className="mb-8">
+      <TeamSettings
+        staff={customer.staff}
+        services={customer.services ?? []}
+        schedule={customer.schedule}
+        businessName={customer.businessName ?? ""}
+        seats={customer.entitlements?.staffSeats ?? 0}
+        locked={!hasPro}
+        onUpgrade={() => setBillingOpen(true)}
+        onChange={(staff) => setCustomer({ ...customer, staff })}
+      />
+    </div>
   </EditorBlock>
 )}
 {customer.templateId === "pet" && (
@@ -3168,15 +3186,16 @@ const galleryImages = (
    Editor tabs + search
 ===================================================== */
 
-type EditorTab = "branding" | "hero" | "services" | "booking" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+type EditorTab = "branding" | "hero" | "services" | "booking" | "team" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
 
 type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
 
-const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean }[] = [
+const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean; staff?: boolean }[] = [
   { id: "branding", label: "Branding", icon: "🎨" },
   { id: "hero", label: "Hero", icon: "🖼️" },
   { id: "services", label: "Services & prices", icon: "🏷️" },
   { id: "booking", label: "Booking & payments", icon: "💳", pet: true },
+  { id: "team", label: "Team", icon: "👥", pet: true, staff: true },
   { id: "rules", label: "Service rules", icon: "🐾", pet: true },
   { id: "mobile", label: "Mobile & area", icon: "📍", pet: true },
   { id: "shop", label: "Shop", icon: "🛍", pet: true },
@@ -3193,6 +3212,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   hero: ["hero"],
   services: ["services", "quote"],
   booking: ["booking"],
+  team: ["team"],
   rules: ["rules"],
   mobile: ["mobile"],
   shop: ["shop"],
@@ -3213,6 +3233,7 @@ const BLOCK_KEYWORDS = {
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",
+  team: "team staff groomers employees groomer stylist bather assistant hire people workers seats calendar colour color who",
   rules: "service rules new pet first time questions breed weight size coat matted matting puppy kitten senior age aggressive bite biting anxiety behaviour behavior dog cat allow block restrict",
   faq: "faq questions answers frequently asked q&a help",
   amenities: "amenities features cage free cage-free parking locally owned supplies apple pay google pay android pay credit card debit cash e-transfer accessible certified fear free cats",

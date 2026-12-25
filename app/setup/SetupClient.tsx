@@ -40,6 +40,7 @@ import {
   type PetQuoteConfig,
   type RebookReminderConfig,
 } from "@/app/lib/petGrooming";
+import { STAFF_COLORS, TRIAL_STAFF_SEATS, newStaffId, staffOffered } from "@/app/lib/staff";
 
 const scheduleDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -426,6 +427,11 @@ const [petQuote, setPetQuote] =
     showArea: true,
   });
 
+  // Team (pet grooming, app/lib/staff.ts): names of the groomers who work
+  // with the owner. Solo (none) by default; up to TRIAL_STAFF_SEATS here.
+  const [teamNames, setTeamNames] = useState<string[]>([]);
+  const askTeam = templateId === "pet" && staffOffered() && clientLang === "en";
+
   /* ---------------- SAVE AND FINISH LATER ---------------- */
   // Everything typed so far: kept on this device as they go, and saved
   // on our server (with an emailed link) by "Save and finish later".
@@ -444,7 +450,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang,
+    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -477,6 +483,7 @@ const [petQuote, setPetQuote] =
     if (d.payments && typeof d.payments === "object") setPayments(d.payments);
     if (d.agreement) setAgreement(d.agreement);
     if (d.mobile) setMobile(d.mobile);
+    if (Array.isArray(d.teamNames)) setTeamNames(d.teamNames.filter((n: unknown) => typeof n === "string").slice(0, TRIAL_STAFF_SEATS));
     // Restored texts are already in this language: no swap.
     if (isClientLanguage(d.clientLanguage)) setClientLang(d.clientLanguage);
     if (d.step && STEPS.includes(d.step)) setStep(d.step);
@@ -1134,6 +1141,18 @@ heroImage,
     branding,
     ...(templateId === "pet" && !showPriceList ? { homepage: { showPriceList: false } } : {}),
     ...(templateId === "pet" && clientLang !== "en" ? { clientLanguage: clientLang } : {}),
+    // Team: each groomer starts with the business hours and every service.
+    ...(askTeam && teamNames.length
+      ? {
+          staff: {
+            members: teamNames.slice(0, TRIAL_STAFF_SEATS).map((name, i) => ({
+              id: newStaffId(),
+              name: name.trim() || `Groomer ${i + 2}`,
+              color: STAFF_COLORS[(i + 1) % STAFF_COLORS.length],
+            })),
+          },
+        }
+      : {}),
     beforeAfter: [],
 
     services: services
@@ -2684,6 +2703,52 @@ if (createdSiteId && createdSubdomain) {
         );
       })}
     </div>
+
+    {/* Team (pet grooming): solo by default */}
+    {askTeam && (
+      <div className="space-y-3 rounded-2xl border bg-gray-50 p-4">
+        <label htmlFor="team-count" className="block font-medium text-gray-900">
+          How many groomers work with you (not counting you)?
+        </label>
+        <select
+          id="team-count"
+          value={teamNames.length}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            setTeamNames((prev) => Array.from({ length: n }, (_, i) => prev[i] ?? ""));
+          }}
+          className="w-full rounded-md border bg-white p-3"
+        >
+          <option value={0}>None, I work alone</option>
+          {Array.from({ length: TRIAL_STAFF_SEATS }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        {teamNames.length > 0 && (
+          <>
+            <p className="text-sm text-gray-600">
+              Clients can choose a groomer when they book, and each groomer gets their own calendar. They start with your hours and
+              every service; change that later in the editor (Team tab). Up to {TRIAL_STAFF_SEATS} groomers are free during your free
+              start.
+            </p>
+            {teamNames.map((name, i) => (
+              <input
+                key={i}
+                type="text"
+                value={name}
+                maxLength={60}
+                placeholder={`Groomer ${i + 1} name`}
+                aria-label={`Groomer ${i + 1} name`}
+                onChange={(e) => setTeamNames((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+                className="w-full rounded-md border bg-white p-3"
+              />
+            ))}
+          </>
+        )}
+      </div>
+    )}
   </section>
 )}
 

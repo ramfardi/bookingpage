@@ -6,6 +6,8 @@ import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { Resend } from "resend";
 import { signToken } from "@/app/lib/bookingTokens";
+import { hasTeam, staffColumn, type Groomer } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { bookingRequestEmail } from "@/app/lib/email/appointmentEmails";
 import { clientHistoryFor, petCareFor } from "@/app/lib/clients";
@@ -23,6 +25,8 @@ import { toPublicEntitlements } from "@/app/lib/petPlans";
 import {
   checkAgainstSchedule,
   findConflict,
+  groomersFor,
+  pickGroomer,
 } from "@/app/lib/bookingConflicts";
 import crypto from "crypto";
 import { getSupabase } from "@/app/lib/supabase";
@@ -218,6 +222,7 @@ const {
   shop_items,
   pet_intake,
   first_visit,
+  staff_id, // team: a groomer's id, or "any" / missing (app/lib/staff.ts)
 } = body;
 
     /* =====================
@@ -583,11 +588,25 @@ const {
       travel = lookup.travel;
     }
 
-    const scheduleError = checkAgainstSchedule(
+    // Team (app/lib/staff.ts): the request goes to the chosen groomer, or
+    // to one who's free for "anyone available" (picked below).
+    const groomers = await loadGroomers(cleanCustomerKey, customer);
+    const team = hasTeam(groomers);
+    let groomer: Groomer | null = team ? groomers.find((g) => g.id === String(staff_id ?? "")) ?? null : null;
+    if (groomer && !groomersFor(customer, groomers, cleanService).some((g) => g.id === groomer!.id)) {
+      return Response.json(
+        { error: `${groomer.name} doesn't do this service. Please choose another groomer or "Anyone available".`, code: "STAFF_SERVICE" },
+        { status: 400 }
+      );
+    }
+
+    // "Anyone available" is checked against each groomer's hours in pickGroomer.
+    const scheduleError = team && !groomer ? null : checkAgainstSchedule(
       customer,
       cleanDate,
       cleanTime,
-      durationMinutes
+      durationMinutes,
+      groomer ?? undefined
     );
 
     if (scheduleError) {
@@ -604,14 +623,34 @@ const {
       .update([cleanCustomerKey, clientEmail.toLowerCase(), cleanService.toLowerCase(), cleanDate, cleanTime].join("-"))
       .digest("hex")}`;
 
-    const conflict = await findConflict(
-      cleanCustomerKey,
-      customer,
-      requestedStart,
-      durationMinutes,
-      requestEventUID,
-      travel?.driveMinutes ?? 0
-    );
+    if (team && !groomer) {
+      groomer = await pickGroomer({
+        siteId: cleanCustomerKey,
+        customer,
+        groomers,
+        service: cleanService,
+        date: cleanDate,
+        time: cleanTime,
+        startMs: requestedStart,
+        durationMinutes,
+        excludeEventUID: requestEventUID,
+        travelMinutes: travel?.driveMinutes ?? 0,
+        point: travel?.lat != null && travel?.lon != null ? { lat: travel.lat, lon: travel.lon } : null,
+      });
+    }
+
+    const conflict =
+      team && !groomer
+        ? true // nobody who does this service is free then
+        : await findConflict(
+            cleanCustomerKey,
+            customer,
+            requestedStart,
+            durationMinutes,
+            requestEventUID,
+            travel?.driveMinutes ?? 0,
+            groomer ? { groomers, staffId: groomer.id } : undefined
+          );
 
     if (conflict) {
       return Response.json(
@@ -692,6 +731,7 @@ const {
       travelMinutes: travel?.driveMinutes ?? null,
       lat: travel?.lat ?? null,
       lon: travel?.lon ?? null,
+      staffId: staffColumn(groomer?.id),
     });
 
     /*
@@ -748,6 +788,9 @@ const token = signToken({
   // and its answers to the Service rules questions (go onto its profile).
   ...(first_visit === true ? { first_visit: true } : {}),
   ...(intake ? { pet_intake: intake } : {}),
+
+  // Team: who the visit is with (the owner can change it later).
+  ...(groomer ? { staff_id: groomer.id } : {}),
 
   eventUID,
 });
@@ -998,6 +1041,7 @@ if (quota.duplicate) {
       rescheduleUrl,
       deposit: activeDeposit(customer),
       travel,
+      groomer: groomer?.name ?? null,
       // Returning pet: the groomer can open its shared profile.
       petProfileUrl:
         customer.templateId === "pet" && cleanPetName && first_visit !== true

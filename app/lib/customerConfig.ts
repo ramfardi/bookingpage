@@ -2,6 +2,7 @@
 
 import type { PetQuoteConfig, RebookReminderConfig } from "./petGrooming";
 import type { PublicEntitlements } from "./petPlans";
+import type { StaffConfig } from "./staff";
 
 export type PricingRow = {
   id: string;          // stable key for React & future edits
@@ -191,6 +192,9 @@ instantQuote?: {
   };
   
   schedule?: ScheduleConfig;
+
+  // Pet grooming: groomers working with the owner (app/lib/staff.ts).
+  staff?: StaffConfig;
   
   testimonials?: {
   enabled: boolean;

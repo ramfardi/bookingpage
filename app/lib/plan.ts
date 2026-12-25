@@ -10,6 +10,7 @@ import {
   type Entitlements,
   type SubscriptionRow,
 } from "@/app/lib/petPlans";
+import { TRIAL_STAFF_SEATS } from "@/app/lib/staff";
 
 /*
  * Server side of pet grooming plans: loads a site's subscription row and
@@ -77,7 +78,7 @@ export async function getEntitlements(
     // Table missing (SQL not run) or a database hiccup: never lock a groomer
     // out of their own site because of our problem.
     console.error("Plan lookup failed, allowing full access:", error);
-    return { ...computeEntitlements(null), tier: "pro", source: "trial", bookingOpen: true, clients: true, mobile: true, route: true, upcoming: true, removeBranding: false };
+    return { ...computeEntitlements(null), tier: "pro", source: "trial", bookingOpen: true, clients: true, mobile: true, route: true, upcoming: true, removeBranding: false, staffSeats: TRIAL_STAFF_SEATS };
   }
 }
 

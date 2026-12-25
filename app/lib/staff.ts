@@ -1,0 +1,176 @@
+import type { CustomerConfig, ScheduleConfig, ScheduleDay } from "./customerConfig";
+
+/*
+ * Staff (pet grooming, Pro and Pro Plus): groomers who work with the
+ * owner. Pure, safe in the browser and on the server.
+ *
+ * - Saved with the site (customer.staff). No logins: the owner manages
+ *   the team in the editor (Team tab).
+ * - The owner is always a groomer too. Appointments store staff_id
+ *   (booking_appointments, booking_holds); null means the owner.
+ * - Each extra groomer is a paid seat (entitlements.staffSeats): during
+ *   the free start TRIAL_STAFF_SEATS, then what the subscription pays for.
+ *   Only the first `seats` visible groomers can be booked.
+ * - Removing a groomer hides them (hidden: true). Their appointments then
+ *   count as the owner's (staffIdFor).
+ * - Not offered until NEXT_PUBLIC_STAFF=on (English sites only for now).
+ *
+ * Clock in / out is not built. The ids here are permanent so time
+ * records can be attached to a groomer later (see TIME_CLOCK).
+ */
+
+export const OWNER_STAFF_ID = "owner";
+
+/* Free extra groomers during the free start. */
+export const TRIAL_STAFF_SEATS = 3;
+
+/* Most groomers a team can have (owner not counted). */
+export const MAX_STAFF = 20;
+
+/* Pro Plus: texts a month included for each extra groomer (on top of PRO_PLUS_TEXTS). */
+export const STAFF_TEXTS = 200;
+
+/* Placeholder: clock in / out for groomers. Off until someone asks for it. */
+export const TIME_CLOCK = false;
+
+export const staffOffered = () => process.env.NEXT_PUBLIC_STAFF === "on";
+
+export type StaffMember = {
+  id: string; // permanent
+  name: string;
+  color?: string; // calendar colour
+  photo?: string; // image URL (optional)
+  services?: string[]; // services they do; empty or missing = all
+  days?: Partial<Record<ScheduleDay, string[]>>; // own weekly hours; missing = the business hours
+  hidden?: boolean; // removed: kept for old appointments
+};
+
+export type StaffConfig = {
+  members: StaffMember[]; // extra groomers (not the owner)
+  ownerName?: string; // how clients see the owner, e.g. "Maria"
+  ownerServices?: string[]; // services the owner does; empty = all
+  clientsChoose?: boolean; // clients pick a groomer (default true)
+};
+
+export const STAFF_COLORS = ["#0f766e", "#7c3aed", "#db2777", "#ea580c", "#2563eb", "#65a30d", "#0891b2", "#9333ea"];
+
+/* A groomer as the booking page and availability see them (the owner included). */
+export type Groomer = {
+  id: string; // OWNER_STAFF_ID for the owner
+  name: string;
+  color: string;
+  photo?: string;
+  services: string[]; // empty = all
+  days?: Partial<Record<ScheduleDay, string[]>>;
+};
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export function newStaffId(): string {
+  return `st_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
+
+/* Visible extra groomers, in order. */
+export const visibleMembers = (customer: Pick<CustomerConfig, "staff"> | null | undefined) =>
+  (customer?.staff?.members ?? []).filter((m) => !m.hidden);
+
+/*
+ * Who can be booked: the owner plus the first `seats` visible groomers.
+ * Empty team (or staff not offered) = just the owner.
+ */
+export function bookableGroomers(
+  customer: Pick<CustomerConfig, "staff" | "businessName" | "templateId"> | null | undefined,
+  seats: number | null | undefined
+): Groomer[] {
+  const owner: Groomer = {
+    id: OWNER_STAFF_ID,
+    name: customer?.staff?.ownerName?.trim() || customer?.businessName?.trim() || "Owner",
+    color: STAFF_COLORS[0],
+    services: customer?.staff?.ownerServices ?? [],
+  };
+  if (!staffOffered() || customer?.templateId !== "pet") return [owner];
+  const extra = visibleMembers(customer)
+    .slice(0, Math.max(0, seats ?? 0))
+    .map((m, i) => ({
+      id: m.id,
+      name: m.name.trim() || `Groomer ${i + 2}`,
+      color: m.color || STAFF_COLORS[(i + 1) % STAFF_COLORS.length],
+      ...(m.photo ? { photo: m.photo } : {}),
+      services: m.services ?? [],
+      ...(m.days ? { days: m.days } : {}),
+    }));
+  return [owner, ...extra];
+}
+
+/* The team has more than the owner, so appointments go to a groomer. */
+export const hasTeam = (groomers: Groomer[]) => groomers.length > 1;
+
+/* Clients see "Choose your groomer" (team + the owner allows it). */
+export const clientsChoose = (customer: Pick<CustomerConfig, "staff"> | null | undefined, groomers: Groomer[]) =>
+  hasTeam(groomers) && customer?.staff?.clientsChoose !== false;
+
+/* Does this groomer do the service? Several services booked together: all of them. */
+export function groomerDoes(groomer: Groomer, serviceParts: string[]): boolean {
+  if (!groomer.services.length) return true;
+  return serviceParts.every((part) => groomer.services.some((s) => sameName(s, part)));
+}
+
+/* A groomer's weekly schedule (their own hours, or the business's). */
+export function groomerSchedule(schedule: ScheduleConfig, groomer: Groomer): ScheduleConfig {
+  return groomer.days ? { ...schedule, days: groomer.days } : schedule;
+}
+
+/*
+ * The groomer an appointment belongs to, as availability sees it: a
+ * removed or unknown groomer's appointments count as the owner's.
+ */
+export function staffIdFor(groomers: Groomer[], staffId: string | null | undefined): string {
+  return staffId && groomers.some((g) => g.id === staffId) ? staffId : OWNER_STAFF_ID;
+}
+
+/* What's stored in staff_id: null for the owner. */
+export const staffColumn = (id: string | null | undefined) => (id && id !== OWNER_STAFF_ID ? id : null);
+
+export function groomerName(groomers: Groomer[], staffId: string | null | undefined): string {
+  return groomers.find((g) => g.id === staffIdFor(groomers, staffId))?.name ?? groomers[0]?.name ?? "";
+}
+
+/* Cleans the team saved by the editor (app/api/site/[siteId]/route.ts). */
+export function cleanStaff(value: unknown): StaffConfig | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Partial<StaffConfig>;
+  const days = (d: unknown) => {
+    if (!d || typeof d !== "object") return undefined;
+    const out: Partial<Record<ScheduleDay, string[]>> = {};
+    for (const key of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as ScheduleDay[]) {
+      const blocks = (d as Record<string, unknown>)[key];
+      if (Array.isArray(blocks)) out[key] = blocks.filter((b): b is string => typeof b === "string" && /^\d{2}:\d{2}$/.test(b)).slice(0, 96);
+    }
+    return out;
+  };
+  const names = (list: unknown) =>
+    Array.isArray(list) ? list.filter((s): s is string => typeof s === "string" && s.trim() !== "").map((s) => s.trim().slice(0, 200)).slice(0, 200) : undefined;
+  const seen = new Set<string>();
+  const members: StaffMember[] = (Array.isArray(v.members) ? v.members : [])
+    .filter((m): m is StaffMember => Boolean(m && typeof m === "object" && typeof m.id === "string" && /^[a-zA-Z0-9_-]{3,40}$/.test(m.id) && m.id !== OWNER_STAFF_ID))
+    .filter((m) => !seen.has(m.id) && Boolean(seen.add(m.id)))
+    .slice(0, MAX_STAFF * 3) // hidden groomers are kept for old appointments
+    .map((m) => ({
+      id: m.id,
+      name: String(m.name ?? "").trim().slice(0, 60),
+      ...(typeof m.color === "string" && /^#[0-9a-fA-F]{6}$/.test(m.color) ? { color: m.color } : {}),
+      ...(typeof m.photo === "string" && /^https:\/\//.test(m.photo) ? { photo: m.photo.slice(0, 1000) } : {}),
+      ...(names(m.services)?.length ? { services: names(m.services) } : {}),
+      ...(m.days ? { days: days(m.days) } : {}),
+      ...(m.hidden === true ? { hidden: true } : {}),
+    }));
+  // Never more than MAX_STAFF visible groomers.
+  let visible = 0;
+  for (const m of members) if (!m.hidden && ++visible > MAX_STAFF) m.hidden = true;
+  return {
+    members,
+    ...(typeof v.ownerName === "string" && v.ownerName.trim() ? { ownerName: v.ownerName.trim().slice(0, 60) } : {}),
+    ...(names(v.ownerServices)?.length ? { ownerServices: names(v.ownerServices) } : {}),
+    ...(v.clientsChoose === false ? { clientsChoose: false } : {}),
+  };
+}

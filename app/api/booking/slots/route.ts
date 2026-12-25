@@ -6,11 +6,16 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { getDaySlots } from "@/app/lib/bookingConflicts";
 import { isMobileService } from "@/app/lib/mobileService";
+import { hasTeam } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 
 const supabase = getSupabase();
 
 /*
  * GET /api/booking/slots?siteId=...&date=YYYY-MM-DD&service=...[&travel=25]
+ *
+ * staff: a groomer's id, or "any" / missing for anyone available (teams,
+ * app/lib/staff.ts).
  *
  * travel: the client's estimated drive time in minutes (mobile services,
  * from /api/booking/travel). Only changes which times are shown; the
@@ -48,13 +53,20 @@ export async function GET(req: Request) {
   }
 
   const customer = site.data as CustomerConfig;
+  // Team: each groomer's own hours and appointments.
+  const groomers = await loadGroomers(siteId, customer);
+  const wanted = (url.searchParams.get("staff") ?? "").trim();
+  const team = hasTeam(groomers)
+    ? { groomers, staffId: groomers.some((g) => g.id === wanted) ? wanted : null }
+    : null;
   const result = await getDaySlots(
     siteId,
     customer,
     date,
     service,
     isMobileService(customer, service) ? travel : 0,
-    isMobileService(customer, service) ? near : null
+    isMobileService(customer, service) ? near : null,
+    team
   );
 
   return NextResponse.json(result, {

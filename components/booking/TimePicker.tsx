@@ -53,6 +53,7 @@ export default function TimePicker({
   travelMinutes = 0,
   location = null,
   lang = "en",
+  staffId = null,
 }: {
   siteId: string | null;
   service: string;
@@ -60,6 +61,7 @@ export default function TimePicker({
   travelMinutes?: number; // mobile service: drive time blocked before the start
   location?: ClientLocation | null; // mobile service: zone days + "we're nearby"
   lang?: ClientLanguage; // pet grooming: the site's client language
+  staffId?: string | null; // team: the chosen groomer (null = anyone available)
 }) {
   const tx = pick(booking, lang);
   const [date, setDate] = useState("");
@@ -95,7 +97,8 @@ export default function TimePicker({
     fetch(
       `/api/booking/slots?siteId=${encodeURIComponent(siteId)}&date=${date}&service=${encodeURIComponent(service)}` +
         (travelMinutes > 0 ? `&travel=${travelMinutes}` : "") +
-        (point ? `&lat=${point.lat}&lon=${point.lon}` : ""),
+        (point ? `&lat=${point.lat}&lon=${point.lon}` : "") +
+        (staffId ? `&staff=${encodeURIComponent(staffId)}` : ""),
       { signal: controller.signal, cache: "no-store" }
     )
       .then((res) => (res.ok ? res.json() : null))
@@ -117,7 +120,7 @@ export default function TimePicker({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteId, date, service, refreshKey, travelMinutes, offZoneDay, point?.lat, point?.lon]);
+  }, [siteId, date, service, refreshKey, travelMinutes, offZoneDay, point?.lat, point?.lon, staffId]);
 
   const slotsMode = data?.mode === "slots";
 

@@ -8,6 +8,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { findConflict } from "@/app/lib/bookingConflicts";
+import { OWNER_STAFF_ID, hasTeam, staffColumn } from "@/app/lib/staff";
+import { loadGroomers } from "@/app/lib/staffServer";
 import {
   confirmationToBusinessEmail,
   confirmationToClientEmail,
@@ -524,6 +526,13 @@ const durationMinutes = getServiceDuration(customer, cleanService);
 const travel = cleanTravel(data.travel);
 const requestedStartMs = new Date(normalizedAppointmentAt).getTime();
 const confirmAnyway = new URL(req.url).searchParams.get("force") === "1";
+// Team (app/lib/staff.ts): the groomer picked at booking. A groomer no
+// longer on the team hands the visit to the owner.
+const groomers = await loadGroomers(cleanSiteId, customer);
+const team = hasTeam(groomers);
+const groomer = team
+  ? groomers.find((g) => g.id === String(data.staff_id ?? "")) ?? groomers.find((g) => g.id === OWNER_STAFF_ID)!
+  : null;
 
 if (!Number.isNaN(requestedStartMs) && !confirmAnyway) {
   const conflict = await findConflict(
@@ -532,7 +541,8 @@ if (!Number.isNaN(requestedStartMs) && !confirmAnyway) {
     requestedStartMs,
     durationMinutes,
     cleanEventUID,
-    travel?.driveMinutes ?? 0
+    travel?.driveMinutes ?? 0,
+    groomer ? { groomers, staffId: groomer.id } : undefined
   );
 
   if (conflict) {
@@ -541,7 +551,7 @@ if (!Number.isNaN(requestedStartMs) && !confirmAnyway) {
 
     return createMessageResponse({
       title: "This time is already booked",
-      message: `You already confirmed another appointment${
+      message: `${groomer ? `${groomer.name} already has` : "You already confirmed"} another appointment${
         conflict.service ? ` (${conflict.service})` : ""
       } that overlaps ${appointmentDate} at ${appointmentTime}. This request has not been confirmed.`,
       detail:
@@ -996,6 +1006,7 @@ const rescheduleUrl =
       message: cleanCustomerMessage,
       deposit: activeDeposit(customer),
       travel,
+      groomer: groomer?.name ?? null,
       // Shop items the client added (the groomer brings them).
       shopItems: cleanLines(data.shop_items),
     };
@@ -1277,6 +1288,16 @@ try {
     "Appointment automation setup failed:",
     automationError
   );
+}
+
+/* Team: the groomer the visit is with (supabase/staff.sql; never blocks the confirmation). */
+if (team) {
+  const { error: staffError } = await getDb()
+    .from("booking_appointments")
+    .update({ staff_id: staffColumn(groomer?.id) })
+    .eq("event_uid", String(data.eventUID))
+    .eq("site_id", String(data.siteId));
+  if (staffError) console.error("Saving the groomer failed:", staffError.message);
 }
 
 /* It's a real appointment now: the request's hold is no longer needed. */

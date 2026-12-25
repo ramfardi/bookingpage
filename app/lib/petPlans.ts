@@ -13,6 +13,8 @@
  * "Bookings" = rows in booking_appointments (cancelled ones are deleted, so
  * they don't count). Sites created before this keep their old end date.
  */
+import { TRIAL_STAFF_SEATS } from "./staff";
+
 export const FREE_BOOKINGS = 100;
 export const TRIAL_DAYS = 90;
 export const FREE_OFFER = `First ${FREE_BOOKINGS} grooms free`; // ads, badges, headlines
@@ -217,6 +219,8 @@ export type SubscriptionRow = {
   currency?: string | null;
   // Pro Plus given by hand until this time (supabase/proplus_grants.sql), e.g. a 14-day trial.
   proplus_until?: string | null;
+  // Extra groomers paid for (Stripe staff line quantity), written by the webhook.
+  staff_seats?: number | null;
 };
 
 export type Entitlements = {
@@ -230,6 +234,7 @@ export type Entitlements = {
   removeBranding: boolean;
   autoTexts: boolean; // Pro Plus: automatic text reminders (app/lib/sms.ts)
   proPlusUntil: string | null; // Pro Plus given by hand (trial), until then
+  staffSeats: number; // extra groomers that can be booked (app/lib/staff.ts)
   plan: PetPlanKey | null; // the paid plan, if any
   trialEndsAt: string | null;
   trialDaysLeft: number | null;
@@ -254,6 +259,7 @@ export const NOT_PET_ENTITLEMENTS: Entitlements = {
   removeBranding: false,
   autoTexts: false,
   proPlusUntil: null,
+  staffSeats: 0,
   plan: null,
   trialEndsAt: null,
   trialDaysLeft: null,
@@ -301,6 +307,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     // Plus plan, or Pro Plus given by hand (proplus_until) on a live plan.
     autoTexts: paidPlan === "proplus" || (granted && tier !== "none"),
     proPlusUntil: granted ? row!.proplus_until! : null,
+    // Extra groomers: free (up to TRIAL_STAFF_SEATS) during the free start,
+    // then the seats a Pro / Pro Plus subscription pays for. Never with Basic.
+    staffSeats: paidPlan ? (paidPlan === "basic" ? 0 : Math.max(0, Math.floor(Number(row?.staff_seats) || 0))) : inTrial ? TRIAL_STAFF_SEATS : 0,
     plan: paidPlan,
     trialEndsAt: row?.trial_ends_at ?? null,
     trialDaysLeft: inTrial ? Math.max(1, Math.ceil((trialEnd - now) / DAY)) : null,
@@ -318,8 +327,9 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
 export type PublicEntitlements = Pick<Entitlements, "tier" | "bookingOpen" | "mobile" | "removeBranding"> & {
   autoTexts?: boolean;
   proPlusUntil?: string | null;
+  staffSeats?: number;
 };
 
 export function toPublicEntitlements(e: Entitlements): PublicEntitlements {
-  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding, autoTexts: e.autoTexts, proPlusUntil: e.proPlusUntil };
+  return { tier: e.tier, bookingOpen: e.bookingOpen, mobile: e.mobile, removeBranding: e.removeBranding, autoTexts: e.autoTexts, proPlusUntil: e.proPlusUntil, staffSeats: e.staffSeats };
 }

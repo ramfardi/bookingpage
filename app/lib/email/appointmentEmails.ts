@@ -59,6 +59,8 @@ export type AppointmentInfo = {
   depositPaid?: boolean;
   /* Mobile service: client's location + estimated drive / fee. */
   travel?: BookingTravel | null;
+  /* Team (app/lib/staff.ts): the groomer the visit is with. Only set when the site has a team. */
+  groomer?: string | null;
   /* Shared pet profile link (app/lib/petProfileLinks.ts): the client's or the groomer's. */
   petProfileUrl?: string | null;
   /* Client emails: "Need to cancel?" request link (app/lib/cancelLinks.ts). */
@@ -129,6 +131,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
           ["Client", info.clientName],
           ["Email", info.clientEmail],
           ["Phone", info.clientPhone ? formatPhone(info.clientPhone) : undefined],
+          ["Groomer", info.groomer ?? undefined],
         ] as [string, string | undefined][])
       : []),
     [t.rowPet, pet && petType ? `${pet} (${petType})` : pet],
@@ -136,7 +139,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
     [t.rowDate, formatDate(info.date, lang)],
     [t.rowTime, `${formatTime(info.time, lang)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
     [t.rowLength, info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
-    ...(!forBusiness ? ([[t.rowWith, info.customer.businessName]] as [string, string][]) : []),
+    ...(!forBusiness ? ([[t.rowWith, info.groomer ? `${info.groomer} · ${info.customer.businessName}` : info.customer.businessName]] as [string, string][]) : []),
     ...travelRows(info.travel, forBusiness, t),
   ] as [string, string | null | undefined][];
 }

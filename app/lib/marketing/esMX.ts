@@ -491,7 +491,7 @@ export const esMX: MarketingSite = {
           text: "Al crear tu sitio, marca cada forma de pago que aceptas. ¿Solo efectivo? Los clientes nunca reciben un link de pago: su confirmación y factura solo dicen cómo pagar. ¿Aceptas pagos en línea? Reciben un botón de Pagar.",
           bullets: [
             "Efectivo, o tarjeta en tu propia terminal (Clip, Mercado Pago Point, Square…)",
-            "Transferencia (SPEI), con tus datos en la factura",
+            "Transferencia (SPEI, Zelle…), con tus datos en la factura",
             "Tarjeta en línea con propina, o tu propio link de PayPal.me, Mercado Pago o Stripe",
             "“Cómo pagar” en cada confirmación; cámbialo cuando quieras",
           ],
@@ -510,7 +510,7 @@ export const esMX: MarketingSite = {
           title: "Facturas después de cada cita",
           text: "Al terminar una cita recibes su factura por correo: los servicios, el cargo por traslado, el depósito descontado y tus impuestos agregados. Ajústala y envíala con un toque. Muestra un botón de Pagar o tus otras formas de pago, según lo que elegiste.",
           bullets: [
-            "Impuestos (como el IVA) agregados por ti",
+            "Impuestos (IVA o sales tax) agregados por ti",
             "Agrega o quita conceptos, cambia el precio",
             "Botón de Pagar solo si aceptas pagos en línea",
             "¿Pagado en línea? Se marca como pagado solo",

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { withEntitlements } from "@/app/lib/plan";
+import { cleanStaff } from "@/app/lib/staff";
 import {
   EDIT_TOKEN_HEADER,
   getSiteForEditing,
@@ -123,6 +124,13 @@ export async function PUT(
   };
   // Plan details are computed from Stripe, never stored with the site.
   delete data.entitlements;
+  // Team (app/lib/staff.ts): only clean values. Who can be booked is
+  // limited by the plan's seats when booking, not here.
+  if (data.staff !== undefined) {
+    const staff = cleanStaff(data.staff);
+    if (staff) data.staff = staff;
+    else delete data.staff;
+  }
 
   const { error } = await getSupabase()
     .from("sites")

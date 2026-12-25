@@ -3,6 +3,7 @@ import { supabaseServer } from "@/app/lib/supabase.server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { generateEditToken } from "@/app/lib/siteAccess";
 import { resolveBase } from "@/app/lib/mobileTravel";
+import { cleanStaff } from "@/app/lib/staff";
 import { completeDrafts } from "@/app/lib/setupDrafts";
 
 function sanitizeSubdomain(value: string) {
@@ -31,6 +32,12 @@ const site = (await req.json()) as CustomerConfig;
 
 	// sanitize
 	site.subdomain = sanitizeSubdomain(site.subdomain);
+	// Team from setup (app/lib/staff.ts): clean values only.
+	if (site.staff !== undefined) {
+	  const staff = cleanStaff(site.staff);
+	  if (staff?.members.length) site.staff = staff;
+	  else delete site.staff;
+	}
 
 	// validate
 	if (
