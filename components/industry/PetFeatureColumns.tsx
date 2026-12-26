@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_PLANS, formatPlanPrice, visibleFeatures, type FeatureAudience } from "@/app/lib/petPlans";
-import { localPetFeatures, type MarketingSite } from "@/app/lib/marketing";
+import { localLandingFeatures, type MarketingSite } from "@/app/lib/marketing";
 
 /*
  * /pet-grooming landing page: every feature, split into "for mobile
@@ -75,7 +75,7 @@ export default function PetFeatureColumns({ pricingHref, site }: { pricingHref: 
 /* The same section on a translated site (app/lib/marketing). */
 function LocalColumns({ pricingHref, site }: { pricingHref: string; site: MarketingSite }) {
   const t = site.ui;
-  const features = localPetFeatures(site);
+  const features = localLandingFeatures(site);
   const cols: { audience: FeatureAudience; icon: string; title: string; intro: string }[] = [
     { audience: "mobile", icon: "🚐", title: t.colMobileTitle, intro: t.colMobileIntro },
     { audience: "all", icon: "🏠", title: t.colAllTitle, intro: t.colAllIntro },

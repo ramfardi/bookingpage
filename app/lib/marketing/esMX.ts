@@ -743,6 +743,10 @@ export const esMX: MarketingSite = {
   ],
 
   petFeatures: {
+    "Your clients and bookings belong to you": {"title":"Tus clientes y citas son tuyos","text":"Tus clientes, sus mascotas y tu historial de citas te pertenecen. Nunca los vendemos ni los usamos para publicidad."},
+    "Private: only you can open your client list": {"title":"Privado: solo tú abres tu lista de clientes","text":"Está protegida por tu enlace privado y un código que llega a tu correo. Otros negocios y el público no pueden verla."},
+    "Take it with you: download everything as CSV": {"title":"Llévatelos: descarga todo en CSV","text":"Clientes, mascotas, citas, facturas y cobros en un clic, para abrir en Excel o pasar a otra app cuando quieras."},
+    "Delete your account and data anytime": {"title":"Elimina tu cuenta y tus datos cuando quieras","text":"Con unos clics. Tienes 7 días para cambiar de opinión y luego se borra todo."},
     "Your own booking page and link": { title: "Tu propia página y link de citas", text: "Los clientes ven tus servicios y precios y piden un horario, a cualquier hora." },
     "Smart calendar: service lengths and weekly hours, no double-bookings": { title: "Agenda inteligente: duraciones y horarios, nunca citas encimadas", text: "Cada servicio bloquea el tiempo que realmente dura, y los clientes solo ven tus horas libres." },
     "Confirmations with calendar invite, reminder the day before": { title: "Confirmaciones con invitación de calendario, recordatorio un día antes", text: "Los clientes reciben confirmación y recordatorio solos: menos inasistencias." },
@@ -804,6 +808,7 @@ export const esMX: MarketingSite = {
   },
 
   groups: {
+    data: {"label":"Tus datos son tuyos","blurb":"Privados, para descargarlos cuando quieras y eliminarlos cuando quieras."},
     booking: { label: "Citas y agenda inteligentes", blurb: "Los clientes agendan horarios realmente libres para los servicios y mascotas que atiendes." },
     reminders: { label: "Recordatorios y mensajes", blurb: "Confirmaciones, recordatorios e invitaciones a volver, enviados por ti." },
     payments: { label: "Cobros integrados", blurb: "Depósitos, facturas y pagos con tarjeta, directo a tu cuenta." },

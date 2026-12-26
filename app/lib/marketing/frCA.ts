@@ -742,6 +742,10 @@ export const frCA: MarketingSite = {
   ],
 
   petFeatures: {
+    "Your clients and bookings belong to you": {"title":"Vos clients et réservations vous appartiennent","text":"Vos clients, leurs animaux et votre historique de réservations sont à vous. Nous ne les vendons jamais et ne les utilisons jamais pour de la publicité."},
+    "Private: only you can open your client list": {"title":"Privé : vous seul ouvrez votre liste de clients","text":"Elle est protégée par votre lien privé et un code envoyé à votre courriel. Les autres entreprises et le public ne peuvent pas la voir."},
+    "Take it with you: download everything as CSV": {"title":"Emportez-les : téléchargez tout en CSV","text":"Clients, animaux, rendez-vous, factures et paiements en un clic, à ouvrir dans Excel ou à importer ailleurs, quand vous voulez."},
+    "Delete your account and data anytime": {"title":"Supprimez votre compte et vos données en tout temps","text":"Quelques clics suffisent. Vous avez 7 jours pour changer d'avis, puis tout est effacé."},
     "Your own booking page and link": { title: "Votre propre page et lien de réservation", text: "Les clients voient vos services et prix et demandent une heure, jour et nuit." },
     "Smart calendar: service lengths and weekly hours, no double-bookings": { title: "Agenda intelligent : durées et heures de la semaine, jamais de double réservation", text: "Chaque service bloque le temps qu’il prend vraiment, et les clients ne voient que vos heures libres." },
     "Confirmations with calendar invite, reminder the day before": { title: "Confirmations avec invitation de calendrier, rappel la veille", text: "Les clients reçoivent automatiquement une confirmation et un rappel : moins d’absences." },
@@ -803,6 +807,7 @@ export const frCA: MarketingSite = {
   },
 
   groups: {
+    data: {"label":"Vos données vous appartiennent","blurb":"Privées, à télécharger quand vous voulez, à supprimer quand vous voulez."},
     booking: { label: "Réservation et agenda intelligents", blurb: "Les clients réservent de vraies plages libres pour les services et animaux que vous acceptez." },
     reminders: { label: "Rappels et messages", blurb: "Confirmations, rappels et invitations à revenir, envoyés pour vous." },
     payments: { label: "Paiements intégrés", blurb: "Acomptes, factures et paiements par carte, versés directement à vous." },

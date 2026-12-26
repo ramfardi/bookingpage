@@ -1,4 +1,4 @@
-import { PET_FEATURES, PET_PLANS, type PetFeature, type PetPlanKey } from "@/app/lib/petPlans";
+import { DATA_FEATURES, PET_FEATURES, PET_PLANS, type PetFeature, type PetPlanKey } from "@/app/lib/petPlans";
 import { esMX } from "./esMX";
 import { frCA } from "./frCA";
 import type { LocalFeaturePage, MarketingSite, MarketingSiteId } from "./types";
@@ -35,6 +35,15 @@ export function localPetFeatures(s: MarketingSite): PetFeature[] {
     return t ? { ...f, title: t.title, text: t.text } : f;
   });
 }
+
+/* The landing page's feature list: the plan features plus "Your data is yours". */
+export const localLandingFeatures = (s: MarketingSite): PetFeature[] => [
+  ...localPetFeatures(s),
+  ...DATA_FEATURES.map((f) => {
+    const t = s.petFeatures[f.title];
+    return t ? { ...f, title: t.title, text: t.text } : f;
+  }),
+];
 
 export const localPlanKeys = (s: MarketingSite): PetPlanKey[] => (s.proPlus ? ["basic", "pro", "proplus"] : ["basic", "pro"]);
 export const planPrice = (key: PetPlanKey) => `$${PET_PLANS[key].monthlyPrice.toFixed(2)}`;

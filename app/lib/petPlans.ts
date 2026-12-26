@@ -59,7 +59,7 @@ export type FeatureAudience = "mobile" | "all";
  * group with a "?" that opens its features (components/pet/FeatureGroupList.tsx).
  */
 export type FeatureGroupKey =
-  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing" | "team"
+  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing" | "team" | "data"
   | "m-route" | "m-optimize" | "m-travel" | "m-zones" | "m-day" | "m-report";
 
 export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string; blurb: string }[] = [
@@ -70,6 +70,7 @@ export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string
   { key: "website", icon: "🌐", label: "Your grooming website", blurb: "A homepage, gallery and services page that look like you." },
   { key: "marketing", icon: "📣", label: "Marketing & sales", blurb: "Reviews, Instagram posts, sales and a small shop." },
   { key: "team", icon: "👥", label: "Staff & team", blurb: `Add your groomers for ${staffPriceText()}/month each. Working alone? Nothing extra.` },
+  { key: "data", icon: "🔒", label: "Your data is yours", blurb: "Private, yours to download, yours to delete." },
   { key: "m-route", icon: "🗺️", label: "Route map & navigation", blurb: "Your whole day on a map, then one tap to Google Maps." },
   { key: "m-optimize", icon: "⚡", label: "Shorter driving days", blurb: "A better order for your stops, and bookings that fit your route." },
   { key: "m-travel", icon: "🚗", label: "Travel fees & drive time", blurb: "Travel fees by distance, and time to drive between visits." },
@@ -187,8 +188,19 @@ export const TEAM_FEATURES: PetFeature[] = [
   { audience: "all", plan: "proplus", group: "team", title: `${STAFF_TEXTS} more texts a month per groomer`, text: "On Pro Plus, every groomer seat adds to your monthly text allowance, so reminders never run out." },
 ];
 
+/*
+ * Your data (every plan): privacy, export and deletion (app/lib/dataExport.ts,
+ * app/lib/accountDeletion.ts). Landing pages only, English and translated.
+ */
+export const DATA_FEATURES: PetFeature[] = [
+  { audience: "all", plan: "basic", group: "data", title: "Your clients and bookings belong to you", text: "Your clients, their pets and your booking history are yours. We never sell them or use them for advertising." },
+  { audience: "all", plan: "basic", group: "data", title: "Private: only you can open your client list", text: "It's protected by your private link and a code sent to your email. Other businesses and the public can't see it." },
+  { audience: "all", plan: "basic", group: "data", title: "Take it with you: download everything as CSV", text: "Clients, pets, appointments, invoices and payments in one click, to open in Excel or move to another app, whenever you want." },
+  { audience: "all", plan: "basic", group: "data", title: "Delete your account and data anytime", text: "A few clicks. You have 7 days to change your mind, then everything is erased." },
+];
+
 export const visibleFeatures = () =>
-  [...PET_FEATURES, ...(staffOffered() ? TEAM_FEATURES : [])].filter((f) => f.plan !== "proplus" || proPlusOffered());
+  [...PET_FEATURES, ...(staffOffered() ? TEAM_FEATURES : []), ...DATA_FEATURES].filter((f) => f.plan !== "proplus" || proPlusOffered());
 
 export const PET_PLANS: Record<PetPlanKey, PetPlan> = {
   basic: {
