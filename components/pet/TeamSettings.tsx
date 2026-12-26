@@ -61,6 +61,7 @@ export default function TeamSettings({
   services,
   schedule,
   businessName,
+  aboutPhoto,
   seats,
   locked,
   onUpgrade,
@@ -73,6 +74,7 @@ export default function TeamSettings({
   services: string[];
   schedule: ScheduleConfig | undefined;
   businessName: string;
+  aboutPhoto?: string; // the About page photo, used for the owner unless they upload another
   seats: number;
   locked: boolean;
   onUpgrade: () => void;
@@ -184,8 +186,8 @@ export default function TeamSettings({
       <div className="rounded-2xl border bg-white p-4">
         <h3 className="font-medium">👥 Team</h3>
         <p className="mt-1 text-sm text-gray-600">
-          Add the groomers who work with you. Each one gets their own hours and calendar, and clients can choose a groomer when they
-          book. Working solo? Leave this empty.
+          The first card is you, the owner. Below it, add the groomers who work for you: each one gets their own hours and calendar,
+          and clients can choose who grooms their pet. Working solo? Leave your team empty.
         </p>
         <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">
           {visible.length} of {seats} groomer seat{seats === 1 ? "" : "s"} used (you&apos;re not counted).
@@ -224,8 +226,29 @@ export default function TeamSettings({
       </div>
 
       {/* ---------- The owner ---------- */}
-      <div className="rounded-2xl border bg-white p-4">
-        <h4 className="font-medium">You</h4>
+      <div className="rounded-2xl border-2 border-teal-600 bg-white p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Owner</p>
+        <h4 className="font-medium">You ({team.ownerName?.trim() || businessName || "the owner"})</h4>
+        <div className="mt-3 flex items-center gap-3">
+          {team.ownerPhoto || aboutPhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={team.ownerPhoto || aboutPhoto} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+          ) : (
+            <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-700 text-lg font-semibold text-white">
+              {(team.ownerName?.trim() || businessName || "?").charAt(0).toUpperCase()}
+            </span>
+          )}
+          <p className="text-xs text-gray-600">
+            {team.ownerPhoto
+              ? "Your own photo for booking."
+              : aboutPhoto
+                ? "Using your About page photo. Upload another to use a different one for booking."
+                : "No photo yet: add one here or on the About tab."}
+          </p>
+        </div>
+        <div className="mt-2">
+          <PhotoPicker photo={team.ownerPhoto} onChange={(ownerPhoto) => set({ ownerPhoto })} />
+        </div>
         <label className="mt-3 block text-sm font-medium text-gray-700">
           Your name as clients see it
           <input
@@ -239,7 +262,25 @@ export default function TeamSettings({
         </label>
         <ServicesPicker services={services} value={team.ownerServices} onChange={(ownerServices) => set({ ownerServices })} />
         <p className="mt-3 text-xs text-gray-500">Your hours are the business hours (Schedule tab).</p>
+        {visible.length > 0 && (
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={team.ownerBookable !== false}
+              onChange={(e) => set({ ownerBookable: e.target.checked ? undefined : false })}
+            />
+            <span>
+              <span className="font-medium text-gray-900">I take bookings myself</span>
+              <span className="block text-gray-600">
+                Untick if you only manage the salon: clients then book your team only. Visits from removed groomers still come to you.
+              </span>
+            </span>
+          </label>
+        )}
       </div>
+
+      {visible.length > 0 && <h4 className="px-1 pt-2 font-medium text-gray-900">Your team</h4>}
 
       {/* ---------- Groomers ---------- */}
       {visible.map((m, i) => {

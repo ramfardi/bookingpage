@@ -62,7 +62,7 @@ export default function GroomerPicker({
             ✨
           </span>
         )}
-        {groomers.map((g) => {
+        {groomers.filter((g) => g.takesBookings).map((g) => {
           const can = available.has(g.id);
           return option(
             g.id,

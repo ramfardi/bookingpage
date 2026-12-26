@@ -63,6 +63,8 @@ export type StaffConfig = {
   members: StaffMember[]; // extra groomers (not the owner)
   ownerName?: string; // how clients see the owner, e.g. "Maria"
   ownerServices?: string[]; // services the owner does; empty = all
+  ownerPhoto?: string; // the owner's photo on the booking page; missing = the About page photo
+  ownerBookable?: boolean; // false = the owner doesn't take bookings (only the team does)
   clientsChoose?: boolean; // clients pick a groomer (default true)
   showPhones?: boolean; // groomers see clients' phone numbers on their "My day" page / email (default off)
 };
@@ -77,6 +79,7 @@ export type Groomer = {
   photo?: string;
   services: string[]; // empty = all
   days?: Partial<Record<ScheduleDay, string[]>>;
+  takesBookings: boolean; // false: the owner opted out (still owns removed groomers' visits)
 };
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -94,14 +97,17 @@ export const visibleMembers = (customer: Pick<CustomerConfig, "staff"> | null | 
  * Empty team (or staff not offered) = just the owner.
  */
 export function bookableGroomers(
-  customer: Pick<CustomerConfig, "staff" | "businessName" | "templateId"> | null | undefined,
+  customer: Pick<CustomerConfig, "staff" | "businessName" | "templateId" | "about"> | null | undefined,
   seats: number | null | undefined
 ): Groomer[] {
+  const ownerPhoto = customer?.staff?.ownerPhoto || customer?.about?.ownerPhoto;
   const owner: Groomer = {
     id: OWNER_STAFF_ID,
     name: customer?.staff?.ownerName?.trim() || customer?.businessName?.trim() || "Owner",
     color: STAFF_COLORS[0],
+    ...(ownerPhoto ? { photo: ownerPhoto } : {}),
     services: customer?.staff?.ownerServices ?? [],
+    takesBookings: true,
   };
   if (!staffOffered() || customer?.templateId !== "pet") return [owner];
   const extra = visibleMembers(customer)
@@ -113,7 +119,10 @@ export function bookableGroomers(
       ...(m.photo ? { photo: m.photo } : {}),
       services: m.services ?? [],
       ...(m.days ? { days: m.days } : {}),
+      takesBookings: true,
     }));
+  // The owner can step back from bookings, but only when someone else can take them.
+  if (extra.length && customer?.staff?.ownerBookable === false) owner.takesBookings = false;
   return [owner, ...extra];
 }
 
@@ -126,6 +135,7 @@ export const clientsChoose = (customer: Pick<CustomerConfig, "staff"> | null | u
 
 /* Does this groomer do the service? Several services booked together: all of them. */
 export function groomerDoes(groomer: Groomer, serviceParts: string[]): boolean {
+  if (!groomer.takesBookings) return false;
   if (!groomer.services.length) return true;
   return serviceParts.every((part) => groomer.services.some((s) => sameName(s, part)));
 }
@@ -196,6 +206,8 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
     members,
     ...(typeof v.ownerName === "string" && v.ownerName.trim() ? { ownerName: v.ownerName.trim().slice(0, 60) } : {}),
     ...(names(v.ownerServices)?.length ? { ownerServices: names(v.ownerServices) } : {}),
+    ...(typeof v.ownerPhoto === "string" && /^https:\/\//.test(v.ownerPhoto) ? { ownerPhoto: v.ownerPhoto.slice(0, 1000) } : {}),
+    ...(v.ownerBookable === false ? { ownerBookable: false } : {}),
     ...(v.clientsChoose === false ? { clientsChoose: false } : {}),
     ...(v.showPhones === true ? { showPhones: true } : {}),
   };

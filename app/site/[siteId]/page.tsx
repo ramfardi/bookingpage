@@ -1879,6 +1879,7 @@ const galleryImages = (
         services={customer.services ?? []}
         schedule={customer.schedule}
         businessName={customer.businessName ?? ""}
+        aboutPhoto={customer.about?.ownerPhoto}
         seats={customer.entitlements?.staffSeats ?? 0}
         locked={!hasPro}
         onUpgrade={() => setBillingOpen(true)}
