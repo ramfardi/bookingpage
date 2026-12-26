@@ -37,7 +37,7 @@ export function FeatureCard({
       {!compact && <p className="mt-3 text-[16px] leading-7 text-slate-600">{f.card}</p>}
       <span className="mt-auto inline-flex items-center gap-1.5 pt-5 font-semibold text-slate-900">
         {learnMore}
-        <span aria-hidden="true" className="transition group-hover:translate-x-1">
+        <span aria-hidden="true" className="transition group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">
           →
         </span>
       </span>

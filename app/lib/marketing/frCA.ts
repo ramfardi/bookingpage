@@ -13,6 +13,7 @@ const pro = formatPlanPrice(PET_PLANS.pro);
 export const frCA: MarketingSite = {
   id: "fr-CA",
   htmlLang: "fr",
+  legalLang: "fr",
   ogLocale: "fr_CA",
   clientLang: "fr",
   base: "/fr/toilettage",
@@ -181,6 +182,7 @@ export const frCA: MarketingSite = {
       ],
     },
     heroBeforeAfter: {
+      labels: { before: "Avant", after: "Après" },
       before: "/images/pet/before-after/before-pomeranian-santa.webp",
       after: "/images/pet/before-after/after-pomeranian-santa.webp",
       beforeAlt: "Avant : un poméranien ébouriffé avec un bonnet de père Noël",

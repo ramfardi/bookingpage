@@ -14,6 +14,7 @@ const pro = formatPlanPrice(PET_PLANS.pro);
 export const esMX: MarketingSite = {
   id: "es-MX",
   htmlLang: "es",
+  legalLang: "es",
   ogLocale: "es_MX",
   clientLang: "es",
   base: "/es/estetica-canina",
@@ -182,6 +183,7 @@ export const esMX: MarketingSite = {
       ],
     },
     heroBeforeAfter: {
+      labels: { before: "Antes", after: "Después" },
       before: "/images/pet/before-after/before-pomeranian-santa.webp",
       after: "/images/pet/before-after/after-pomeranian-santa.webp",
       beforeAlt: "Antes: un pomerania despeinado con gorro de Santa",

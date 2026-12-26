@@ -2,25 +2,30 @@ import type { IndustryLandingContent } from "@/app/lib/industryLandingContent";
 import type { PetFeaturePage } from "@/app/lib/petFeaturePages";
 import type { FeatureGroupKey } from "@/app/lib/petPlans";
 import type { ClientLanguage } from "@/app/lib/i18n";
+import type { LegalLang } from "@/app/lib/legal";
 
 /*
  * A translated copy of the pet grooming marketing site (/pet-grooming):
  * landing page, feature pages, pricing and About, for one market.
- * Files: app/lib/marketing/frCA.ts, esMX.ts. Pages: app/fr/toilettage/...,
- * app/es/estetica-canina/.... The free tools stay English (linked).
+ * Files: app/lib/marketing/frCA.ts, esMX.ts, ar.ts. Pages: app/fr/toilettage/...,
+ * app/es/estetica-canina/..., app/ar/pet-grooming/.... The free tools stay English (linked).
  *
  * To add a market: copy one of the files, translate it, add it to
  * MARKETING_SITES (index.ts) and add its four page routes.
  */
 
-export type MarketingSiteId = "fr-CA" | "es-MX";
+export type MarketingSiteId = "fr-CA" | "es-MX" | "ar";
 
 /* A feature page: `slug` is the local URL slug, `key` the English one (screenshots, hreflang). */
 export type LocalFeaturePage = PetFeaturePage & { key: string };
 
 export type MarketingSite = {
   id: MarketingSiteId;
-  htmlLang: "fr" | "es";
+  htmlLang: "fr" | "es" | "ar";
+  dir?: "rtl"; // right-to-left pages (Arabic)
+  legalLang: LegalLang; // language of the Terms / Privacy links in the footer
+  /* An approximate local price next to the USD plan price ("≈ 48 درهم"), or none. */
+  localApprox?: (usd: number) => string;
   ogLocale: string; // "fr_CA"
   clientLang: ClientLanguage; // what "Create your site" pre-selects in setup
   base: string; // "/fr/toilettage"

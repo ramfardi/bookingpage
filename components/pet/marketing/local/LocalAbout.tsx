@@ -12,7 +12,7 @@ export default function LocalAbout({ site }: { site: MarketingSite }) {
   const setup = siteSetup(site);
 
   return (
-    <div lang={site.htmlLang} className="bg-white text-slate-900">
+    <div lang={site.htmlLang} dir={site.dir} className="bg-white text-slate-900">
       <section className="mx-auto flex max-w-6xl flex-col-reverse items-center gap-12 px-6 pb-20 pt-12 md:flex-row md:pt-16">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <span className="text-sm font-semibold uppercase tracking-widest text-teal-700">{a.eyebrow}</span>
@@ -39,7 +39,7 @@ export default function LocalAbout({ site }: { site: MarketingSite }) {
             sizes="(min-width: 768px) 28rem, 90vw"
             className="relative aspect-[4/5] w-full rounded-[2rem] object-cover object-[50%_35%] shadow-[0_30px_60px_-30px_rgba(15,23,42,0.55)]"
           />
-          <div className="absolute -bottom-5 -left-4 rounded-2xl bg-white px-4 py-3 shadow-lg ring-1 ring-slate-200 md:-left-8">
+          <div className="absolute -bottom-5 -start-4 rounded-2xl bg-white px-4 py-3 shadow-lg ring-1 ring-slate-200 md:-start-8">
             <p className="text-sm font-bold text-slate-900">{a.tagTitle}</p>
             <p className="text-xs text-slate-600">{a.tagText}</p>
           </div>

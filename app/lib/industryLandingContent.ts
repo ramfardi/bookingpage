@@ -38,6 +38,7 @@ export type IndustryLandingContent = {
     beforeAlt: string;
     afterAlt: string;
     caption?: string;
+    labels?: { before: string; after: string }; // the badges; English "Before / After" when unset
   };
   mockup?: {
     initials: string;

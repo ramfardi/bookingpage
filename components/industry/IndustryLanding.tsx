@@ -122,6 +122,8 @@ export default function IndustryLanding({
                 afterImage={content.heroBeforeAfter.after}
                 beforeAlt={content.heroBeforeAfter.beforeAlt}
                 afterAlt={content.heroBeforeAfter.afterAlt}
+                beforeLabel={content.heroBeforeAfter.labels?.before}
+                afterLabel={content.heroBeforeAfter.labels?.after}
                 aspectClass="aspect-[2/3]"
                 priority
                 hint

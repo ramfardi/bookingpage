@@ -20,12 +20,15 @@ export function LocalNavbar({ site }: { site: MarketingSite }) {
 
   // The root layout renders <html lang="en"> on the main domain.
   useEffect(() => {
-    const before = document.documentElement.lang;
-    document.documentElement.lang = site.htmlLang;
+    const root = document.documentElement;
+    const before = { lang: root.lang, dir: root.dir };
+    root.lang = site.htmlLang;
+    root.dir = site.dir ?? "ltr";
     return () => {
-      document.documentElement.lang = before || "en";
+      root.lang = before.lang || "en";
+      root.dir = before.dir || "ltr";
     };
-  }, [site.htmlLang]);
+  }, [site.htmlLang, site.dir]);
 
   const menu = [
     { href: `${siteHome(site)}#top-features`, label: t.navFeatures },
@@ -40,7 +43,7 @@ export function LocalNavbar({ site }: { site: MarketingSite }) {
   );
 
   return (
-    <nav lang={site.htmlLang} className="fixed top-0 inset-x-0 z-50 bg-white/90 backdrop-blur border-b">
+    <nav lang={site.htmlLang} dir={site.dir} className="fixed top-0 inset-x-0 z-50 bg-white/90 backdrop-blur border-b">
       <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link href={siteHome(site)} className="text-xl font-extrabold text-gray-900">
@@ -79,11 +82,11 @@ export function LocalNavbar({ site }: { site: MarketingSite }) {
       {open && (
         <div className="lg:hidden border-t bg-white px-4 py-4 flex flex-col gap-4">
           {menu.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="py-3 text-base font-medium text-left">
+            <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="py-3 text-base font-medium text-start">
               {item.label}
             </Link>
           ))}
-          <Link href={ENGLISH_HOME} hrefLang="en" onClick={() => setOpen(false)} className="py-3 text-base font-medium text-left text-gray-500">
+          <Link href={ENGLISH_HOME} hrefLang="en" onClick={() => setOpen(false)} className="py-3 text-base font-medium text-start text-gray-500">
             {site.englishLabel}
           </Link>
           <Link
@@ -130,7 +133,7 @@ export function LocalFooter({ site }: { site: MarketingSite }) {
   ];
 
   return (
-    <footer lang={site.htmlLang} className="border-t border-slate-200 bg-white">
+    <footer lang={site.htmlLang} dir={site.dir} className="border-t border-slate-200 bg-white">
       <div className="mx-auto max-w-7xl px-6 py-12">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
           {columns.map((column, i) => (
@@ -158,7 +161,7 @@ export function LocalFooter({ site }: { site: MarketingSite }) {
         </div>
         <div className="mt-4 text-sm text-slate-500">
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-            {legalLinks(site.id === "fr-CA" ? "fr" : "es").map((l) => (
+            {legalLinks(site.legalLang).map((l) => (
               <Link key={l.href} href={l.href} className="hover:text-indigo-600">
                 {l.label}
               </Link>

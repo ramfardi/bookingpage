@@ -29,7 +29,11 @@ export default function LandingBeforeAfter({
   priority = false,
   hint = false,
   initial = 50,
+  beforeLabel = "Before",
+  afterLabel = "After",
 }: {
+  beforeLabel?: string; // the badges, in the page's language
+  afterLabel?: string;
   beforeImage: string;
   afterImage: string;
   beforeAlt?: string;
@@ -141,7 +145,9 @@ export default function LandingBeforeAfter({
   }
 
   return (
+    // A physical drag slider: left to right on Arabic pages too.
     <div
+      dir="ltr"
       ref={boxRef}
       className={`group relative w-full ${aspectClass} cursor-ew-resize select-none overflow-hidden rounded-3xl shadow-xl`}
       style={{ ["--pos" as string]: `${initial}%`, touchAction: "pan-y" }}
@@ -176,10 +182,10 @@ export default function LandingBeforeAfter({
       />
 
       <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-white backdrop-blur">
-        Before
+        {beforeLabel}
       </span>
       <span className="pointer-events-none absolute right-4 top-4 rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-white backdrop-blur">
-        After
+        {afterLabel}
       </span>
 
       {/* HANDLE */}

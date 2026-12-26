@@ -120,7 +120,7 @@ function LocalColumns({ pricingHref, site }: { pricingHref: string; site: Market
 
 function ProBadge({ label = "Pro" }: { label?: string }) {
   return (
-    <span className="ml-1.5 rounded-full bg-teal-700 px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide text-white">
+    <span className="ms-1.5 rounded-full bg-teal-700 px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide text-white">
       {label}
     </span>
   );

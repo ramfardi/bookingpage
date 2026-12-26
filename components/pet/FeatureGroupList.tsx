@@ -54,7 +54,7 @@ function Group({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={id}
-        className={`group flex w-full items-start gap-2.5 text-left ${detailed ? "p-4" : "rounded-lg py-1"}`}
+        className={`group flex w-full items-start gap-2.5 text-start ${detailed ? "p-4" : "rounded-lg py-1"}`}
       >
         <span aria-hidden="true" className={detailed ? "text-2xl leading-none" : "font-bold text-teal-700"}>
           {detailed ? group.icon : "✓"}
@@ -81,7 +81,7 @@ function Group({
       </button>
 
       {open && (
-        <ul id={id} className={`flex flex-col ${detailed ? "gap-3 px-4 pb-4 pl-12" : "mb-2 ml-6 mt-1 gap-1.5 border-l-2 border-teal-100 pl-3"}`}>
+        <ul id={id} className={`flex flex-col ${detailed ? "gap-3 px-4 pb-4 ps-12" : "mb-2 ms-6 mt-1 gap-1.5 border-s-2 border-teal-100 ps-3"}`}>
           {group.items.map((f) => (
             <li key={f.title} className="text-sm text-slate-700">
               <span className={detailed ? "font-semibold text-slate-900" : ""}>{f.title}</span>
@@ -98,7 +98,7 @@ function Group({
 
 function PlanBadge({ label }: { label: string }) {
   return (
-    <span className="ml-1.5 rounded-full bg-teal-700 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-white">
+    <span className="ms-1.5 rounded-full bg-teal-700 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-white">
       {label}
     </span>
   );

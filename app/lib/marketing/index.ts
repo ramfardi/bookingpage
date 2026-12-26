@@ -1,6 +1,7 @@
 import { DATA_FEATURES, PET_FEATURES, PET_PLANS, TEAM_FEATURES, type PetFeature, type PetPlanKey } from "@/app/lib/petPlans";
 import { staffOffered } from "@/app/lib/staff";
 import { esMX } from "./esMX";
+import { ar } from "./ar";
 import { frCA } from "./frCA";
 import type { LocalFeaturePage, MarketingSite, MarketingSiteId } from "./types";
 
@@ -11,7 +12,7 @@ export type { MarketingSite, MarketingSiteId, LocalFeaturePage } from "./types";
  * English stays at /pet-grooming; each market has its own base path.
  */
 
-export const MARKETING_SITES: Record<MarketingSiteId, MarketingSite> = { "fr-CA": frCA, "es-MX": esMX };
+export const MARKETING_SITES: Record<MarketingSiteId, MarketingSite> = { "fr-CA": frCA, "es-MX": esMX, ar };
 
 const BASE_URL = "https://simplebookme.com";
 

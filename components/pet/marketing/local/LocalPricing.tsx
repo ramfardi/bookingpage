@@ -18,7 +18,7 @@ export default function LocalPricing({ site }: { site: MarketingSite }) {
   const keys = localPlanKeys(site);
 
   return (
-    <div lang={site.htmlLang} className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
+    <div lang={site.htmlLang} dir={site.dir} className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -48,7 +48,7 @@ export default function LocalPricing({ site }: { site: MarketingSite }) {
                 }`}
               >
                 {pro && (
-                  <span className="absolute -top-3 left-6 rounded-full bg-teal-700 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+                  <span className="absolute -top-3 start-6 rounded-full bg-teal-700 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
                     {t.mostPopular}
                   </span>
                 )}
@@ -62,9 +62,10 @@ export default function LocalPricing({ site }: { site: MarketingSite }) {
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">{t.planTaglines[key]}</p>
                 <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-5xl font-extrabold tracking-tight text-slate-900">{formatPlanPrice(plan)}</span>
+                  <bdi dir="ltr" className="text-5xl font-extrabold tracking-tight text-slate-900">{formatPlanPrice(plan)}</bdi>
                   <span className="text-slate-600">{t.perMonth}</span>
                 </div>
+                {site.localApprox && <p className="mt-1 text-sm font-medium text-slate-700">{site.localApprox(plan.monthlyPrice)}</p>}
                 <p className="mt-1 text-xs text-slate-500">{t.currency}</p>
                 {plus && (
                   <p className="mt-2 w-fit rounded-full bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-800 ring-1 ring-indigo-200">
@@ -81,7 +82,7 @@ export default function LocalPricing({ site }: { site: MarketingSite }) {
                 </Link>
                 {plus && (
                   <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
-                    <CanadaFlag className="mr-1 h-2.5 w-5 rounded-[2px] ring-1 ring-red-200" /> {t.proPlusNote}
+                    <CanadaFlag className="me-1 h-2.5 w-5 rounded-[2px] ring-1 ring-red-200" /> {t.proPlusNote}
                   </p>
                 )}
                 {pro && <p className="mt-5 text-sm font-semibold text-slate-900">{t.everythingInBasic}</p>}
