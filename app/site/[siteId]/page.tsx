@@ -39,6 +39,7 @@ import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import TeamSettings from "@/components/pet/TeamSettings";
+import AccountSettings from "@/components/AccountSettings";
 import { staffOffered } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
@@ -2920,6 +2921,18 @@ const galleryImages = (
 </section>
 
 </EditorBlock>
+{siteId && editToken && (
+  <EditorBlock id="account" keywords={BLOCK_KEYWORDS.account} shown={shown("account", "account")}>
+    <div className="mb-8">
+      <AccountSettings
+        siteId={siteId}
+        editToken={editToken}
+        businessName={customer.businessName?.trim() || customer.subdomain || ""}
+        canExport={customer.templateId === "pet"}
+      />
+    </div>
+  </EditorBlock>
+)}
 <EditorBlock id="schedule" keywords={BLOCK_KEYWORDS.schedule} shown={shown("schedule", "schedule")}>
 {/* Schedule */}
 <section className="mb-8 rounded-2xl border bg-white overflow-hidden">
@@ -3197,7 +3210,7 @@ const galleryImages = (
    Editor tabs + search
 ===================================================== */
 
-type EditorTab = "branding" | "hero" | "services" | "booking" | "team" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
+type EditorTab = "branding" | "hero" | "services" | "booking" | "team" | "account" | "rules" | "mobile" | "shop" | "about" | "gallery" | "reviews" | "contact" | "schedule";
 
 type Toast = { text: string; tone: "success" | "error" | "info"; id: number };
 
@@ -3215,6 +3228,7 @@ const EDITOR_TABS: { id: EditorTab; label: string; icon: string; pet?: boolean; 
   { id: "reviews", label: "Reviews", icon: "⭐" },
   { id: "contact", label: "Contact", icon: "📞" },
   { id: "schedule", label: "Schedule", icon: "🗓️" },
+  { id: "account", label: "Account & data", icon: "🔐" },
 ];
 
 /* Sections in each tab (data-block ids). */
@@ -3232,6 +3246,7 @@ const BLOCKS_BY_TAB: Record<EditorTab, string[]> = {
   reviews: ["reviews"],
   contact: ["contact", "social"],
   schedule: ["timezone", "schedule"],
+  account: ["account"],
 };
 
 /* Extra words people may search for, beyond what's written in each section. */
@@ -3254,6 +3269,7 @@ const BLOCK_KEYWORDS = {
   social: "social media instagram facebook tiktok youtube links",
   timezone: "time zone timezone clock region",
   schedule: "schedule hours opening hours availability available working days open closed weekly calendar",
+  account: "account delete remove close cancel data export download csv backup privacy gdpr personal information",
 } as const;
 
 function EditorBlock({

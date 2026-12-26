@@ -11,6 +11,7 @@ import { getSupabase } from "@/app/lib/supabase";
 import { scheduleDueSmsReminders } from "@/app/lib/sms";
 import { settleOverdueRoutePlans } from "@/app/lib/routeProposals";
 import { scheduleDayPlanEmails } from "@/app/lib/dayPlanEmails";
+import { purgeDueDeletions } from "@/app/lib/accountDeletion";
 
 const supabase = getSupabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +36,18 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const cutoff = new Date(now.getTime() + SCHEDULE_WINDOW_MS);
+
+  /*
+   * Accounts whose 7 days to cancel are over (app/lib/accountDeletion.ts).
+   * First, so nothing below schedules emails for a site about to go.
+   */
+  let deletions: Awaited<ReturnType<typeof purgeDueDeletions>> | { error: string } = { error: "not run" };
+  try {
+    deletions = await purgeDueDeletions(now.getTime());
+  } catch (error) {
+    console.error("Daily account deletion error:", error);
+    deletions = { error: error instanceof Error ? error.message : String(error) };
+  }
 
   /*
    * Appointments whose reminder has now entered
@@ -226,6 +239,7 @@ export async function GET(request: Request) {
 
   return Response.json({
     success: true,
+    deletions,
     dayPlans,
     sms,
     routePlans,

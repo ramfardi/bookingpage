@@ -21,6 +21,8 @@ const PRIVATE_ROUTES: RegExp[] = [
   /^\/product-activation(\/|$)/,
   /^\/pet-profile(\/|$)/, // a client's pet profile (private data)
   /^\/today(\/|$)/, // the groomer's day, saved offline (private data)
+  /^\/my-day(\/|$)/, // a team groomer's private day (the key is in the URL)
+  /^\/admin(\/|$)/, // SimpleBookMe's own reports (the key is in the URL)
 ];
 
 /*

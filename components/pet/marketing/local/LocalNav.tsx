@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { siteAbout, siteFeature, siteHome, sitePricing, siteSetup, type MarketingSite } from "@/app/lib/marketing";
+import { legalLinks } from "@/app/lib/legal";
 
 /*
  * Menu and footer on a translated pet grooming site (/fr/toilettage,
@@ -154,6 +155,15 @@ export function LocalFooter({ site }: { site: MarketingSite }) {
           <p>
             © {new Date().getFullYear()} SimpleBookMe. {t.rights}
           </p>
+        </div>
+        <div className="mt-4 text-sm text-slate-500">
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+            {legalLinks(site.id === "fr-CA" ? "fr" : "es").map((l) => (
+              <Link key={l.href} href={l.href} className="hover:text-indigo-600">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

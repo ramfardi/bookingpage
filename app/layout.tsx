@@ -328,7 +328,8 @@ export default async function RootLayout({
           {!isSubdomain && <MarketingFooter />}
         </Providers>
 
-        <GoogleAdsTag />
+        {/* Ads measurement on SimpleBookMe's own pages only, never on a business's site for its clients. */}
+        {!isSubdomain && <GoogleAdsTag />}
 
         <SiteAnalytics />
 

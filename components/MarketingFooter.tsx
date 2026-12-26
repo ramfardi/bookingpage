@@ -6,6 +6,7 @@ import { LocalFooter } from "@/components/pet/marketing/local/LocalNav";
 import { marketingSiteFromPath } from "@/app/lib/marketing";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import { SAASHUB_BADGE } from "@/app/lib/siteProfiles";
+import { legalLangForPath, legalLinks } from "@/app/lib/legal";
 import {
   INDUSTRIES,
   aboutHref,
@@ -29,6 +30,8 @@ const HIDDEN_ROUTES: RegExp[] = [
   /^\/(booking|gallery|schedule)(\/|$)/, // customer-site pages
   /^\/pet-profile(\/|$)/, // a client's shared pet profile (from booking emails)
   /^\/today(\/|$)/, // the groomer's offline day screen
+  /^\/my-day(\/|$)/, // a team groomer's private day
+  /^\/admin(\/|$)/, // SimpleBookMe's own reports
 ];
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
@@ -160,6 +163,15 @@ export default function MarketingFooter() {
             />
           </a>
           <p>© {new Date().getFullYear()} SimpleBookMe. All rights reserved.</p>
+        </div>
+        <div className="mt-4 text-sm text-slate-500">
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+            {legalLinks(legalLangForPath(pathname)).map((l) => (
+              <Link key={l.href} href={l.href} className="hover:text-indigo-600">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

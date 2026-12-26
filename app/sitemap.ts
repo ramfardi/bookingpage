@@ -5,6 +5,7 @@ import { getSiteFromHost } from "./lib/getSiteFromHost";
 import { getSiteCleaningQuote } from "./lib/getSiteCleaningQuote";
 import { getSitePricing } from "./lib/getSitePricing";
 import { MARKETING_SITES, siteAbout, siteFeature, siteHome, sitePricing } from "./lib/marketing";
+import { LEGAL_PATHS } from "./lib/legal";
 
 const MAIN_DOMAIN = "simplebookme.com";
 
@@ -91,6 +92,9 @@ const MAIN_PAGES = [
     siteAbout(s),
     ...s.features.map((f) => siteFeature(s, f.slug)),
   ]),
+
+  // Terms, Privacy, Responsible disclosure (app/lib/legal), en / fr / es.
+  ...Object.values(LEGAL_PATHS).flatMap((paths) => Object.values(paths)),
 ];
 
 function mainSitemap(): MetadataRoute.Sitemap {
