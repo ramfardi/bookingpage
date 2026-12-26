@@ -65,6 +65,15 @@ select.select-chevron:not([multiple]):not([size]) {
 [dir="rtl"] [class*="divide-x"] > :not([hidden]) ~ :not([hidden]) {
   --tw-divide-x-reverse: 1;
 }
+/* Arabic font (Alexandria, loaded in app/layout.tsx). */
+[dir="rtl"] {
+  font-family: var(--font-arabic, system-ui), system-ui, sans-serif;
+}
+/* Its tall letters need more room between heading lines than leading-tight gives. */
+[dir="rtl"] :is(h1, h2, h3) {
+  line-height: 1.4;
+}
+
 /* Arabic letters join: tracking-* letter spacing only opens gaps. */
 [dir="rtl"] [class*="tracking-"] {
   letter-spacing: normal;

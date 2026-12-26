@@ -11,6 +11,14 @@ import JsonLd from "@/components/JsonLd";
 import { ORGANIZATION_SCHEMA } from "./lib/siteProfiles";
 import { getHostCustomer } from "./lib/getHostCustomer";
 import { clientLanguage, langDir } from "./lib/i18n";
+import { Alexandria } from "next/font/google";
+
+/*
+ * Arabic pages (anything inside dir="rtl": Arabic client sites, the
+ * /ar/pet-grooming marketing site): Alexandria, via globals.css. Not
+ * preloaded, so other pages never download it.
+ */
+const arabicFont = Alexandria({ subsets: ["arabic", "latin"], variable: "--font-arabic", display: "swap", preload: false });
 
 const BASE_METADATA: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
@@ -226,7 +234,7 @@ export default async function RootLayout({
   const hostCustomer = isSubdomain ? await getHostCustomer() : null;
 
   return (
-    <html lang={clientLanguage(hostCustomer)} dir={langDir(clientLanguage(hostCustomer))}>
+    <html lang={clientLanguage(hostCustomer)} dir={langDir(clientLanguage(hostCustomer))} className={arabicFont.variable}>
       <head>
         {/* Google Ads tag: rendered in <body> by <GoogleAdsTag />,
             which skips private pages (edit/activation links). */}
