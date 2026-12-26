@@ -138,7 +138,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
     [t.rowService, info.service],
     [t.rowDate, formatDate(info.date, lang)],
     [t.rowTime, `${formatTime(info.time, lang)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
-    [t.rowLength, info.durationMinutes ? formatDuration(info.durationMinutes) : undefined],
+    [t.rowLength, info.durationMinutes ? formatDuration(info.durationMinutes, lang) : undefined],
     ...(!forBusiness ? ([[t.rowWith, info.groomer ? `${info.groomer} · ${info.customer.businessName}` : info.customer.businessName]] as [string, string][]) : []),
     ...travelRows(info.travel, forBusiness, t),
   ] as [string, string | null | undefined][];
@@ -858,7 +858,7 @@ export function petProfileRequestEmail(info: {
   const { customer } = info;
   const { lang, t } = clientText(customer);
   const business = customer.businessName || t.yourGroomer;
-  const pet = info.petName.trim() || { en: "your pet", es: "tu mascota", pt: "seu pet", de: "Ihr Tier", fr: "votre animal" }[lang];
+  const pet = info.petName.trim() || { en: "your pet", es: "tu mascota", pt: "seu pet", de: "Ihr Tier", fr: "votre animal", ar: "حيوانك الأليف" }[lang];
   const e = new EmailBuilder(themeFor(customer), t.profilePreheader(business, pet));
   e.heading(t.profileHeading(pet));
   if (info.clientName) e.paragraph(t.hi(info.clientName));

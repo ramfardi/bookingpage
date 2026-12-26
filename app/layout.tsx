@@ -10,7 +10,7 @@ import MarketingFooter from "@/components/MarketingFooter";
 import JsonLd from "@/components/JsonLd";
 import { ORGANIZATION_SCHEMA } from "./lib/siteProfiles";
 import { getHostCustomer } from "./lib/getHostCustomer";
-import { clientLanguage } from "./lib/i18n";
+import { clientLanguage, langDir } from "./lib/i18n";
 
 const BASE_METADATA: Metadata = {
   metadataBase: new URL("https://simplebookme.com"),
@@ -226,7 +226,7 @@ export default async function RootLayout({
   const hostCustomer = isSubdomain ? await getHostCustomer() : null;
 
   return (
-    <html lang={clientLanguage(hostCustomer)}>
+    <html lang={clientLanguage(hostCustomer)} dir={langDir(clientLanguage(hostCustomer))}>
       <head>
         {/* Google Ads tag: rendered in <body> by <GoogleAdsTag />,
             which skips private pages (edit/activation links). */}

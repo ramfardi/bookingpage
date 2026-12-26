@@ -7,7 +7,7 @@ import { AGES, breedsFor } from "@/app/lib/serviceRules";
 import { CAT_VACCINES, DOG_VACCINES, vaccineState } from "@/app/lib/vaccines";
 import { COAT_OPTIONS, SIZE_OPTIONS, type GroomerPet, type OwnerInfo, type ProfileVisit, type SharedPet } from "@/app/lib/petProfile";
 import { COATS, WEIGHTS } from "@/app/lib/serviceRules";
-import { intlLocale, isClientLanguage, pick, type ClientLanguage } from "@/app/lib/i18n";
+import { intlLocale, isClientLanguage, langDir, pick, type ClientLanguage } from "@/app/lib/i18n";
 import { profile } from "@/app/lib/i18n/text/profile";
 import { booking } from "@/app/lib/i18n/text/booking";
 
@@ -61,7 +61,7 @@ function Switch({ label, hint, checked, onChange }: { label: string; hint?: stri
       <span className="relative inline-flex shrink-0 items-center">
         <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className="h-7 w-12 rounded-full bg-gray-300 transition peer-checked:bg-indigo-600" />
-        <span className="absolute left-1 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+        <span className="absolute start-1 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" />
       </span>
     </label>
   );
@@ -179,7 +179,7 @@ export default function PetProfileClient() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-indigo-50 to-gray-50 px-4 pb-32 pt-10 sm:px-6">
+    <main dir={langDir(lang)} className="min-h-screen bg-gradient-to-b from-indigo-50 to-gray-50 px-4 pb-32 pt-10 sm:px-6">
       <div className="mx-auto max-w-2xl space-y-5">
         <header className="text-center">
           {data.business.logoUrl && <img src={data.business.logoUrl} alt="" className="mx-auto mb-3 h-14 w-14 rounded-2xl object-contain" />}
@@ -219,14 +219,14 @@ export default function PetProfileClient() {
               <datalist id="pp-breeds">{breedsFor(species).map((b) => <option key={b} value={b} />)}</datalist>
             </Field>
             <Field label={tx.size}>
-              <select className={`select-chevron ${input} pr-10`} value={pet.size} onChange={(e) => set({ size: e.target.value })}>
+              <select className={`select-chevron ${input} pe-10`} value={pet.size} onChange={(e) => set({ size: e.target.value })}>
                 <option value="">{tx.choose}</option>
                 {pet.size && !SIZE_OPTIONS.includes(pet.size) && <option value={pet.size}>{pet.size}</option>}
                 {SIZE_OPTIONS.map((o) => <option key={o} value={o}>{sizeLabel(o)}</option>)}
               </select>
             </Field>
             <Field label={tx.coat}>
-              <select className={`select-chevron ${input} pr-10`} value={pet.coat} onChange={(e) => set({ coat: e.target.value })}>
+              <select className={`select-chevron ${input} pe-10`} value={pet.coat} onChange={(e) => set({ coat: e.target.value })}>
                 <option value="">{tx.choose}</option>
                 {pet.coat && !COAT_OPTIONS.includes(pet.coat) && <option value={pet.coat}>{pet.coat}</option>}
                 {COAT_OPTIONS.map((o) => <option key={o} value={o}>{coatLabel(o)}</option>)}
@@ -237,14 +237,14 @@ export default function PetProfileClient() {
             </Field>
             {!pet.owner.birthday && (
               <Field label={tx.age}>
-                <select className={`select-chevron ${input} pr-10`} value={pet.owner.ageGroup ?? ""} onChange={(e) => setOwner({ ageGroup: (e.target.value || undefined) as OwnerInfo["ageGroup"] })}>
+                <select className={`select-chevron ${input} pe-10`} value={pet.owner.ageGroup ?? ""} onChange={(e) => setOwner({ ageGroup: (e.target.value || undefined) as OwnerInfo["ageGroup"] })}>
                   <option value="">{tx.choose}</option>
                   {AGES.map((a) => <option key={a.id} value={a.id}>{species === "cat" ? bx.agesCat[a.id] ?? a.cat : bx.ages[a.id] ?? a.label}</option>)}
                 </select>
               </Field>
             )}
             <Field label={tx.sex}>
-              <select className={`select-chevron ${input} pr-10`} value={pet.owner.sex ?? ""} onChange={(e) => setOwner({ sex: (e.target.value || undefined) as OwnerInfo["sex"] })}>
+              <select className={`select-chevron ${input} pe-10`} value={pet.owner.sex ?? ""} onChange={(e) => setOwner({ sex: (e.target.value || undefined) as OwnerInfo["sex"] })}>
                 <option value="">{tx.choose}</option>
                 <option value="female">{tx.female}</option>
                 <option value="male">{tx.male}</option>

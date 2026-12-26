@@ -18,9 +18,15 @@ export const SLOT_CADENCE_MINUTES = 60;
 
 export const DURATION_OPTIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
 
-export function formatDuration(minutes: number): string {
+/* "1 h 30 min" (every language but Arabic), "ساعة و30 دقيقة" in Arabic. */
+export function formatDuration(minutes: number, lang?: string): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
+  if (lang === "ar") {
+    const hours = h === 1 ? "ساعة" : h === 2 ? "ساعتان" : h ? `${h} ساعات` : "";
+    const mins = m ? `${m} دقيقة` : "";
+    return [hours, mins].filter(Boolean).join(" و");
+  }
   if (!h) return `${m} min`;
   if (!m) return `${h} h`;
   return `${h} h ${m} min`;

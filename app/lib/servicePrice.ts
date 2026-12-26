@@ -102,10 +102,19 @@ function singlePrice(
   return { amount, text, approximate };
 }
 
+/*
+ * Currency codes and Arabic abbreviations typed in prices ("AED 150",
+ * "150 ر.س"): Gulf and Arab currencies plus the usual codes.
+ */
+const CURRENCY_WORD = /\b(AED|SAR|QAR|OMR|KWD|BHD|EGP|JOD|MAD|TND|IQD|USD|CAD|EUR|GBP)\b|د\.إ|ر\.س|ر\.ق|ر\.ع|د\.ك|د\.ب|ج\.م|د\.أ/;
+
+/* A symbol that ends in a letter ("AED", "ر.س") gets a space before the amount: "AED 300". */
+const spaced = (s: string) => (/[A-Za-z؀-ۿ]$/.test(s) ? `${s} ` : s);
+
 /* Currency symbol: the mobile settings', else the first symbol in the price list, else "$". */
 export function currencySymbol(config?: Pick<CustomerConfig, "pricing" | "mobile"> | null): string {
   const mobile = config?.mobile?.currency?.trim();
-  if (mobile) return mobile.slice(0, 4);
+  if (mobile) return spaced(mobile.slice(0, 4));
   const prices = [
     ...(config?.pricing?.items ?? []).map((i) => i.price),
     ...(config?.pricing?.rows ?? []).map((r) => r.price),
@@ -113,6 +122,8 @@ export function currencySymbol(config?: Pick<CustomerConfig, "pricing" | "mobile
   for (const p of prices) {
     const m = /[$€£¥₹]/.exec(p ?? "");
     if (m) return m[0];
+    const w = CURRENCY_WORD.exec(p ?? "");
+    if (w) return spaced(w[0]);
   }
   return "$";
 }

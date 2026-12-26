@@ -8,7 +8,7 @@ import { isPackage } from "@/app/lib/serviceCombo";
 import { menuItems } from "@/components/pet/ServicesMenu";
 import SectionTitle from "@/components/pet/SectionTitle";
 import PriceTag from "@/components/pet/PriceTag";
-import { pick } from "@/app/lib/i18n";
+import { clientLanguage, pick } from "@/app/lib/i18n";
 import { home } from "@/app/lib/i18n/text/home";
 
 /*
@@ -34,18 +34,18 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                 <p className="font-semibold text-gray-900">
                   {item.label}
                   {isPackage(item) && (
-                    <span className="ml-2 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-800">
+                    <span className="ms-2 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-800">
                       {tx.packageBadge}
                     </span>
                   )}
                   {item.salePercent > 0 && (
-                    <span className="ml-2 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
+                    <span className="ms-2 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-bold text-rose-700">
                       {tx.percentOff(item.salePercent)}
                     </span>
                   )}
                 </p>
                 <p className="mt-0.5 line-clamp-2 text-sm text-gray-500">
-                  ⏱ {formatDuration(item.minutes)}
+                  ⏱ {formatDuration(item.minutes, clientLanguage(customer))}
                   {item.description ? ` · ${item.description}` : ""}
                 </p>
                 {item.price && (
@@ -55,7 +55,7 @@ export default function PriceList({ customer }: { customer: CustomerConfig }) {
                 )}
               </div>
               {item.price && (
-                <span className="hidden shrink-0 text-right sm:block">
+                <span className="hidden shrink-0 text-end sm:block">
                   <PriceTag price={item.price} salePrice={item.salePrice} was={tx.was} now={tx.now} />
                 </span>
               )}

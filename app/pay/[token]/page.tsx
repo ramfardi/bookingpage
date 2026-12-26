@@ -4,7 +4,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { confirmPaidSession, getPayment, readPayToken } from "@/app/lib/payments";
 import PayForm from "./PayForm";
-import { clientLanguage, pick } from "@/app/lib/i18n";
+import { clientLanguage, langDir, pick } from "@/app/lib/i18n";
 import { pay as payText } from "@/app/lib/i18n/text/pay";
 
 /*
@@ -31,8 +31,10 @@ export default async function PayPage({
   const token = decodeURIComponent(raw);
   const t = readPayToken(token);
 
+  // Right to left once we know the site is in Arabic.
+  let dir: "ltr" | "rtl" = "ltr";
   const shell = (children: React.ReactNode) => (
-    <main className="flex min-h-[80vh] items-center justify-center bg-gray-50 px-4 py-12">
+    <main dir={dir} className="flex min-h-[80vh] items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border bg-white p-7 shadow-sm">{children}</div>
     </main>
   );
@@ -50,6 +52,7 @@ export default async function PayPage({
   if (!payment || !customer) return shell(<p className="text-gray-700">This payment link isn&apos;t valid.</p>);
 
   const lang = clientLanguage(customer);
+  dir = langDir(lang);
   const tx = pick(payText, lang);
   const business = customer.businessName || tx.yourGroomer;
   // Sent as an itemized invoice? Show the items.

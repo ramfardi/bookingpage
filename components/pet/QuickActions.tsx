@@ -8,7 +8,7 @@ import { hasWeeklySchedule, toMinutes } from "@/app/lib/bookingSlots";
 import type { CustomerConfig, ScheduleDay } from "@/app/lib/customerConfig";
 import { clientLanguage, clockText, pick, weekdayShort } from "@/app/lib/i18n";
 import { home } from "@/app/lib/i18n/text/home";
-import { whatsappLink } from "@/app/lib/phone";
+import { callingCodeFor, whatsappLink } from "@/app/lib/phone";
 
 /*
  * Pet grooming homepage, under the About row: Call (tap to call), Message
@@ -122,7 +122,7 @@ export default function QuickActions({
         {dial && (
           <a href={`tel:${dial}`} aria-label={tx.callAria(phone)} className="block">
             <Tile icon={<FaPhoneAlt />} title={tx.call} tint="bg-emerald-50 text-emerald-600">
-              <span className="font-medium text-emerald-700">{phone}</span>
+              <bdi dir="ltr" className="font-medium text-emerald-700">{phone}</bdi>
             </Tile>
           </a>
         )}
@@ -130,7 +130,7 @@ export default function QuickActions({
         {canMessage && (
           <div className="flex h-full items-center gap-4 rounded-3xl border bg-white p-5 shadow-sm transition hover:shadow-md">
             {onMessage ? (
-              <button type="button" onClick={onMessage} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+              <button type="button" onClick={onMessage} className="flex min-w-0 flex-1 items-center gap-4 text-start">
                 <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-lg text-indigo-600">
                   <FaCommentDots />
                 </span>
@@ -140,7 +140,7 @@ export default function QuickActions({
                 </span>
               </button>
             ) : estimateOnly ? (
-              <button type="button" onClick={onEstimate} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+              <button type="button" onClick={onEstimate} className="flex min-w-0 flex-1 items-center gap-4 text-start">
                 <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-lg text-indigo-600">
                   <FaCommentDots />
                 </span>
@@ -151,7 +151,7 @@ export default function QuickActions({
               </button>
             ) : (
               <a
-                href={whatsapp ? whatsappLink(phone) : `sms:${dial}`}
+                href={whatsapp ? whatsappLink(phone, "", callingCodeFor(customer.timeZone)) : `sms:${dial}`}
                 {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                 className="flex min-w-0 flex-1 items-center gap-4"
               >

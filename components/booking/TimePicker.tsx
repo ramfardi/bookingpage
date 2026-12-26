@@ -152,7 +152,7 @@ export default function TimePicker({
 
       {data && !loading && (
         <p className="text-sm text-gray-600">
-          {tx.takesAbout} <strong>{formatDuration(data.durationMinutes)}</strong>.
+          {tx.takesAbout} <strong>{formatDuration(data.durationMinutes, lang)}</strong>.
         </p>
       )}
 

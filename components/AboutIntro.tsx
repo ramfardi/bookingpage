@@ -30,7 +30,7 @@ export function AboutHeroTitle({
   }
 
   return (
-    <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 py-10 text-center md:flex-row md:gap-12 md:text-left">
+    <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 py-10 text-center md:flex-row md:gap-12 md:text-start">
       <figure className="shrink-0">
         {/* Already a 640 px WebP/JPEG (app/lib/ownerPhoto.ts). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -14,7 +14,7 @@ export default function DepositNotice({
 }) {
   const tx = pick(booking, lang);
   return (
-    <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-left text-sm text-indigo-900">
+    <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-start text-sm text-indigo-900">
       <p className="font-semibold">{tx.deposit(deposit.label)}</p>
       <p className="mt-1">
         {tx.depositText(businessName || tx.theBusiness)}

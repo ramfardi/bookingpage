@@ -17,7 +17,8 @@ export default function BeforeAfterSlider({
   const safePosition = Math.min(99, Math.max(1, position));
 
   return (
-    <div className="w-full max-w-3xl mx-auto">
+    // A physical slider (drag right to reveal more "before"): stays left to right on Arabic sites too.
+    <div dir="ltr" className="w-full max-w-3xl mx-auto">
       <div className="relative overflow-hidden rounded-[2rem] bg-black shadow-xl ring-1 ring-black/5 aspect-[4/5]">
         {/* AFTER IMAGE - full frame */}
         <img
@@ -45,12 +46,12 @@ export default function BeforeAfterSlider({
         />
 
         {/* LABELS */}
-        <div className="absolute top-4 left-4 bg-black/60 text-white text-xs px-4 py-2 rounded-full font-bold italic">
-          BEFORE
+        <div className="absolute top-4 left-4 bg-black/60 text-white text-xs px-4 py-2 rounded-full font-bold italic uppercase">
+          {beforeAlt}
         </div>
 
-        <div className="absolute top-4 right-4 bg-black/60 text-white text-xs px-4 py-2 rounded-full font-bold italic">
-          AFTER
+        <div className="absolute top-4 right-4 bg-black/60 text-white text-xs px-4 py-2 rounded-full font-bold italic uppercase">
+          {afterAlt}
         </div>
 
         {/* SLIDER */}

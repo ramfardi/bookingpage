@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 
 import { escapeHtml, formatDate, formatTime, themeFor } from "@/app/lib/email/template";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { clientLanguage, pick } from "@/app/lib/i18n";
+import { clientLanguage, langDir, pick } from "@/app/lib/i18n";
 import { linkPages } from "@/app/lib/i18n/text/linkPages";
 
 import { currencySymbol } from "@/app/lib/servicePrice";
@@ -19,7 +19,7 @@ function page(customer: CustomerConfig | null | undefined, title: string, body: 
   const accent = customer ? themeFor(customer).accent : "#4f46e5";
   const business = customer?.businessName || "SimpleBookMe";
   return new Response(
-    `<!DOCTYPE html><html lang="${clientLanguage(customer)}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    `<!DOCTYPE html><html lang="${clientLanguage(customer)}" dir="${langDir(clientLanguage(customer))}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" /><title>${escapeHtml(title)} – ${escapeHtml(business)}</title></head>
 <body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827">
 <main style="max-width:560px;margin:0 auto">
@@ -36,7 +36,7 @@ function itemsTable(customer: CustomerConfig, items: ShopLine[]) {
   const rows = [...items.map((l) => [`🛍 ${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}`, fmt(l.total)]), [pick(linkPages, customer).rowTotal, fmt(linesTotal(items))]]
     .map(
       ([k, v], i, all) =>
-        `<tr><td style="padding:10px 14px;border-top:1px solid #eef0f3;${i === all.length - 1 ? "font-weight:700" : ""}">${escapeHtml(k)}</td><td style="padding:10px 14px;border-top:1px solid #eef0f3;text-align:right;font-weight:600">${escapeHtml(v)}</td></tr>`
+        `<tr><td style="padding:10px 14px;border-top:1px solid #eef0f3;${i === all.length - 1 ? "font-weight:700" : ""}">${escapeHtml(k)}</td><td style="padding:10px 14px;border-top:1px solid #eef0f3;text-align:end;font-weight:600">${escapeHtml(v)}</td></tr>`
     )
     .join("");
   return `<table style="width:100%;margin-top:12px;border:1px solid #e5e7eb;border-radius:10px;border-collapse:separate;border-spacing:0;background:#fafafb;font-size:15px">${rows}</table>`;

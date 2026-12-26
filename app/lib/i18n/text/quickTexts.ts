@@ -45,4 +45,11 @@ export const quickTexts: Record<Exclude<ClientLanguage, "en">, QuickTexts> = {
     done: (v) => `${hi("Bonjour", v.first)}, ${v.pet || "votre animal"} est prêt et superbe ! 🐾 – ${v.business}`,
     custom: (v) => `${hi("Bonjour", v.first)}, c’est ${v.business}. `,
   },
+  ar: {
+    on_way: (v) => `${hi("مرحبًا", v.first)}، معك ${v.business}. أنا في الطريق${v.pet ? ` إلى ${v.pet}` : ""} وسأصل خلال ${v.minutes} دقيقة تقريبًا 🐾`,
+    late: (v) => `${hi("مرحبًا", v.first)}، معك ${v.business}. سأتأخر حوالي ${v.minutes} دقيقة، نعتذر! سأصل في أقرب وقت. – ${v.business}`,
+    reminder: (v) => `${hi("مرحبًا", v.first)}، نذكّرك بموعد التجميل${v.pet ? ` لـ ${v.pet}` : ""}${v.time ? ` الساعة ${v.time}` : ""}. رد هنا إذا احتجت إلى تغييره. – ${v.business}`,
+    done: (v) => `${hi("مرحبًا", v.first)}، ${v.pet || "حيوانك الأليف"} جاهز ويبدو رائعًا! 🐾 – ${v.business}`,
+    custom: (v) => `${hi("مرحبًا", v.first)}، معك ${v.business}. `,
+  },
 };

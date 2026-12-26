@@ -12,18 +12,20 @@
  * in app/lib/i18n/text/ is the original wording.
  */
 
-export const CLIENT_LANGUAGES = ["en", "es", "pt", "de", "fr"] as const;
+export const CLIENT_LANGUAGES = ["en", "es", "pt", "de", "fr", "ar"] as const;
 export type ClientLanguage = (typeof CLIENT_LANGUAGES)[number];
 
 export const LANGUAGE_INFO: Record<
   ClientLanguage,
-  { name: string; native: string; locale: string; ogLocale: string; flag: string; note: string }
+  { name: string; native: string; locale: string; ogLocale: string; flag: string; note: string; rtl?: boolean }
 > = {
   en: { name: "English", native: "English", locale: "en-US", ogLocale: "en_US", flag: "🇺🇸", note: "" },
   es: { name: "Spanish", native: "Español", locale: "es", ogLocale: "es_ES", flag: "🇪🇸", note: "Spain, Mexico and Latin America" },
   pt: { name: "Portuguese", native: "Português", locale: "pt-BR", ogLocale: "pt_BR", flag: "🇧🇷", note: "Brazil and Portugal" },
   de: { name: "German", native: "Deutsch", locale: "de-DE", ogLocale: "de_DE", flag: "🇩🇪", note: "Germany, Austria and Switzerland" },
   fr: { name: "French", native: "Français", locale: "fr-FR", ogLocale: "fr_FR", flag: "🇫🇷", note: "France, Quebec and Belgium" },
+  // Modern Standard Arabic, for every Arab country; Western digits (-u-nu-latn), as most Gulf businesses use.
+  ar: { name: "Arabic", native: "العربية", locale: "ar-u-nu-latn", ogLocale: "ar_AR", flag: "🌍", note: "UAE, Saudi Arabia, Qatar, Oman and the Arab world", rtl: true },
 };
 
 export const isClientLanguage = (v: unknown): v is ClientLanguage =>
@@ -41,3 +43,6 @@ export function clientLanguage(customer?: { templateId?: string; clientLanguage?
 
 /* The Intl locale for dates and numbers ("en-US" for English, as before). */
 export const intlLocale = (lang: ClientLanguage) => LANGUAGE_INFO[lang].locale;
+
+/* "rtl" for right-to-left languages (Arabic), else "ltr": for <html dir> and client pages and emails. */
+export const langDir = (lang: ClientLanguage): "rtl" | "ltr" => (LANGUAGE_INFO[lang].rtl ? "rtl" : "ltr");

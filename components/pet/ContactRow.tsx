@@ -67,7 +67,7 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
           <div className="grid gap-5 sm:grid-cols-2">
             {phone && (
               <Item icon={<FaPhoneAlt />} label={tx.phone}>
-                <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="font-medium text-indigo-700 hover:underline">
+                <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="font-medium text-indigo-700 hover:underline" dir="ltr">
                   {phone}
                 </a>
               </Item>
@@ -88,7 +88,7 @@ export default function ContactRow({ customer }: { customer: CustomerConfig }) {
 
           {socials.length > 0 && (
             <div className="mt-6 flex flex-wrap items-center gap-2 border-t pt-5">
-              <span className="mr-1 text-sm font-semibold text-gray-500">{tx.followUs}</span>
+              <span className="me-1 text-sm font-semibold text-gray-500">{tx.followUs}</span>
               {socials.map((x) => (
                 <a
                   key={x.label}

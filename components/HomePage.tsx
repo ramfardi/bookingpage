@@ -546,7 +546,7 @@ return (
         </div>
       )}
       {customerConfig?.businessName?.trim() && (
-        <p className="text-left text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow">
+        <p className="text-start text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow">
           {customerConfig.businessName.trim()}
         </p>
       )}
@@ -675,7 +675,7 @@ return (
   <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-500 bg-white/10" />
 
   {/* Shine animation */}
-  <div className="absolute -left-20 top-0 h-full w-16 rotate-12 bg-white/20 blur-xl transition-all duration-700 group-hover:left-[120%]" />
+  <div className="absolute -start-20 top-0 h-full w-16 rotate-12 bg-white/20 blur-xl transition-all duration-700 group-hover:start-[120%]" />
 
   {/* Content */}
   <div className="relative flex items-center gap-3">
@@ -704,7 +704,7 @@ return (
     <ArrowRight className="w-5 h-5" />
     Create availability page
 
-    <span className="ml-2 text-xs bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-2 py-0.5 rounded-full">
+    <span className="ms-2 text-xs bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-2 py-0.5 rounded-full">
       FREE
     </span>
   </button>*/}
@@ -714,7 +714,7 @@ return (
           </div>
         </motion.div>
 
-        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white to-transparent" />
+        <div className="absolute bottom-0 start-0 end-0 h-32 bg-gradient-to-t from-white to-transparent" />
       </section>
 
 {/* Pet grooming, under the booking button: About (optional), Call /
@@ -793,6 +793,7 @@ return (
               <a
                 href={`tel:${(customer as CustomerConfig).contact?.phone}`}
                 className="text-indigo-600"
+                dir="ltr"
               >
                 {(customer as CustomerConfig).contact?.phone}
               </a>
@@ -1329,7 +1330,7 @@ return (
 <section className="relative overflow-hidden border-b bg-white py-28">
   {/* Background decoration */}
   <div className="pointer-events-none absolute left-1/2 top-0 h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-indigo-100/60 blur-3xl" />
-  <div className="pointer-events-none absolute -bottom-40 -right-40 h-[420px] w-[420px] rounded-full bg-purple-100 blur-3xl" />
+  <div className="pointer-events-none absolute -bottom-40 -end-40 h-[420px] w-[420px] rounded-full bg-purple-100 blur-3xl" />
 
   <div className="relative mx-auto max-w-7xl px-6">
 
@@ -1368,7 +1369,7 @@ return (
     <div className="relative mt-20">
 
       {/* Desktop connecting line */}
-      <div className="absolute left-[8%] right-[8%] top-12 hidden h-px bg-gradient-to-r from-indigo-200 via-purple-300 to-indigo-200 lg:block" />
+      <div className="absolute start-[8%] end-[8%] top-12 hidden h-px bg-gradient-to-r from-indigo-200 via-purple-300 to-indigo-200 lg:block" />
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
 
@@ -1485,7 +1486,7 @@ return (
           transition={{ duration: 0.5, delay: 0.24 }}
           className="group relative overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"
         >
-          <div className="absolute right-0 top-0 rounded-bl-3xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">
+          <div className="absolute end-0 top-0 rounded-es-3xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">
             NEW
           </div>
 
@@ -1560,7 +1561,7 @@ return (
           transition={{ duration: 0.5, delay: 0.4 }}
           className="group relative overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"
         >
-          <div className="absolute right-0 top-0 rounded-bl-3xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">
+          <div className="absolute end-0 top-0 rounded-es-3xl bg-amber-500 px-4 py-2 text-xs font-bold text-white">
             NEW
           </div>
 
@@ -2137,7 +2138,7 @@ Add optional instant quote button for better communication with the potential cl
                       onClick={() =>
                         setOpenFaq(openFaq === i ? null : i)
                       }
-                      className="w-full flex items-center justify-between p-6 text-left"
+                      className="w-full flex items-center justify-between p-6 text-start"
                     >
                       <span className="font-semibold text-gray-900">
                         {item.q}

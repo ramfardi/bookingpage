@@ -1,5 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { dateLong, timeText, type ClientLanguage } from "@/app/lib/i18n";
+import { dateLong, langDir, timeText, type ClientLanguage } from "@/app/lib/i18n";
 import { emails } from "@/app/lib/i18n/text/emails";
 
 /*
@@ -95,7 +95,8 @@ export function bold(text: string): Rich {
 
 export function link(label: string, href: string): Rich {
   return {
-    html: `<a href="${escapeHtml(href)}" style="color:inherit;text-decoration:underline;">${escapeHtml(label)}</a>`,
+    // Phone numbers stay left to right in Arabic (RTL) emails.
+    html: `<a href="${escapeHtml(href)}"${href.startsWith("tel:") ? ` dir="ltr"` : ""} style="color:inherit;text-decoration:underline;">${escapeHtml(label)}</a>`,
     text: `${label} (${href})`,
   };
 }
@@ -265,12 +266,22 @@ export class EmailBuilder {
   /* lang: the <html lang> of a client email in another language (pet grooming sites). */
   build({ footer = [], lang = "en" }: { footer?: Rich[]; lang?: ClientLanguage } = {}) {
     const { brandName, accent, logoUrl } = this.theme;
+    // Right-to-left client emails (Arabic): mirror the few one-sided gaps.
+    const dir = langDir(lang);
+    const body = this.htmlParts.join("\n");
+    const parts =
+      dir === "rtl"
+        ? body
+            .replace(/padding:0 10px 0 0;/g, "padding:0 0 0 10px;")
+            .replace(/padding:0 14px 0 0;/g, "padding:0 0 0 14px;")
+            .replace(/margin-right:6px;/g, "margin-left:6px;")
+        : body;
     const logo = logoUrl
-      ? `<img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="" style="display:inline-block;width:36px;height:36px;border-radius:8px;vertical-align:middle;margin-right:10px;border:0;object-fit:cover;" />`
+      ? `<img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="" style="display:inline-block;width:36px;height:36px;border-radius:8px;vertical-align:middle;margin-${dir === "rtl" ? "left" : "right"}:10px;border:0;object-fit:cover;" />`
       : "";
 
     const html = `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}"${dir === "rtl" ? ` dir="rtl"` : ""}>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -282,10 +293,10 @@ export class EmailBuilder {
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(this.preheader)}${"&#8203;&nbsp;".repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;">
 <tr><td align="center" style="padding:28px 12px;font-family:${FONT};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;"${dir === "rtl" ? ` dir="rtl"` : ""}>
 <tr><td style="padding:0 6px 14px;font-family:${FONT};font-size:16px;font-weight:700;color:#111827;">${logo}<span style="vertical-align:middle;">${escapeHtml(brandName)}</span></td></tr>
 <tr><td style="background:#ffffff;border:1px solid #e5e7eb;border-top:4px solid ${accent};border-radius:14px;padding:30px 28px 18px;font-family:${FONT};">
-${this.htmlParts.join("\n")}
+${parts}
 </td></tr>
 <tr><td style="padding:18px 10px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#9ca3af;text-align:center;">
 ${footer.map((f) => `<p style="margin:0 0 6px;">${richHtml(f)}</p>`).join("")}

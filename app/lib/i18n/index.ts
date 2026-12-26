@@ -23,7 +23,7 @@ export function pick<T>(area: Record<ClientLanguage, T>, customerOrLang: Custome
   return area[lang] ?? area.en;
 }
 
-/* "9 AM" / "5:30 PM" in English (as before); "9:00" / "17:30" elsewhere. */
+/* "9 AM" / "5:30 PM" in English (as before); "9:30 ص" in Arabic; "9:00" / "17:30" elsewhere. */
 export function clockText(minutes: number, lang: ClientLanguage): string {
   const h24 = Math.floor(minutes / 60) % 24;
   const m = minutes % 60;
@@ -31,6 +31,7 @@ export function clockText(minutes: number, lang: ClientLanguage): string {
     const h = h24 % 12 || 12;
     return `${h}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h24 < 12 ? "AM" : "PM"}`;
   }
+  if (lang === "ar") return `${h24 % 12 || 12}:${String(m).padStart(2, "0")} ${h24 < 12 ? "ص" : "م"}`;
   return `${h24}:${String(m).padStart(2, "0")}`;
 }
 

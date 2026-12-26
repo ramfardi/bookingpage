@@ -499,7 +499,7 @@ appointment_at: appointmentAt,
 </div>
 
 {customerConfig.payments?.cardOnFile && customerConfig.entitlements?.tier === "pro" && submittedEmail && (
-  <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-left text-sm text-indigo-900">
+  <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-start text-sm text-indigo-900">
     <p className="font-semibold">{bx.holdSpot}</p>
     <p className="mt-1">
       {bx.saveCardText}
@@ -689,9 +689,9 @@ appointment_at: appointmentAt,
                       <li key={s} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
                         <span className="min-w-0 flex-1 font-medium text-gray-900">{s}</span>
                         <span className="shrink-0 text-gray-500">
-                          {formatDuration(getServiceDuration(customerConfig, s))}
+                          {formatDuration(getServiceDuration(customerConfig, s), lang)}
                           {price.text ? " · " : ""}
-                          {price.originalText && <s className="mr-1 text-gray-400">{price.originalText}</s>}
+                          {price.originalText && <s className="me-1 text-gray-400">{price.originalText}</s>}
                           {price.text && <span className={price.originalText ? "font-semibold text-rose-600" : ""}>{price.text}</span>}
                         </span>
                         <button
@@ -736,7 +736,7 @@ appointment_at: appointmentAt,
                         </ul>
                       )}
                       <p className="mt-3 border-t border-indigo-200 pt-2 text-sm font-semibold text-indigo-900">
-                        {bx.total} {formatDuration(getServiceDuration(customerConfig, selectedService))}
+                        {bx.total} {formatDuration(getServiceDuration(customerConfig, selectedService), lang)}
                         {price.amount !== null
                           ? ` · ${price.approximate ? bx.from : ""}${fmt(Math.round((price.amount + linesTotal(lines)) * 100) / 100)}`
                           : price.text
@@ -771,7 +771,7 @@ appointment_at: appointmentAt,
                 e.target.value
               )
             }
-            className="select-chevron w-full border rounded-xl p-3 pr-10"
+            className="select-chevron w-full border rounded-xl p-3 pe-10"
           >
             <option value="">
               Select service
@@ -855,7 +855,7 @@ appointment_at: appointmentAt,
                 name="pet_type"
                 aria-label={bx.petType}
                 defaultValue={petCheck.answers?.species ?? "dog"}
-                className="select-chevron w-28 shrink-0 border rounded-xl p-3 pr-10"
+                className="select-chevron w-28 shrink-0 border rounded-xl p-3 pe-10"
               >
                 <option value="dog">{bx.dog}</option>
                 <option value="cat">{bx.cat}</option>

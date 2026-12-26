@@ -61,7 +61,7 @@ export default function ShopGrid({
               {item.description && <p className="mt-1 line-clamp-3 text-sm text-gray-600">{item.description}</p>}
               <div className="mt-auto flex items-end justify-between gap-3 pt-4">
                 <p className="text-lg font-bold">
-                  {price.originalText && <s className="mr-1.5 text-sm font-medium text-gray-400">{price.originalText}</s>}
+                  {price.originalText && <s className="me-1.5 text-sm font-medium text-gray-400">{price.originalText}</s>}
                   <span className={price.originalText ? "text-rose-600" : "text-indigo-700"}>{price.text}</span>
                 </p>
                 {qty ? (

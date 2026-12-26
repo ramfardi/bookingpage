@@ -30,7 +30,7 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
       <span className="relative inline-flex shrink-0 items-center">
         <input type="checkbox" role="switch" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className="h-7 w-12 rounded-full bg-gray-300 transition peer-checked:bg-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400" />
-        <span className="absolute left-1 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+        <span className="absolute start-1 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" />
       </span>
     </label>
   );
@@ -45,7 +45,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const selectCls = "select-chevron w-full rounded-xl border bg-white p-3 pr-10";
+const selectCls = "select-chevron w-full rounded-xl border bg-white p-3 pe-10";
 
 export default function NewPetCheck({
   customer,
@@ -138,7 +138,7 @@ export default function NewPetCheck({
                 a.species === s.id ? "border-indigo-600 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-200" : "bg-white text-gray-800 hover:bg-gray-50"
               }`}
             >
-              <span aria-hidden="true" className="mr-2 text-xl">{s.emoji}</span>
+              <span aria-hidden="true" className="me-2 text-xl">{s.emoji}</span>
               {s.id === "cat" ? tx.cat : s.id === "dog" ? tx.dog : s.label}
             </button>
           ))}

@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { clientLanguage, pick } from "@/app/lib/i18n";
+import { clientLanguage, langDir, pick } from "@/app/lib/i18n";
 import { linkPages } from "@/app/lib/i18n/text/linkPages";
 import { escapeHtml, formatDate, formatTime, themeFor } from "@/app/lib/email/template";
 import {
@@ -74,7 +74,7 @@ function page(opts: {
   const contact = [customer?.contact?.phone, customer?.contact?.email].filter(Boolean).map((v) => escapeHtml(String(v))).join(" · ");
 
   return new Response(
-    `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    `<!DOCTYPE html><html lang="${lang}" dir="${langDir(lang)}"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" /><title>${escapeHtml(opts.title)} – ${escapeHtml(business)}</title></head>
 <body style="margin:0;padding:32px 16px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827">
 <main style="max-width:560px;margin:0 auto">

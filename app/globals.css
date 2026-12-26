@@ -46,6 +46,30 @@ select.select-chevron:not([multiple]):not([size]) {
   padding-right: 2.75rem;
 }
 
+/* ---- Right-to-left client sites (Arabic: <html dir="rtl">) ----
+   The arrow and its room move to the left edge. Tailwind 3's space-x and
+   divide-x only know left-to-right, so they're mirrored here. */
+[dir="rtl"] select:not([multiple]):not([size]) {
+  background-position: left 0.75rem center;
+  padding-right: 0.75rem;
+  padding-left: 2.5rem;
+}
+[dir="rtl"] select.select-chevron:not([multiple]):not([size]) {
+  background-position: left 1rem center;
+  padding-right: 1rem;
+  padding-left: 2.75rem;
+}
+[dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-x-reverse: 1;
+}
+[dir="rtl"] [class*="divide-x"] > :not([hidden]) ~ :not([hidden]) {
+  --tw-divide-x-reverse: 1;
+}
+/* Arabic letters join: tracking-* letter spacing only opens gaps. */
+[dir="rtl"] [class*="tracking-"] {
+  letter-spacing: normal;
+}
+
 /* ---- Website editor on phones ----
    The site's own top bar hides while editing (it's back in Preview),
    the toolbar is one swipeable row with Save first, and fields use 16px

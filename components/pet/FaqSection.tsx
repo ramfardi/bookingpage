@@ -29,7 +29,7 @@ export default function FaqSection({ customer }: { customer: CustomerConfig }) {
       <div className="mx-auto mt-10 max-w-3xl space-y-3">
         {items.map((f, i) => (
           <details key={i} className="group rounded-2xl bg-white shadow-sm ring-1 ring-black/5 open:ring-indigo-200">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-left font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-start font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
               <span>{f.q}</span>
               <span
                 aria-hidden="true"

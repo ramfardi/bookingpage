@@ -81,7 +81,7 @@ export default function TextButtons({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { lang, whatsapp } = useMessaging();
+  const { lang, whatsapp, callingCode } = useMessaging();
   if (!phone) return null;
 
   const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
@@ -101,7 +101,7 @@ export default function TextButtons({
           {OPTIONS.map((o) => (
             <a
               key={o.kind}
-              href={messageLink(phone, textMessage(o.kind, { business, clientName, petName, time, minutes }, lang), ios, whatsapp)}
+              href={messageLink(phone, textMessage(o.kind, { business, clientName, petName, time, minutes }, lang), ios, whatsapp, callingCode)}
               {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className="rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
             >

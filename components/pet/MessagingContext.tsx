@@ -8,7 +8,7 @@ import type { ClientLanguage } from "@/app/lib/i18n";
  * the site's client language and WhatsApp instead of texts. Provided by the
  * editor (app/site/[siteId]/page.tsx) around Clients, Upcoming and Route.
  */
-export type Messaging = { lang: ClientLanguage; whatsapp: boolean };
+export type Messaging = { lang: ClientLanguage; whatsapp: boolean; callingCode?: string };
 
 const MessagingContext = createContext<Messaging>({ lang: "en", whatsapp: false });
 

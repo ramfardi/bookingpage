@@ -47,7 +47,7 @@ function OptionButton({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left text-sm transition ${
+      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start text-sm transition ${
         selected
           ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-900"
           : "border-slate-200 hover:border-slate-300"

@@ -45,8 +45,9 @@ import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import TextsPanel from "@/components/pet/TextsPanel";
 import { MessagingProvider } from "@/components/pet/MessagingContext";
-import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, type ClientLanguage } from "@/app/lib/i18n";
+import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, langDir, type ClientLanguage } from "@/app/lib/i18n";
 import { businessInCanada } from "@/app/lib/canada";
+import { callingCodeFor } from "@/app/lib/phone";
 import { serviceNames } from "@/app/lib/serviceCombo";
 
 
@@ -758,7 +759,7 @@ const galleryImages = (
     <div className={`flex h-[calc(100dvh-4rem)] ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
       {/* Fits the screen under the site's top bar (layout pt-16), so the editor
           header and save bar stay in view while the settings scroll. */}
-      <MessagingProvider value={{ lang: clientLanguage(customer), whatsapp: customer.contact?.whatsapp === true }}>
+      <MessagingProvider value={{ lang: clientLanguage(customer), whatsapp: customer.contact?.whatsapp === true, callingCode: callingCodeFor(customer.timeZone) }}>
       {clientsOpen && siteId && editToken && (
         <ClientsPanel
           siteId={siteId}
@@ -3188,7 +3189,8 @@ const galleryImages = (
       )}
 
       {/* ================= RIGHT: LIVE PREVIEW ================= */}
-      <main className={`flex-1 overflow-y-auto ${isEditor && !mobilePreview ? "hidden md:block" : ""}`}>
+      {/* The site preview, in its clients' direction (right to left for Arabic). */}
+      <main dir={langDir(clientLanguage(customer))} className={`flex-1 overflow-y-auto ${isEditor && !mobilePreview ? "hidden md:block" : ""}`}>
         <HomePage activeCustomer={customer} />
       </main>
 

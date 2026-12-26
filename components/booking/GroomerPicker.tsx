@@ -33,7 +33,7 @@ export default function GroomerPicker({
         aria-checked={active}
         disabled={disabled}
         onClick={() => onChange(id)}
-        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${
+        className={`flex items-center gap-3 rounded-xl border p-3 text-start transition ${
           active
             ? "border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600"
             : disabled

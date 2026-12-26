@@ -118,4 +118,24 @@ export const seo: Record<ClientLanguage, SeoText> = {
       list ? `Réservez ${list} chez ${b}${l ? ` à ${l}` : ""}. Choisissez le service et l’heure en ligne.` : `Prenez rendez-vous chez ${b}${l ? ` à ${l}` : ""}. Choisissez le service et l’heure en ligne.`,
     ourBusiness: "Notre entreprise",
   },
+  ar: {
+    category: "خدمات الحيوانات الأليفة",
+    categoryIn: (c, l) => `${c} في ${l}`,
+    homeDescription: (b, s, l) => `يقدم ${b} خدمات ${s}${l ? ` في ${l}` : ""}. احجز موعدك عبر الإنترنت اليوم.`,
+    aboutTitle: (b) => `عن ${b}`,
+    aboutDescription: (b, l) => `تعرّف على ${b}${l ? `، نخدم ${l}` : ""}. اطّلع على الخدمات والأسعار واحجز موعدك عبر الإنترنت.`,
+    pricingTitle: "الخدمات والأسعار",
+    pricingDescription: (list, b, l) =>
+      list ? `أسعار ${list} لدى ${b}${l ? ` في ${l}` : ""}. احجز موعدك عبر الإنترنت.` : `اطّلع على خدمات وأسعار ${b}${l ? ` في ${l}` : ""}. احجز موعدك عبر الإنترنت.`,
+    galleryTitle: "معرض الصور",
+    galleryDescription: (ba, b, l) => `شاهد صور${ba ? " ونتائج قبل وبعد" : ""} أعمال ${b}${l ? ` في ${l}` : ""}. احجز موعدك عبر الإنترنت.`,
+    scheduleTitle: "المواعيد وساعات العمل",
+    scheduleDescription: (b, l) => `اطّلع على المواعيد المتاحة لدى ${b}${l ? ` في ${l}` : ""} واحجز عبر الإنترنت.`,
+    bookingTitle: "احجز موعدًا",
+    bookingDescription: (list, b, l) =>
+      list
+        ? `احجز ${list} مع ${b}${l ? ` في ${l}` : ""}. اختر الخدمة والوقت المناسب لك عبر الإنترنت.`
+        : `احجز موعدًا مع ${b}${l ? ` في ${l}` : ""}. اختر الخدمة والوقت المناسب لك عبر الإنترنت.`,
+    ourBusiness: "نشاطنا",
+  },
 };

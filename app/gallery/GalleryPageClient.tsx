@@ -149,7 +149,7 @@ return (
                   key={`image-${index}`}
                   type="button"
                   onClick={() => setSelectedImage(imageUrl)}
-                  className="group break-inside-avoid w-full text-left"
+                  className="group break-inside-avoid w-full text-start"
                 >
                   <div className="relative overflow-hidden rounded-[2rem] bg-white p-2 shadow-xl ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-2xl">
                     <div className="overflow-hidden rounded-[1.5rem]">
@@ -167,7 +167,7 @@ return (
 
                     <div className="pointer-events-none absolute inset-2 rounded-[1.5rem] bg-gradient-to-t from-black/25 via-transparent to-white/10 opacity-0 transition duration-300 group-hover:opacity-100" />
 
-                    <div className="pointer-events-none absolute bottom-5 left-5 right-5 opacity-0 transition duration-300 group-hover:opacity-100">
+                    <div className="pointer-events-none absolute bottom-5 start-5 end-5 opacity-0 transition duration-300 group-hover:opacity-100">
                       <span className="inline-flex rounded-full bg-white/90 px-4 py-2 text-xs font-bold italic tracking-wide text-gray-800 shadow">
                         {px.viewFullscreen}
                       </span>
@@ -221,7 +221,7 @@ return (
       >
         <button
           type="button"
-          className="absolute top-5 right-5 rounded-full bg-white/90 px-5 py-2 text-sm font-bold italic text-gray-900 shadow-lg"
+          className="absolute top-5 end-5 rounded-full bg-white/90 px-5 py-2 text-sm font-bold italic text-gray-900 shadow-lg"
           onClick={() => setSelectedImage(null)}
         >
           {px.close}

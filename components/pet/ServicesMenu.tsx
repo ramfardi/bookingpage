@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CustomerConfig, PricingItem } from "@/app/lib/customerConfig";
-import { pick } from "@/app/lib/i18n";
+import { clientLanguage, pick } from "@/app/lib/i18n";
 import { services as servicesText } from "@/app/lib/i18n/text/services";
 import { home } from "@/app/lib/i18n/text/home";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
@@ -199,7 +199,7 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
-            <p className="text-sm text-gray-500">⏱ {formatDuration(item.minutes)}</p>
+            <p className="text-sm text-gray-500">⏱ {formatDuration(item.minutes, clientLanguage(customer))}</p>
             {item.price && (
               <p className="mt-1">
                 <PriceTag price={item.price} salePrice={item.salePrice} large was={pick(home, customer).was} now={pick(home, customer).now} />
@@ -259,12 +259,12 @@ export default function ServicesMenu({ customer }: { customer: CustomerConfig })
               onClick={bookNow}
               className="flex w-full flex-col items-center justify-between gap-1 rounded-3xl bg-indigo-600 px-6 py-5 text-white shadow-xl transition hover:bg-indigo-700 sm:flex-row sm:px-8 sm:py-6"
             >
-              <span className="text-left text-sm sm:text-base">
+              <span className="text-start text-sm sm:text-base">
                 <span className="font-semibold">
                   {tx.serviceCount(selected.length)}
                 </span>
                 {" · "}
-                {formatDuration(totalMinutes)}
+                {formatDuration(totalMinutes, clientLanguage(customer))}
                 {total.amount !== null
                   ? ` · ${total.approximate ? tx.from : ""}${sym}${(() => {
                       const n = Math.round((total.amount + itemsTotal) * 100) / 100;

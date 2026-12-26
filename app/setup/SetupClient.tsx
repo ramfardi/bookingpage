@@ -1234,7 +1234,8 @@ heroImage,
       : {}),
     schedule,
     testimonials,
-    contact,
+    // Arabic sites: clients message on WhatsApp (the editor can turn it off).
+    contact: templateId === "pet" && clientLang === "ar" ? { ...contact, whatsapp: true } : contact,
     socialLinks,
 
     isPaid: false,
