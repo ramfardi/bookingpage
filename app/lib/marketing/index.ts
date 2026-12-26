@@ -1,4 +1,5 @@
-import { DATA_FEATURES, PET_FEATURES, PET_PLANS, type PetFeature, type PetPlanKey } from "@/app/lib/petPlans";
+import { DATA_FEATURES, PET_FEATURES, PET_PLANS, TEAM_FEATURES, type PetFeature, type PetPlanKey } from "@/app/lib/petPlans";
+import { staffOffered } from "@/app/lib/staff";
 import { esMX } from "./esMX";
 import { frCA } from "./frCA";
 import type { LocalFeaturePage, MarketingSite, MarketingSiteId } from "./types";
@@ -28,22 +29,18 @@ export const siteSetup = (s: MarketingSite) => `/setup?industry=pet-grooming&lan
 
 export const localFeature = (s: MarketingSite, slug: string): LocalFeaturePage | null => s.features.find((f) => f.slug === slug) ?? null;
 
-/* PET_FEATURES in the site's language (English where a translation is missing). Pro Plus only where offered. */
-export function localPetFeatures(s: MarketingSite): PetFeature[] {
-  return PET_FEATURES.filter((f) => f.plan !== "proplus" || s.proPlus).map((f) => {
+/* Features in the site's language (English where a translation is missing). Pro Plus only where offered. */
+const translate = (s: MarketingSite, list: PetFeature[]): PetFeature[] =>
+  list.filter((f) => f.plan !== "proplus" || s.proPlus).map((f) => {
     const t = s.petFeatures[f.title];
     return t ? { ...f, title: t.title, text: t.text } : f;
   });
-}
 
-/* The landing page's feature list: the plan features plus "Your data is yours". */
-export const localLandingFeatures = (s: MarketingSite): PetFeature[] => [
-  ...localPetFeatures(s),
-  ...DATA_FEATURES.map((f) => {
-    const t = s.petFeatures[f.title];
-    return t ? { ...f, title: t.title, text: t.text } : f;
-  }),
-];
+export const localPetFeatures = (s: MarketingSite): PetFeature[] => translate(s, PET_FEATURES);
+
+/* The landing page's feature list: the plan features, Staff & team (when offered) and "Your data is yours". */
+export const localLandingFeatures = (s: MarketingSite): PetFeature[] =>
+  translate(s, [...PET_FEATURES, ...(staffOffered() ? TEAM_FEATURES : []), ...DATA_FEATURES]);
 
 export const localPlanKeys = (s: MarketingSite): PetPlanKey[] => (s.proPlus ? ["basic", "pro", "proplus"] : ["basic", "pro"]);
 export const planPrice = (key: PetPlanKey) => `$${PET_PLANS[key].monthlyPrice.toFixed(2)}`;

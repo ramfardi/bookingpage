@@ -4,6 +4,7 @@ import JsonLd from "@/components/JsonLd";
 import CanadaFlag from "@/components/CanadaFlag";
 import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
+import { staffOffered } from "@/app/lib/staff";
 import { localPetFeatures, localPlanKeys, siteHome, siteSetup, type MarketingSite } from "@/app/lib/marketing";
 
 /*
@@ -97,9 +98,21 @@ export default function LocalPricing({ site }: { site: MarketingSite }) {
                     <div className="mt-2">
                       <FeatureGroupList features={features.filter((f) => f.audience === "mobile" && f.plan === "pro")} groupText={site.groups} toggleText={t.groupToggle} />
                     </div>
-                    <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">{t.proFreeNote}</p>
                   </>
                 )}
+                {(pro || plus) && staffOffered() && (
+                  <div className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+                    <p className="text-sm font-semibold text-slate-900">{t.teamBox.title}</p>
+                    <ul className="mt-1.5 space-y-1 text-[13px] text-slate-700">
+                      {t.teamBox.items.map((item) => (
+                        <li key={item}>✓ {item}</li>
+                      ))}
+                      {plus && <li>✓ {t.teamBox.plusTexts}</li>}
+                    </ul>
+                    <p className="mt-1.5 text-xs text-slate-500">{t.teamBox.note}</p>
+                  </div>
+                )}
+                {pro && <p className="mt-5 rounded-xl bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">{t.proFreeNote}</p>}
               </div>
             );
           })}

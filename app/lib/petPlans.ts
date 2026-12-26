@@ -173,8 +173,8 @@ export const PRO_PLUS_FEATURES = titles("all", "proplus");
 /* The feature list to show publicly: Pro Plus features only when it's offered. */
 /*
  * Staff & team (app/lib/staff.ts): an add-on, so it's not in PET_FEATURES
- * (plan cards, emails and the translated sites leave it out). Shown on
- * the English landing page when NEXT_PUBLIC_STAFF is on.
+ * (plan cards and emails leave it out). Shown on the landing pages
+ * (English and translated) when NEXT_PUBLIC_STAFF is on.
  */
 export const TEAM_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", group: "team", title: `Add your groomers: ${staffPriceText()}/month each`, text: `Each groomer you add is a seat on your Pro plan, and you're never counted. Working alone? You pay nothing extra. Up to ${TRIAL_STAFF_SEATS} groomers are free during your free start.` },

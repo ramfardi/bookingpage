@@ -1,5 +1,6 @@
 import { FREE_BOOKINGS, PET_PLANS, PRO_PLUS_TEXTS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 import type { MarketingSite } from "./types";
+import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffPriceText } from "@/app/lib/staff";
 
 /*
  * Spanish (Mexico) copy of the pet grooming marketing site: /es/estetica-canina.
@@ -95,6 +96,12 @@ export const esMX: MarketingSite = {
     pricingFooter: "Precios en USD, más impuestos aplicables · Cambia o cancela cuando quieras ·",
     howItWorks: "Ver cómo funciona para groomers",
     faqH2: "Preguntas frecuentes",
+    teamBox: {
+      title: `👥 Equipo: +${staffPriceText()}/mes por groomer`,
+      items: ["Cada groomer tiene su horario y calendario", "Los clientes eligen un groomer, o cualquiera disponible", "Vista del día con una columna por groomer"],
+      plusTexts: `${STAFF_TEXTS} mensajes más al mes por groomer`,
+      note: `¿Trabajas solo? No pagas nada extra. Hasta ${TRIAL_STAFF_SEATS} groomers gratis durante tus servicios gratis.`,
+    },
     planTaglines: {
       basic: "Todo para recibir citas en línea.",
       pro: "Para groomers ocupados y a domicilio.",
@@ -743,6 +750,17 @@ export const esMX: MarketingSite = {
   ],
 
   petFeatures: {
+
+    /* TEAM_FEATURES (shown when NEXT_PUBLIC_STAFF is on) */
+    [`Add your groomers: ${staffPriceText()}/month each`]: { title: `Agrega a tus groomers: ${staffPriceText()}/mes cada uno`, text: `Cada groomer que agregas es un lugar en tu plan Pro, y tú nunca cuentas. ¿Trabajas solo? No pagas nada extra. Hasta ${TRIAL_STAFF_SEATS} groomers son gratis durante tus servicios gratis.` },
+    "Own hours and calendar for each groomer": { title: "Horario y calendario para cada groomer", text: "Define los días y horas de cada groomer y los servicios que hace. Sus citas nunca se cruzan." },
+    "Clients choose a groomer, or anyone available": { title: "Los clientes eligen un groomer, o cualquiera disponible", text: "Los clientes ven a tu equipo con fotos. «Cualquiera disponible» muestra más horarios libres y da la cita a quien esté libre (la camioneta más cercana en servicios a domicilio)." },
+    "Day view with a column per groomer": { title: "Vista del día con una columna por groomer", text: "Ve el día de todo el equipo lado a lado, filtra tus próximas citas por groomer y pasa una cita a otra persona con un toque." },
+    'A private "My day" page for each groomer': { title: "Una página privada «Mi día» para cada groomer", text: "Sin contraseñas: cada groomer tiene su propio enlace con las citas de hoy y mañana, datos de las mascotas y notas. Teléfonos de clientes solo si tú lo permites." },
+    "Morning email for each groomer": { title: "Correo cada mañana para cada groomer", text: "Cada groomer puede recibir su día por correo cada mañana, solo con sus citas." },
+    "A route for each van": { title: "Una ruta para cada camioneta", text: "Los equipos a domicilio ven la ruta de cada groomer en el mapa y optimizan el día de cada camioneta por separado." },
+    "Commissions, tips and payroll export": { title: "Comisiones, propinas y exportación de nómina", text: "Define la comisión de cada groomer con fecha de inicio (los pagos pasados no cambian), ve sus propinas con tarjeta y descarga un CSV de nómina." },
+    [`${STAFF_TEXTS} more texts a month per groomer`]: { title: `${STAFF_TEXTS} mensajes más al mes por groomer`, text: "Con Pro Plus, cada groomer suma mensajes a tu cupo mensual." },
     "Your clients and bookings belong to you": {"title":"Tus clientes y citas son tuyos","text":"Tus clientes, sus mascotas y tu historial de citas te pertenecen. Nunca los vendemos ni los usamos para publicidad."},
     "Private: only you can open your client list": {"title":"Privado: solo tú abres tu lista de clientes","text":"Está protegida por tu enlace privado y un código que llega a tu correo. Otros negocios y el público no pueden verla."},
     "Take it with you: download everything as CSV": {"title":"Llévatelos: descarga todo en CSV","text":"Clientes, mascotas, citas, facturas y cobros en un clic, para abrir en Excel o pasar a otra app cuando quieras."},
@@ -808,6 +826,7 @@ export const esMX: MarketingSite = {
   },
 
   groups: {
+    team: { label: "Personal y equipo", blurb: `Agrega a tus groomers por ${staffPriceText()}/mes cada uno. ¿Trabajas solo? Nada extra.` },
     data: {"label":"Tus datos son tuyos","blurb":"Privados, para descargarlos cuando quieras y eliminarlos cuando quieras."},
     booking: { label: "Citas y agenda inteligentes", blurb: "Los clientes agendan horarios realmente libres para los servicios y mascotas que atiendes." },
     reminders: { label: "Recordatorios y mensajes", blurb: "Confirmaciones, recordatorios e invitaciones a volver, enviados por ti." },

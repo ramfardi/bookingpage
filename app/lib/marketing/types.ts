@@ -111,13 +111,15 @@ export type MarketingSite = {
     howItWorks: string;
     faqH2: string;
     planTaglines: { basic: string; pro: string; proplus: string };
+    /* The Team add-on box on the Pro and Pro Plus cards (NEXT_PUBLIC_STAFF on). */
+    teamBox: { title: string; items: string[]; plusTexts: string; note: string };
   };
 
   landing: IndustryLandingContent;
   features: LocalFeaturePage[];
-  /* PET_FEATURES (app/lib/petPlans.ts) by their English title. */
+  /* PET_FEATURES, TEAM_FEATURES and DATA_FEATURES (app/lib/petPlans.ts) by their English title. */
   petFeatures: Record<string, { title: string; text: string }>;
-  groups: Partial<Record<FeatureGroupKey, { label: string; blurb: string }>>; // "team" is English only for now
+  groups: Partial<Record<FeatureGroupKey, { label: string; blurb: string }>>;
   pricingFaq: { q: string; a: string }[];
 
   about: {

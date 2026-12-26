@@ -430,7 +430,7 @@ const [petQuote, setPetQuote] =
   // Team (pet grooming, app/lib/staff.ts): names of the groomers who work
   // with the owner. Solo (none) by default; up to TRIAL_STAFF_SEATS here.
   const [teamNames, setTeamNames] = useState<string[]>([]);
-  const askTeam = templateId === "pet" && staffOffered() && clientLang === "en";
+  const askTeam = templateId === "pet" && staffOffered();
 
   /* ---------------- SAVE AND FINISH LATER ---------------- */
   // Everything typed so far: kept on this device as they go, and saved
