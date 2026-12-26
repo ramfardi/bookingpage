@@ -59,6 +59,11 @@ export default function SitePage({
 
   const [siteId, setSiteId] = useState<string | null>(null);
   const [customer, setCustomer] = useState<CustomerConfig | null>(null);
+  // Browser tab: the business name instead of the site's default title.
+  const tabName = customer?.businessName?.trim();
+  useEffect(() => {
+    if (tabName) document.title = `${tabName} · Editor | SimpleBookMe`;
+  }, [tabName]);
 
   // Secret part of the edit link (?token=...). The site ID is public;
   // loading the full site and saving both need this token.

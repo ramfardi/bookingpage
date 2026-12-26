@@ -240,6 +240,8 @@ export type SubscriptionRow = {
   proplus_until?: string | null;
   // Extra groomers paid for (Stripe staff line quantity), written by the webhook.
   staff_seats?: number | null;
+  // Extra groomers given by hand, no expiry (supabase/staff.sql), e.g. a demo site. Pro only.
+  staff_seats_granted?: number | null;
 };
 
 export type Entitlements = {
@@ -328,7 +330,10 @@ export function computeEntitlements(row: SubscriptionRow | null, now = Date.now(
     proPlusUntil: granted ? row!.proplus_until! : null,
     // Extra groomers: free (up to TRIAL_STAFF_SEATS) during the free start,
     // then the seats a Pro / Pro Plus subscription pays for. Never with Basic.
-    staffSeats: paidPlan ? (paidPlan === "basic" ? 0 : Math.max(0, Math.floor(Number(row?.staff_seats) || 0))) : inTrial ? TRIAL_STAFF_SEATS : 0,
+    // Seats given by hand (staff_seats_granted) count on top whenever the site has Pro.
+    staffSeats: pro
+      ? Math.max(paidPlan ? Math.floor(Number(row?.staff_seats) || 0) : TRIAL_STAFF_SEATS, Math.floor(Number(row?.staff_seats_granted) || 0))
+      : 0,
     plan: paidPlan,
     trialEndsAt: row?.trial_ends_at ?? null,
     trialDaysLeft: inTrial ? Math.max(1, Math.ceil((trialEnd - now) / DAY)) : null,
