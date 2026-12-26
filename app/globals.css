@@ -69,6 +69,14 @@ select.select-chevron:not([multiple]):not([size]) {
 [dir="rtl"] {
   font-family: var(--font-arabic, system-ui), system-ui, sans-serif;
 }
+/* Gradient text (bg-clip-text) is painted only inside the text box, and
+   Alexandria's descenders (ي، ك، ل...) reach below it: extend the painted
+   area so they aren't cut off. Inline padding doesn't move any lines. */
+[dir="rtl"] .bg-clip-text {
+  padding-block: 0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 /* Its tall letters need more room between heading lines than leading-tight gives. */
 [dir="rtl"] :is(h1, h2, h3) {
   line-height: 1.4;
