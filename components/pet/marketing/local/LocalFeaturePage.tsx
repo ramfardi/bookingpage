@@ -16,11 +16,15 @@ import { siteFeature, siteHome, sitePricing, siteSetup, type LocalFeaturePage as
 const hasShot = (file?: string) =>
   Boolean(file) && existsSync(path.join(process.cwd(), "public", "images", "pet", "features", file!));
 
+/* The site's own screenshot (public/images/pet/features/ar/...) when there is one, else the English one. */
+const localShot = (site: MarketingSite, file: string) =>
+  hasShot(`${site.htmlLang}/${file}`) ? `${site.htmlLang}/${file}` : file;
+
 export default function LocalFeaturePage({ site, f }: { site: MarketingSite; f: Page }) {
   const t = site.ui;
   const setup = siteSetup(site);
   const others = site.features.filter((o) => o.slug !== f.slug);
-  const hero = `${f.key}-hero.webp`;
+  const hero = localShot(site, `${f.key}-hero.webp`);
 
   const create = (dark = false) => (
     <div className={`flex flex-col gap-2 ${dark ? "items-center" : "items-start"}`}>
@@ -84,8 +88,8 @@ export default function LocalFeaturePage({ site, f }: { site: MarketingSite; f: 
               </div>
               {s.shot && hasShot(s.shot.file) && (
                 <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
-                  <FeatureShot file={s.shot.file} alt={s.shot.alt} />
-                  {s.extra && hasShot(s.extra.file) && <FeatureShot file={s.extra.file} alt={s.extra.alt} />}
+                  <FeatureShot file={localShot(site, s.shot.file)} alt={s.shot.alt} />
+                  {s.extra && hasShot(s.extra.file) && <FeatureShot file={localShot(site, s.extra.file)} alt={s.extra.alt} />}
                 </div>
               )}
             </div>
