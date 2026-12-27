@@ -27,7 +27,7 @@ import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agree
 import { capitalizeWords } from "@/app/lib/textFormat";
 import { CLIENT_LANGUAGES, LANGUAGE_INFO, isClientLanguage, type ClientLanguage } from "@/app/lib/i18n";
 import { setupDefaults, type StarterTexts } from "@/app/lib/i18n/text/setupDefaults";
-import { parsePrice, salePriceText, SALE_OPTIONS } from "@/app/lib/servicePrice";
+import { parsePrice, salePriceText, SALE_OPTIONS, withCurrency } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
   DURATION_OPTIONS,
@@ -410,7 +410,11 @@ const [petQuote, setPetQuote] =
   // currency (Asia/Dubai -> AED) instead of the US-dollar default.
   useEffect(() => {
     const local = clientLang === "ar" ? currencyForTimeZone(timeZone) : undefined;
-    if (local) setPetQuote((q) => (q.currency === "USD" ? { ...q, currency: local } : q));
+    if (!local) return;
+    setPetQuote((q) => (q.currency === "USD" ? { ...q, currency: local } : q));
+    // Starter prices ("ابتداءً من $115") and the travel fee in the same currency.
+    setServices((list) => list.map((s) => (s.price && /\$/.test(s.price) ? { ...s, price: withCurrency(s.price, local) } : s)));
+    setMobile((m) => (!m.currency || m.currency === "$" ? { ...m, currency: local } : m));
   }, [clientLang, timeZone]);
   const [payError, setPayError] = useState("");
   // Came from the Pro Plus card (?plan=proplus): offer "Activate Pro Plus" at the end.

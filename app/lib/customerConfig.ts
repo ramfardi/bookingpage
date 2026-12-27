@@ -36,6 +36,10 @@ export type PricingSection = {
 
   // ✅ NEW (editor-based)
   items?: PricingItem[];
+
+  // Arabic sites: the currency picked in the editor ("AED"); prices are
+  // rewritten to it (app/lib/servicePrice.ts applySiteCurrency).
+  currency?: string;
 };
 
 export type ScheduleDay =

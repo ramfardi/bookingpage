@@ -25,7 +25,8 @@ import UpcomingPanel from "@/components/pet/UpcomingPanel";
 import BillingPanel from "@/components/billing/BillingPanel";
 import PlanBanner from "@/components/billing/PlanBanner";
 import { activeDeposit } from "@/app/lib/deposit";
-import { servicePrice, parsePrice, salePriceText, SALE_OPTIONS, currencySymbol } from "@/app/lib/servicePrice";
+import { servicePrice, parsePrice, salePriceText, SALE_OPTIONS, currencySymbol, applySiteCurrency, siteCurrencyCode } from "@/app/lib/servicePrice";
+import { ARAB_CURRENCIES } from "@/app/lib/petGrooming";
 import { isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -1328,6 +1329,29 @@ const galleryImages = (
           {/* -------- SERVICES & PRICING -------- */}
           <section className="mb-8">
             <h3 className="font-medium mb-3">Services & Pricing</h3>
+
+            {/* Arabic sites: one currency for every price (services, travel fee, estimate). */}
+            {clientLanguage(customer) === "ar" && (() => {
+              const current = siteCurrencyCode(customer, ARAB_CURRENCIES.map(([c]) => c));
+              return (
+                <label className="mb-4 flex flex-wrap items-center gap-2 rounded-md border bg-gray-50 p-3 text-sm">
+                  <span className="font-medium">Currency</span>
+                  <select
+                    className="rounded-md border p-2"
+                    value={current}
+                    onChange={(e) => e.target.value && setCustomer(applySiteCurrency({ ...customer, pricing: { ...customer.pricing, items: normalizedItems } }, e.target.value))}
+                  >
+                    {!current && <option value="">Choose…</option>}
+                    {ARAB_CURRENCIES.map(([c, name]) => (
+                      <option key={c} value={c}>
+                        {c} – {name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-gray-500">Changes the currency of all your prices below (the amounts stay the same).</span>
+                </label>
+              );
+            })()}
 
             {normalizedItems.map((item: any, index: number) => (
               <div

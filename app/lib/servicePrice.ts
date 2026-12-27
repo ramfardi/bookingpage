@@ -113,6 +113,8 @@ const spaced = (s: string) => (/[A-Za-z؀-ۿ]$/.test(s) ? `${s} ` : s);
 
 /* Currency symbol: the mobile settings', else the first symbol in the price list, else "$". */
 export function currencySymbol(config?: Pick<CustomerConfig, "pricing" | "mobile"> | null): string {
+  const chosen = config?.pricing?.currency?.trim();
+  if (chosen) return spaced(chosen.slice(0, 4));
   const mobile = config?.mobile?.currency?.trim();
   if (mobile) return spaced(mobile.slice(0, 4));
   const prices = [
@@ -126,4 +128,50 @@ export function currencySymbol(config?: Pick<CustomerConfig, "pricing" | "mobile
     if (w) return spaced(w[0]);
   }
   return "$";
+}
+
+/* ---------------- switching the site's currency (Arabic sites) ---------------- */
+
+const CURRENCY_TOKEN = /[$€£]|(?<![A-Za-z])(?:AED|SAR|QAR|OMR|KWD|BHD|EGP|JOD|MAD|TND|IQD|USD|CAD|EUR|GBP|AUD|NZD)(?![A-Za-z])|د\.إ|ر\.س|ر\.ق|ر\.ع|د\.ك|د\.ب|ج\.م|د\.أ/g;
+
+/*
+ * "From $115" -> "From AED 115", "$60–$90" -> "AED 60–AED 90", "150 ر.س"
+ * -> "150 SAR", a bare "120" -> "AED 120". Text without a number ("Ask
+ * us") stays as it is. Only the currency changes, never the amount.
+ */
+export function withCurrency(price: string | null | undefined, code: string): string {
+  const text = String(price ?? "");
+  if (!/\d/.test(text)) return text;
+  if (text.match(CURRENCY_TOKEN)) {
+    // A space between the code and the amount, on whichever side it is.
+    return text.replace(CURRENCY_TOKEN, (_m, at: number, all: string) => {
+      const before = at > 0 && /\d/.test(all[at - 1]) ? " " : "";
+      const after = /\s*\d/.test(all.slice(at + _m.length, at + _m.length + 1)) ? " " : "";
+      return `${before}${code}${after}`;
+    }).replace(/ {2,}/g, " ");
+  }
+  return text.replace(/\d/, (d) => `${code} ${d}`);
+}
+
+/* The site's currency code, when its prices use one of `codes` ("AED 120" -> "AED"). */
+export function siteCurrencyCode(config: Pick<CustomerConfig, "pricing" | "mobile"> | null | undefined, codes: string[]): string {
+  const saved = config?.pricing?.currency;
+  if (saved && codes.includes(saved)) return saved;
+  const sym = currencySymbol(config).trim();
+  return codes.includes(sym) ? sym : "";
+}
+
+/* One choice updates every price on the site: services, travel fee, estimate. */
+export function applySiteCurrency<C extends Pick<CustomerConfig, "pricing" | "mobile" | "petQuote">>(config: C, code: string): C {
+  return {
+    ...config,
+    pricing: {
+      ...config.pricing,
+      currency: code,
+      items: config.pricing?.items?.map((i) => ({ ...i, price: withCurrency(i.price, code) })),
+      rows: config.pricing?.rows?.map((r) => ({ ...r, price: withCurrency(r.price, code) })),
+    },
+    ...(config.mobile ? { mobile: { ...config.mobile, currency: code } } : {}),
+    ...(config.petQuote ? { petQuote: { ...config.petQuote, currency: code } } : {}),
+  } as C;
 }
