@@ -25,7 +25,7 @@ export const LANGUAGE_INFO: Record<
   de: { name: "German", native: "Deutsch", locale: "de-DE", ogLocale: "de_DE", flag: "🇩🇪", note: "Germany, Austria and Switzerland" },
   fr: { name: "French", native: "Français", locale: "fr-FR", ogLocale: "fr_FR", flag: "🇫🇷", note: "France, Quebec and Belgium" },
   // Modern Standard Arabic, for every Arab country; Western digits (-u-nu-latn), as most Gulf businesses use.
-  ar: { name: "Arabic", native: "العربية", locale: "ar-u-nu-latn", ogLocale: "ar_AR", flag: "🌍", note: "UAE, Saudi Arabia, Qatar, Oman and the Arab world", rtl: true },
+  ar: { name: "Arabic", native: "العربية", locale: "ar-u-ca-gregory-nu-latn", ogLocale: "ar_AR", flag: "🌍", note: "UAE, Saudi Arabia, Qatar, Oman and the Arab world", rtl: true },
 };
 
 export const isClientLanguage = (v: unknown): v is ClientLanguage =>

@@ -36,6 +36,7 @@ import {
 } from "@/app/lib/bookingSlots";
 import {
   DEFAULT_PET_QUOTE,
+  currencyForTimeZone,
   DEFAULT_REBOOK_REMINDER,
   type PetQuoteConfig,
   type RebookReminderConfig,
@@ -405,6 +406,12 @@ const [petQuote, setPetQuote] =
   const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
   // Pet grooming: the language the site's clients see (English by default).
   const [clientLang, setClientLang] = useState<ClientLanguage>("en");
+  // Arabic site in the Gulf / Arab world: price estimates in the local
+  // currency (Asia/Dubai -> AED) instead of the US-dollar default.
+  useEffect(() => {
+    const local = clientLang === "ar" ? currencyForTimeZone(timeZone) : undefined;
+    if (local) setPetQuote((q) => (q.currency === "USD" ? { ...q, currency: local } : q));
+  }, [clientLang, timeZone]);
   const [payError, setPayError] = useState("");
   // Came from the Pro Plus card (?plan=proplus): offer "Activate Pro Plus" at the end.
   const [wantsProPlus, setWantsProPlus] = useState(false);
@@ -2527,6 +2534,7 @@ if (createdSiteId && createdSubdomain) {
 			  onRebookReminderChange={setRebookReminder}
 			  petQuote={petQuote}
 			  onPetQuoteChange={setPetQuote}
+			  clientLanguage={clientLang}
 			/>
 			<DepositSettings
 			  deposit={deposit as CustomerConfig["deposit"]}

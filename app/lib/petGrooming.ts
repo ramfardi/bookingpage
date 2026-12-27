@@ -114,12 +114,39 @@ export function formatMoney(value: number, currency: string): string {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: currency || "USD",
-      maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      // Whole amounts without decimals. Others keep the currency's own
+      // decimals (2, or 3 for KWD / BHD / OMR).
+      ...(Number.isInteger(value) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
     }).format(value);
   } catch {
-    return `$${value.toFixed(2)}`;
+    return `${currency && currency !== "USD" ? `${currency} ` : "$"}${value.toFixed(2)}`;
   }
 }
+
+/* Estimate currency menu. Arabic sites get the Arab world's currencies. */
+export const DEFAULT_CURRENCIES = ["USD", "CAD", "GBP", "EUR", "AUD", "NZD"];
+export const ARAB_CURRENCIES: [code: string, name: string][] = [
+  ["AED", "UAE dirham"],
+  ["SAR", "Saudi riyal"],
+  ["QAR", "Qatari riyal"],
+  ["KWD", "Kuwaiti dinar"],
+  ["BHD", "Bahraini dinar"],
+  ["OMR", "Omani rial"],
+  ["EGP", "Egyptian pound"],
+  ["JOD", "Jordanian dinar"],
+  ["MAD", "Moroccan dirham"],
+  ["USD", "US dollar"],
+];
+
+const TZ_CURRENCY: Record<string, string> = {
+  "Asia/Dubai": "AED", "Asia/Riyadh": "SAR", "Asia/Qatar": "QAR", "Asia/Kuwait": "KWD",
+  "Asia/Bahrain": "BHD", "Asia/Muscat": "OMR", "Africa/Cairo": "EGP", "Asia/Amman": "JOD",
+  "Africa/Casablanca": "MAD",
+};
+
+/* The local currency for an Arab-country time zone ("Asia/Dubai" -> "AED"). */
+export const currencyForTimeZone = (timeZone?: string | null): string | undefined =>
+  timeZone ? TZ_CURRENCY[timeZone] : undefined;
 
 export function newOptionId(): string {
   return Math.random().toString(36).slice(2, 10);

@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ARAB_CURRENCIES,
+  DEFAULT_CURRENCIES,
   DEFAULT_PET_QUOTE,
   DEFAULT_REBOOK_REMINDER,
   REBOOK_WEEK_OPTIONS,
@@ -34,14 +36,24 @@ export default function PetGroomingSettings({
   onRebookReminderChange,
   petQuote,
   onPetQuoteChange,
+  clientLanguage,
 }: {
   rebookReminder?: RebookReminderConfig;
   onRebookReminderChange: (next: RebookReminderConfig) => void;
   petQuote?: PetQuoteConfig;
   onPetQuoteChange: (next: PetQuoteConfig) => void;
+  /* Arabic sites: Gulf / Arab currencies in the menu. */
+  clientLanguage?: string;
 }) {
   const rebook = rebookReminder ?? { ...DEFAULT_REBOOK_REMINDER, enabled: false };
   const quote = petQuote ?? { ...DEFAULT_PET_QUOTE, enabled: false };
+
+  const baseCurrencies: [string, string][] =
+    clientLanguage === "ar" ? ARAB_CURRENCIES : DEFAULT_CURRENCIES.map((c): [string, string] => [c, ""]);
+  // Keep a currency chosen before (e.g. after switching the site language).
+  const currencyOptions = baseCurrencies.some(([c]) => c === quote.currency)
+    ? baseCurrencies
+    : [...baseCurrencies, [quote.currency, ""] as [string, string]];
 
   function setQuote(patch: Partial<PetQuoteConfig>) {
     onPetQuoteChange({ ...quote, ...patch });
@@ -369,11 +381,11 @@ export default function PetGroomingSettings({
                 value={quote.currency}
                 onChange={(e) => setQuote({ currency: e.target.value })}
               >
-                {["USD", "CAD", "GBP", "EUR", "AUD", "NZD"].map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                {currencyOptions.map(([c, name]) => (
+                    <option key={c} value={c}>
+                      {name ? `${c} – ${name}` : c}
+                    </option>
+                  ))}
               </select>
             </label>
           </div>

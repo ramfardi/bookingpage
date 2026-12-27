@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatDuration, weekdayOf } from "@/app/lib/bookingSlots";
-import { clientLanguage, pick, timeText, type ClientLanguage } from "@/app/lib/i18n";
+import { clientLanguage, intlLocale, pick, timeText, type ClientLanguage } from "@/app/lib/i18n";
 import { booking, daysListText } from "@/app/lib/i18n/text/booking";
 
 import type { ScheduleDay } from "@/app/lib/customerConfig";
@@ -135,6 +135,21 @@ export default function TimePicker({
         onChange={(e) => setDate(e.target.value)}
         className="w-full border rounded-xl p-3"
       />
+      {/* The date box and its calendar follow the client's phone settings
+          (language, 12/31 or 31/12, first weekday): spell the chosen day out
+          in the site's language so there's no doubt. Arabic: Gregorian
+          months (يناير...), Western digits. */}
+      {date && lang !== "en" && (
+        <p className="-mt-1 text-sm font-medium text-gray-700">
+          {new Date(`${date}T00:00:00Z`).toLocaleDateString(intlLocale(lang), {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          })}
+        </p>
+      )}
 
       {zoneDays && (
         <p className={`rounded-xl p-3 text-sm ${offZoneDay ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900"}`}>

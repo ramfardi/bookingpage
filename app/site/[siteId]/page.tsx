@@ -1755,6 +1755,7 @@ const galleryImages = (
       }
       petQuote={customer.petQuote}
       onPetQuoteChange={(petQuote) => setCustomer({ ...customer, petQuote })}
+      clientLanguage={clientLanguage(customer)}
     />
     <div className="mt-6">
       <DepositSettings
