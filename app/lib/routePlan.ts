@@ -1,4 +1,4 @@
-import { AVERAGE_KMH, KM_PER_MILE, ROAD_FACTOR, haversineKm } from "./mobileService";
+import { AVERAGE_KMH, KM_PER_MILE, ROAD_FACTOR, haversineKm, mapTarget } from "./mobileService";
 
 /*
  * Mobile groomer routes: distance of a day's drive, a shorter order,
@@ -81,7 +81,7 @@ export function toUnit(km: number, unit: "km" | "mi"): number {
  */
 export function googleMapsRouteUrl(stops: { location?: string | null; lat?: number | null; lon?: number | null }[], base?: Point | null): string | null {
   const places = stops
-    .map((s) => s.location?.trim() || (s.lat != null && s.lon != null ? `${s.lat},${s.lon}` : ""))
+    .map((s) => (s.location?.trim() ? mapTarget(s.location.trim()) : s.lat != null && s.lon != null ? `${s.lat},${s.lon}` : ""))
     .filter(Boolean);
   if (!places.length) return null;
 

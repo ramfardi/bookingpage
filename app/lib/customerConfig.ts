@@ -145,6 +145,10 @@ export type CustomerConfig = {
     // private base when showArea is on (app/lib/mobileService.ts publicMobile).
     areaLat?: number;
     areaLon?: number;
+    // Public, rough (about 10 km) centre where the booking form's map
+    // picker opens. Always derived from the base (publicMobile).
+    mapLat?: number;
+    mapLon?: number;
   };
 
 instantQuote?: {

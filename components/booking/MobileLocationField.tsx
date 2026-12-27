@@ -7,6 +7,7 @@ import { clientLanguage, pick } from "@/app/lib/i18n";
 import { booking, daysListText } from "@/app/lib/i18n/text/booking";
 
 import ServiceAreaMap, { hasServiceArea } from "./ServiceAreaMap";
+import LocationMapPicker from "./LocationMapPicker";
 import {
   allServicesMobile,
   daysText,
@@ -14,6 +15,7 @@ import {
   formatMoney,
   isMobileService,
   mobileEnabled,
+  pinnedPoint,
   type ZoneMatch,
 } from "@/app/lib/mobileService";
 
@@ -90,14 +92,15 @@ export default function MobileLocationField({
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(false);
   const lastLookup = useRef("");
+  const [mapOpen, setMapOpen] = useState(false);
 
   // Reset drive time if the field goes away.
   useEffect(() => () => onDriveMinutes(0), [onDriveMinutes]);
 
   const latest = useRef(0);
 
-  async function lookUp() {
-    const location = value.replace(/\s+/g, " ").trim();
+  async function lookUp(raw: string = value) {
+    const location = raw.replace(/\s+/g, " ").trim();
     if (!siteId || location.length < 3 || location === lastLookup.current) return;
     lastLookup.current = location;
     const id = ++latest.current;
@@ -160,7 +163,7 @@ export default function MobileLocationField({
           setValue(e.target.value);
           if (estimate) setEstimate(null);
         }}
-        onBlur={lookUp}
+        onBlur={() => lookUp()}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -168,6 +171,32 @@ export default function MobileLocationField({
           }
         }}
       />
+      {/* Or point to it: map with "Use my current location". */}
+      <button
+        type="button"
+        onClick={() => setMapOpen(true)}
+        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+          <circle cx="12" cy="9" r="2.5" />
+        </svg>
+        {tx.mapPick}
+      </button>
+      {pinnedPoint(value) && <p className="mt-1 text-xs text-teal-800">{tx.mapTip}</p>}
+      {mapOpen && (
+        <LocationMapPicker
+          customer={customer}
+          current={value}
+          onClose={() => setMapOpen(false)}
+          onPick={(text) => {
+            setMapOpen(false);
+            setValue(text);
+            setEstimate(null);
+            lookUp(text);
+          }}
+        />
+      )}
 
       <div className="mt-2 text-sm" aria-live="polite">
         {loading && <p className="text-gray-600">{tx.checkingDistance}</p>}

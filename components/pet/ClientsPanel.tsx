@@ -10,6 +10,7 @@ import ImportClients from "./ImportClients";
 import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
+import { mapsUrl } from "@/app/lib/mobileService";
 import type { ShopLine } from "@/app/lib/shop";
 import { petCareFrom } from "@/app/lib/petCare";
 import { TAG_INFO, TAG_ORDER, clientFor, monthYear, type ClientTag } from "@/app/lib/clientInsights";
@@ -1254,7 +1255,7 @@ function VisitRow({
               📍{" "}
               <a
                 className="underline hover:text-gray-800"
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(visit.location)}`}
+                href={mapsUrl(visit.location)}
                 target="_blank"
                 rel="noreferrer"
               >

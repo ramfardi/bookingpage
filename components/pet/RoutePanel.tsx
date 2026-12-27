@@ -15,6 +15,7 @@ import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
 import type { ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
+import { mapTarget } from "@/app/lib/mobileService";
 import { driveMinutesForKm, googleMapsRouteUrl, routeKm, toUnit } from "@/app/lib/routePlan";
 import { PET_TYPE_ICON, PET_TYPE_LABEL, type PetType } from "@/app/lib/petType";
 
@@ -579,7 +580,7 @@ function StopCard({
   /* Today's mobile stops: "On my way" / "Running late" emails. */
   notify?: { siteId: string; editToken: string } | null;
 }) {
-  const destination = stop.location || (onMap(stop) ? `${stop.lat},${stop.lon}` : null);
+  const destination = stop.location ? mapTarget(stop.location) : onMap(stop) ? `${stop.lat},${stop.lon}` : null;
   const directions = destination
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
     : null;

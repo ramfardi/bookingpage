@@ -12,6 +12,7 @@ import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
 import TeamDayView from "./TeamDayView";
+import { directionsUrl } from "@/app/lib/mobileService";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
 import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
@@ -454,7 +455,7 @@ export default function UpcomingPanel({
                             {a.location && (
                               <a
                                 className="font-semibold text-teal-700 hover:underline"
-                                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a.location)}`}
+                                href={directionsUrl(a.location)}
                                 target="_blank"
                                 rel="noreferrer"
                               >

@@ -9,7 +9,9 @@ import { petCareLines, type PetCare } from "@/app/lib/petCare";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import { formatPhone } from "@/app/lib/phone";
 import {
+  appleDirectionsUrl,
   directionsUrl,
+  displayLocation,
   formatMoney,
   mapsUrl,
   travelLine,
@@ -19,6 +21,7 @@ import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib
 import { emails, type EmailText } from "@/app/lib/i18n/text/emails";
 import {
   EmailBuilder,
+  escapeHtml,
   POWERED_BY,
   poweredBy,
   bold,
@@ -154,13 +157,40 @@ function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean, t
   if (!t) return [];
   const fee = feeText(t, tx);
   return [
-    [forBusiness ? "Go to" : tx.rowWhere, t.location],
+    [forBusiness ? "Go to" : tx.rowWhere, forBusiness ? displayLocation(t.location) : displayLocation(t.location, tx.pinnedOnMap)],
     ...(forBusiness ? ([["Distance", travelLine(t) ?? "Couldn't be estimated, check the address"]] as [string, string][]) : []),
     [tx.rowTravelFee, fee ? `${fee}${t.fee ? tx.estimateSuffix : ""}` : undefined],
   ];
 }
 
 /* How a client can reach the business: email and phone as links. */
+/*
+ * Owner / groomer emails, mobile visits: the client's location with
+ * one-tap directions in Google Maps or Apple Maps, and a plain link to
+ * forward (a teammate, a text message). Picked-on-map locations open at
+ * the exact pin (mobileService mapTarget).
+ */
+export function locationBox(e: EmailBuilder, location: string | null | undefined, note?: string) {
+  const where = location?.trim();
+  if (!where) return;
+  const share = mapsUrl(where);
+  e.callout(
+    join(
+      // dir="auto": an Arabic address reads right to left inside the English email.
+      { html: `<strong dir="auto" style="display:block;">${escapeHtml(displayLocation(where))}</strong>`, text: `${displayLocation(where)}\n` },
+      link("Directions in Google Maps", directionsUrl(where)),
+      " · ",
+      link("Apple Maps", appleDirectionsUrl(where)),
+      "\nShare this location: ",
+      // The link itself as the text, so it can be copied or long-pressed to share.
+      { html: `<a href="${escapeHtml(share)}" style="color:inherit;word-break:break-all;">${escapeHtml(share)}</a>`, text: share },
+      ...(note ? ["\n", note] : [])
+    ),
+    "info",
+    "📍 Client location"
+  );
+}
+
 function contactRich(customer: CustomerConfig, or = " or "): Rich | null {
   const email = customer.contact?.email?.trim();
   const phone = customer.contact?.phone?.trim();
@@ -241,15 +271,12 @@ export function bookingRequestEmail(
   e.details(appointmentRows(info, pet, true));
   if (message) e.callout(message, "info", "Message from the client");
   if (info.travel) {
-    e.callout(
-      join(
-        info.travel.driveMinutes
-          ? `Your calendar will block about ${info.travel.driveMinutes} minutes of drive time before it. `
-          : "We couldn't place this location on the map, so please check the address with the client. ",
-        link("Open in Maps", mapsUrl(info.travel.location))
-      ),
-      "info",
-      "Mobile visit"
+    locationBox(
+      e,
+      info.travel.location,
+      info.travel.driveMinutes
+        ? `Your calendar will block about ${info.travel.driveMinutes} minutes of drive time before it.`
+        : "We couldn't place this location on the map, so please check the address with the client."
     );
   }
   e.buttons([
@@ -363,16 +390,7 @@ export function confirmationToBusinessEmail(
       "Deposit"
     );
   }
-  if (info.travel) {
-    e.callout(
-      join(
-        "We'll email you when it's time to leave for this visit. ",
-        link("Get directions", directionsUrl(info.travel.location))
-      ),
-      "info",
-      "Mobile visit"
-    );
-  }
+  if (info.travel) locationBox(e, info.travel.location, "We'll email you when it's time to leave for this visit.");
   e.button("Add to Google Calendar", info.googleCalendarUrl);
   e.small("Using Apple Calendar, Outlook or another app? Open the attached calendar file.");
   e.divider();
@@ -542,6 +560,7 @@ export function leaveReminderEmail(info: AppointmentInfo & { travel: BookingTrav
   );
   e.details(appointmentRows(info, pet, true));
   e.button("Get directions", directionsUrl(t.location));
+  locationBox(e, t.location);
   e.small("Drive times are estimates without live traffic. Reply to this email to message the client.");
 
   return {
@@ -924,7 +943,7 @@ export function dayPlanEmail(info: {
       ["Service", v.service],
       ["Groomer", info.groomer ? null : v.groomer],
       ["Phone", v.phone ? formatPhone(v.phone) : null],
-      ["Address", v.location],
+      ["Address", v.location ? displayLocation(v.location) : null],
       ["Pet", [v.petType === "cat" ? "Cat" : v.petType === "dog" ? "Dog" : null, p.breed, p.size, p.coat].filter(Boolean).join(" · ") || null],
       ["Preferred cut", p.preferredCut],
       ["Allergies", p.allergies],
@@ -934,7 +953,7 @@ export function dayPlanEmail(info: {
       ["Total", v.total ? `${v.total}${v.depositPaid ? " (deposit paid)" : ""}` : null],
       ["Bring", v.shopItems.join(", ") || null],
     ]);
-    if (v.location && v.mapsUrl) e.paragraph(link("Open in Maps", v.mapsUrl));
+    locationBox(e, v.location);
     if (v.vaccineAlert) e.callout(v.vaccineAlert, "warning");
     if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", info.groomer ? "Salon notes" : "Your notes");
     if (p.ownerNotes) e.callout(p.ownerNotes, "info", "From the owner");

@@ -162,13 +162,55 @@ export function leaveNoticeMinutes(config?: Pick<CustomerConfig, "mobile"> | nul
   return Math.min(240, Math.max(0, n));
 }
 
+/*
+ * A location the client picked on the booking form's map is saved as
+ * "Al Wasl Rd, Dubai (25.20481, 55.27082)": readable for the owner, and
+ * the coordinates give the exact spot (no address lookup). The client can
+ * still add text around it ("Villa 12, gate 3").
+ */
+const PINNED = /\((-?\d{1,2}\.\d{3,7}),\s*(-?\d{1,3}\.\d{3,7})\)/;
+
+export function pinnedPoint(location?: string | null): { lat: number; lon: number; label: string } | null {
+  const m = PINNED.exec(String(location ?? ""));
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lon = Number(m[2]);
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return null;
+  const label = String(location).replace(m[0], " ").replace(/\s+/g, " ").replace(/^[\s,·-]+|[\s,·-]+$/g, "");
+  return { lat, lon, label };
+}
+
+export function pinnedText(label: string, lat: number, lon: number): string {
+  const text = label.replace(/\s+/g, " ").trim().slice(0, 170);
+  return `${text} (${lat.toFixed(5)}, ${lon.toFixed(5)})`.trim();
+}
+
+/* For reading (emails): the address without the coordinates, which only
+   jumble right-to-left text; the map links carry the exact pin. */
+export function displayLocation(location: string, pinnedNote = "pinned on map"): string {
+  const p = pinnedPoint(location);
+  if (!p) return location;
+  return p.label ? `${p.label} (${pinnedNote})` : pinnedNote;
+}
+
+/* What to hand Google Maps: the exact pin when there is one. */
+export function mapTarget(location: string): string {
+  const p = pinnedPoint(location);
+  return p ? `${p.lat},${p.lon}` : location;
+}
+
 /* Google Maps link for an address or "lat,lon" (works on phones too). */
 export function mapsUrl(query: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapTarget(query))}`;
+}
+
+/* Apple Maps directions (opens the Maps app on iPhone, the web map elsewhere). */
+export function appleDirectionsUrl(location: string): string {
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(mapTarget(location))}&dirflg=d`;
 }
 
 export function directionsUrl(destination: string): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapTarget(destination))}`;
 }
 
 /*
@@ -230,13 +272,16 @@ export function travelBufferMinutes(t?: Pick<BookingTravel, "driveMinutes"> | nu
 export function publicMobile(mobile: CustomerConfig["mobile"]): CustomerConfig["mobile"] {
   if (!mobile) return mobile;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { baseAddress, baseLat, baseLon, baseLabel, areaLat, areaLon, ...rest } = mobile;
+  const { baseAddress, baseLat, baseLon, baseLabel, areaLat, areaLon, mapLat, mapLon, ...rest } = mobile;
+  if (typeof baseLat !== "number" || typeof baseLon !== "number") return rest;
+  // Booking form map picker: opens around the city (1 decimal, about 10 km).
+  const map = { mapLat: Math.round(baseLat * 10) / 10, mapLon: Math.round(baseLon * 10) / 10 };
   // "Where we groom" map: only an approximate centre (2 decimals, about
   // 1 km), and only when the owner chose to show it.
-  if (mobile.showArea && typeof baseLat === "number" && typeof baseLon === "number") {
-    return { ...rest, areaLat: Math.round(baseLat * 100) / 100, areaLon: Math.round(baseLon * 100) / 100 };
+  if (mobile.showArea) {
+    return { ...rest, ...map, areaLat: Math.round(baseLat * 100) / 100, areaLon: Math.round(baseLon * 100) / 100 };
   }
-  return rest;
+  return { ...rest, ...map };
 }
 
 /* ---------------- zone days ---------------- */

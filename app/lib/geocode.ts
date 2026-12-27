@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSupabase } from "@/app/lib/supabase";
+import { pinnedPoint } from "@/app/lib/mobileService";
 
 /*
  * Address / postal code -> coordinates, using OpenStreetMap Nominatim
@@ -190,6 +191,10 @@ export async function geocode(
   const query = normalizeQuery(rawQuery);
   if (query.length < 3) return { ok: false, reason: "not_found" };
 
+  // Picked on the booking form's map: the exact point, no lookup.
+  const pin = pinnedPoint(query);
+  if (pin) return { ok: true, point: { lat: pin.lat, lon: pin.lon, label: pin.label || query } };
+
   // Results near different bases can differ, so the base is part of the key.
   // "v2": Photon fallback added, so older cached "not found" results are ignored.
   const key = `v2|${query.toLowerCase()}|${near ? `${near.lat.toFixed(1)},${near.lon.toFixed(1)}` : "-"}`;
@@ -237,4 +242,98 @@ export async function geocode(
     console.error("Geocoding failed:", error);
     return { ok: false, reason: "unavailable" };
   }
+}
+
+/* ---------------- point -> address (booking form map picker) ---------------- */
+
+type ReverseAddress = Record<string, string | undefined>;
+
+/* "Villa 12, Al Wasl Road, Jumeirah 1, Dubai": short enough to read. */
+function shortAddress(a: ReverseAddress, fallback?: string, lang = "en"): string {
+  const street = [a.house_number, a.road ?? a.pedestrian ?? a.street].filter(Boolean).join(" ");
+  const parts = [
+    a.building ?? a.amenity,
+    street,
+    a.neighbourhood ?? a.quarter ?? a.suburb ?? a.district,
+    a.city ?? a.town ?? a.village ?? a.municipality ?? a.state,
+  ].filter((v, i, all): v is string => Boolean(v) && all.indexOf(v) === i);
+  const label = parts.length ? parts.join(lang === "ar" ? "، " : ", ") : String(fallback ?? "");
+  return label.slice(0, 160);
+}
+
+async function reverseNominatim(lat: number, lon: number, lang: string): Promise<string | null> {
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  for (const [k, v] of Object.entries({ format: "jsonv2", lat: String(lat), lon: String(lon), zoom: "18", addressdetails: "1" })) {
+    url.searchParams.set(k, v);
+  }
+  const res = await spaced(() =>
+    fetch(url, {
+      headers: { "User-Agent": USER_AGENT, "Accept-Language": `${lang},en` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    })
+  );
+  if (!res.ok) throw new Error(`Nominatim reverse ${res.status}`);
+  const json = (await res.json()) as { address?: ReverseAddress; display_name?: string; error?: string };
+  if (json.error) return null;
+  return shortAddress(json.address ?? {}, json.display_name, lang) || null;
+}
+
+async function reversePhoton(lat: number, lon: number, lang: string): Promise<string | null> {
+  const url = new URL("https://photon.komoot.io/reverse");
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lon));
+  // Photon only knows a few languages; others get the local names.
+  if (["en", "de", "fr"].includes(lang)) url.searchParams.set("lang", lang);
+  const res = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Photon reverse ${res.status}`);
+  const json = (await res.json()) as { features?: { properties?: ReverseAddress }[] };
+  const p = json.features?.[0]?.properties;
+  if (!p) return null;
+  return shortAddress({ house_number: p.housenumber, road: p.street, building: p.name, suburb: p.district, city: p.city, state: p.state }, undefined, lang) || null;
+}
+
+/*
+ * The client dropped the pin here: a readable address for the booking
+ * field (the exact coordinates are saved next to it). null = no address
+ * known; the form then says "Pinned location".
+ */
+export async function reverseGeocode(rawLat: number, rawLon: number, lang = "en"): Promise<string | null> {
+  if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon) || Math.abs(rawLat) > 90 || Math.abs(rawLon) > 180) return null;
+  // About 10 m: nearby taps share a cache entry.
+  const lat = Math.round(rawLat * 1e4) / 1e4;
+  const lon = Math.round(rawLon * 1e4) / 1e4;
+  const key = `rev1|${lang}|${lat},${lon}`;
+
+  if (memory.has(key)) return memory.get(key)?.label ?? null;
+  const cached = await readCache(key);
+  if (cached !== undefined) {
+    memory.set(key, cached);
+    return cached?.label ?? null;
+  }
+
+  let label: string | null = null;
+  try {
+    label = await reverseNominatim(lat, lon, lang);
+  } catch (error) {
+    console.error("Nominatim reverse failed, trying Photon:", error);
+  }
+  if (!label) {
+    try {
+      label = await reversePhoton(lat, lon, lang);
+    } catch (error) {
+      console.error("Photon reverse failed:", error);
+      return null; // not cached: may work next time
+    }
+  }
+
+  const point = label ? { lat, lon, label } : null;
+  memory.set(key, point);
+  if (memory.size > 2000) memory.delete(memory.keys().next().value as string);
+  await writeCache(key, point);
+  return label;
 }
