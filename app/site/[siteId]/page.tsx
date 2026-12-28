@@ -783,7 +783,30 @@ const galleryImages = (
       )}
 
       {marketingOpen && siteId && (
-        <MarketingPanel siteId={siteId} customer={customer} hasPro={hasPro} onClose={() => setMarketingOpen(false)} />
+        <MarketingPanel
+          siteId={siteId}
+          customer={customer}
+          hasPro={hasPro}
+          onClose={() => setMarketingOpen(false)}
+          onUpgrade={() => {
+            setMarketingOpen(false);
+            setBillingOpen(true);
+          }}
+          onReviewLinkChange={(url) =>
+            setCustomer((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    testimonials: {
+                      enabled: prev.testimonials?.enabled ?? false,
+                      reviews: prev.testimonials?.reviews ?? [],
+                      googleReviewLink: url,
+                    },
+                  }
+                : prev
+            )
+          }
+        />
       )}
 
       {billingOpen && siteId && editToken && (

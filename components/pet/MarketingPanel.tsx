@@ -6,6 +6,7 @@ import { MARKETING_TOOLS } from "@/app/lib/petTools";
 import MarketingStudio from "./MarketingStudio";
 import BeforeAfterCarousel from "./tools/BeforeAfterCarousel";
 import InstagramSplitter from "@/components/tools/InstagramSplitter";
+import GoogleProfileKit from "./GoogleProfileKit";
 
 /*
  * Editor toolbar → Marketing (pet grooming, every plan): full-screen panel,
@@ -15,15 +16,18 @@ import InstagramSplitter from "@/components/tools/InstagramSplitter";
  *     with the site's name, logo, link and before / after photos filled in;
  *   - Profile grid: /tools/instagram-grid-maker, fed with a sale / price post
  *     from the post maker ("Turn this into a 9-post profile grid");
+ *   - Google profile (Pro): Google Business Profile text to copy, the guide,
+ *     review link, messages and QR (GoogleProfileKit);
  *   - More free tools: our other marketing tools that suit groomers.
  */
 
-type Tab = "posts" | "carousel" | "grid" | "tools";
+type Tab = "posts" | "carousel" | "grid" | "google" | "tools";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "posts", label: "📸 Instagram posts" },
   { id: "carousel", label: "↔️ Before & after" },
   { id: "grid", label: "🔲 Profile grid" },
+  { id: "google", label: "🔎 Google profile" },
   { id: "tools", label: "🧰 More free tools" },
 ];
 
@@ -35,11 +39,15 @@ export default function MarketingPanel({
   customer,
   hasPro,
   onClose,
+  onUpgrade,
+  onReviewLinkChange,
 }: {
   siteId: string;
   customer: CustomerConfig;
   hasPro: boolean;
   onClose: () => void;
+  onUpgrade?: () => void; // open Billing (Pro features)
+  onReviewLinkChange?: (url: string) => void; // Google profile: the review link (editor state)
 }) {
   const [tab, setTab] = useState<Tab>("posts");
   const [gridSrc, setGridSrc] = useState<string | undefined>(undefined);
@@ -124,6 +132,10 @@ export default function MarketingPanel({
               </p>
               <InstagramSplitter initialSrc={gridSrc} />
             </>
+          )}
+
+          {tab === "google" && (
+            <GoogleProfileKit customer={customer} hasPro={hasPro} onUpgrade={onUpgrade} onReviewLinkChange={onReviewLinkChange} />
           )}
 
           {tab === "tools" && (
