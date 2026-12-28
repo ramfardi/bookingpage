@@ -1,9 +1,9 @@
 "use client";
 
 /*
- * Upcoming → Day view (teams, app/lib/staff.ts): one column per groomer
- * for one day, each visit placed by its start time and length. Tapping a
- * visit scrolls to its card in the list below.
+ * Upcoming → Day view (CalendarView): one column per groomer for one day
+ * (a single wide column without a team), each visit placed by its start
+ * time and length. Finished visits are faded, no-shows crossed out.
  */
 
 type Visit = {
@@ -15,6 +15,8 @@ type Visit = {
   clientEmail: string;
   petName: string | null;
   staffId: string;
+  past?: boolean;
+  status?: "confirmed" | "done" | "no_show";
 };
 
 type Groomer = { id: string; name: string; color: string };
@@ -24,6 +26,10 @@ const HOUR_PX = 56;
 const toMin = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + (m || 0);
+};
+const time12 = (t: string) => {
+  const h = Number(t.slice(0, 2));
+  return `${((h + 11) % 12) + 1}:${t.slice(3, 5)} ${h >= 12 ? "PM" : "AM"}`;
 };
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 >= 12 ? "PM" : "AM"}`;
 
@@ -45,7 +51,7 @@ export default function TeamDayView({
 
   return (
     <div className="overflow-x-auto rounded-2xl border bg-white">
-      <div className="flex min-w-max">
+      <div className="flex">
         {/* Hours */}
         <div className="w-14 shrink-0 border-r">
           <div className="h-10 border-b" />
@@ -61,7 +67,7 @@ export default function TeamDayView({
         {groomers.map((g) => {
           const mine = visits.filter((v) => v.staffId === g.id);
           return (
-            <div key={g.id} className="w-44 shrink-0 border-r last:border-r-0">
+            <div key={g.id} className="min-w-[11rem] flex-1 border-r last:border-r-0">
               <div className="flex h-10 items-center gap-2 border-b px-2">
                 <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
                 <span className="truncate text-sm font-semibold">{g.name}</span>
@@ -79,11 +85,13 @@ export default function TeamDayView({
                       key={v.eventUID}
                       type="button"
                       onClick={() => onOpen(v.eventUID)}
-                      className="absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-left text-xs text-white shadow-sm hover:opacity-90"
+                      className={`absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-left text-xs text-white shadow-sm hover:opacity-90 ${
+                        v.status === "no_show" ? "opacity-50 line-through" : v.past || v.status === "done" ? "opacity-60" : ""
+                      }`}
                       style={{ top, height: h, backgroundColor: g.color }}
                     >
                       <span className="block font-semibold">
-                        {v.time} {v.petName || v.clientName || v.clientEmail}
+                        {time12(v.time)} {v.petName || v.clientName || v.clientEmail}
                       </span>
                       <span className="block truncate opacity-90">{v.service}</span>
                     </button>

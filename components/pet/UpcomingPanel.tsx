@@ -11,7 +11,7 @@ import PaymentControl from "./PaymentControl";
 import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
-import TeamDayView from "./TeamDayView";
+import CalendarView from "./CalendarView";
 import { directionsUrl } from "@/app/lib/mobileService";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
@@ -23,8 +23,9 @@ import { PET_TYPE_ICON, type PetType } from "@/app/lib/petType";
  * tax). Finished appointments, and ones marked done / no-show in
  * Clients, drop off. Data: /api/site/{siteId}/upcoming.
  *
- * Teams (app/lib/staff.ts): each visit shows its groomer and can be moved
- * to another one; filter by groomer, or see a day with a column each.
+ * Views: List, or the built-in calendar (CalendarView): Day, Week, Month,
+ * past visits included. Teams (app/lib/staff.ts): each visit shows its
+ * groomer (and colour) and can be moved to another one; filter by groomer.
  */
 
 type Appointment = {
@@ -162,8 +163,8 @@ export default function UpcomingPanel({
   const groomers = data?.groomers ?? [];
   const team = groomers.length > 1;
   const [only, setOnly] = useState<string | null>(null);
-  const [view, setView] = useState<"list" | "day">("list");
-  const [viewDate, setViewDate] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "day" | "week" | "month">("list");
+  const [reloadKey, setReloadKey] = useState(0);
   const [moving, setMoving] = useState<string | null>(null);
   async function assign(eventUID: string, staffId: string, force = false) {
     setMoving(eventUID);
@@ -191,6 +192,10 @@ export default function UpcomingPanel({
   const money = (n: number) => `${data?.currency ?? "$"}${n.toFixed(2)}`;
   const now = Date.now();
   const list = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now && (!team || !only || a.staffId === only));
+  const refresh = () => {
+    load();
+    setReloadKey((k) => k + 1);
+  };
   const total = Math.round(list.reduce((s, a) => s + (a.total ?? 0), 0) * 100) / 100;
   const missing = list.filter((a) => a.total === null).length;
 
@@ -209,7 +214,7 @@ export default function UpcomingPanel({
         <h2 className="text-lg font-semibold">Upcoming appointments</h2>
         <div className="flex items-center gap-2">
           {!needsVerify && (
-            <button type="button" onClick={load} className={secondary}>
+            <button type="button" onClick={refresh} className={secondary}>
               Refresh
             </button>
           )}
@@ -220,7 +225,7 @@ export default function UpcomingPanel({
       </header>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl p-5">
+        <div className={`mx-auto p-5 ${view === "week" || view === "month" ? "max-w-5xl" : "max-w-3xl"}`}>
           {needsVerify ? (
             <OwnerVerify siteId={siteId} onVerified={load} />
           ) : (
@@ -246,11 +251,11 @@ export default function UpcomingPanel({
                 </div>
               )}
 
-              {team && (
+              {data && (
                 <div className="mb-5 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex rounded-full border bg-white p-0.5 text-sm">
-                      {(["list", "day"] as const).map((v) => (
+                      {(["list", "day", "week", "month"] as const).map((v) => (
                         <button
                           key={v}
                           type="button"
@@ -258,11 +263,11 @@ export default function UpcomingPanel({
                           onClick={() => setView(v)}
                           className={`rounded-full px-3 py-1 font-medium ${view === v ? "bg-slate-900 text-white" : "text-gray-700"}`}
                         >
-                          {v === "list" ? "List" : "Day view"}
+                          {v === "list" ? "List" : v === "day" ? "Day" : v === "week" ? "Week" : "Month"}
                         </button>
                       ))}
                     </div>
-                    {view === "list" && (
+                    {team && (
                       <>
                         <button
                           type="button"
@@ -287,49 +292,35 @@ export default function UpcomingPanel({
                       </>
                     )}
                   </div>
-                  {view === "day" && (() => {
-                    const all = (data?.appointments ?? []).filter((a) => new Date(a.end).getTime() > now);
-                    const dates = [...new Set([today, ...all.map((a) => a.date)])].sort();
-                    const date = viewDate && dates.includes(viewDate) ? viewDate : dates[0];
-                    return (
-                      <>
-                        <div className="flex flex-wrap gap-1.5">
-                          {dates.slice(0, 14).map((d) => (
-                            <button
-                              key={d}
-                              type="button"
-                              aria-pressed={d === date}
-                              onClick={() => setViewDate(d)}
-                              className={`rounded-full border px-3 py-1 text-sm ${d === date ? "border-teal-700 bg-teal-700 text-white" : "bg-white"}`}
-                            >
-                              {dayHeading(d, today, tomorrow)}
-                            </button>
-                          ))}
-                        </div>
-                        <TeamDayView
-                          visits={all.filter((a) => a.date === date).map((a) => ({ ...a, staffId: a.staffId ?? groomers[0].id }))}
-                          groomers={groomers}
-                          onOpen={(uid) => {
-                            setView("list");
-                            setOnly(null);
-                            setTimeout(() => document.getElementById(`appt-${uid}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-                          }}
-                        />
-                      </>
-                    );
-                  })()}
+                  {view !== "list" && (
+                    <CalendarView
+                      siteId={siteId}
+                      editToken={editToken}
+                      mode={view}
+                      today={today}
+                      only={team ? only : null}
+                      reloadKey={reloadKey}
+                      onPickDay={() => setView("day")}
+                      onOpenInList={(uid) => {
+                        setView("list");
+                        setOnly(null);
+                        setTimeout(() => document.getElementById(`appt-${uid}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+                      }}
+                      onOpenClient={onOpenClient}
+                    />
+                  )}
                 </div>
               )}
 
               {loading && !data && <p className="text-sm text-gray-500">Loading…</p>}
 
-              {data && list.length === 0 && (
+              {data && view === "list" && list.length === 0 && (
                 <p className="rounded-xl border bg-white p-6 text-center text-sm text-gray-500">
                   No upcoming appointments. Confirmed bookings will show up here.
                 </p>
               )}
 
-              <div className={`space-y-6 ${team && view === "day" ? "hidden" : ""}`}>
+              <div className={`space-y-6 ${view !== "list" ? "hidden" : ""}`}>
                 {days.map((day) => (
                   <section key={day.date}>
                     <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">

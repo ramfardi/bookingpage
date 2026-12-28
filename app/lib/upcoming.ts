@@ -85,6 +85,101 @@ function local(ms: number, timeZone: string | null) {
   return { date: z.toPlainDate().toString(), time: z.toPlainTime().toString({ smallestUnit: "minute" }) };
 }
 
+/* ---------------- calendar (day / week / month views) ---------------- */
+
+/* One visit on the calendar: past ones too, with how they ended. */
+export type CalendarVisit = {
+  eventUID: string;
+  date: string; // business-local YYYY-MM-DD
+  time: string; // HH:MM
+  endTime: string;
+  durationMinutes: number;
+  service: string;
+  clientName: string | null;
+  clientEmail: string;
+  petName: string | null;
+  petType: PetType;
+  staffId: string;
+  status: "confirmed" | "done" | "no_show";
+  past: boolean; // finished
+};
+
+export type CalendarRange = {
+  timeZone: string | null;
+  from: string;
+  to: string;
+  visits: CalendarVisit[];
+  groomers: UpcomingGroomer[];
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/* Longest range one request may load (a month view shows up to 6 weeks). */
+export const CALENDAR_MAX_DAYS = 62;
+
+/* Confirmed appointments that start between `from` and `to` (business-local dates, inclusive). */
+export async function getCalendar(
+  siteId: string,
+  customer: CustomerConfig,
+  from: string,
+  to: string,
+  now = Date.now()
+): Promise<CalendarRange> {
+  if (!DATE.test(from) || !DATE.test(to) || from > to) throw new Error("Invalid dates.");
+  const timeZone = customer.timeZone?.trim() || null;
+  const next = Temporal.PlainDate.from(to).add({ days: 1 }).toString();
+  const edge = (date: string) => {
+    if (timeZone) {
+      try {
+        return Temporal.PlainDate.from(date).toZonedDateTime({ timeZone }).epochMilliseconds;
+      } catch {
+        // Unknown time zone: UTC below.
+      }
+    }
+    return Date.parse(`${date}T00:00:00Z`);
+  };
+
+  const team = await loadGroomers(siteId, customer);
+  const { data, error } = await getSupabase()
+    .from("booking_appointments")
+    .select("*") // staff_id / pet_type / status come from optional SQL files
+    .eq("site_id", siteId)
+    .gte("appointment_at", new Date(edge(from)).toISOString())
+    .lt("appointment_at", new Date(edge(next)).toISOString())
+    .order("appointment_at", { ascending: true })
+    .limit(3000);
+  if (error) throw new Error(`appointments: ${error.message}`);
+
+  const visits: CalendarVisit[] = [];
+  for (const r of (data ?? []) as Record<string, unknown>[]) {
+    const startMs = new Date(String(r.appointment_at)).getTime();
+    if (Number.isNaN(startMs)) continue;
+    const service = String(r.service ?? "");
+    const durationMinutes = getServiceDuration(customer, service);
+    const start = local(startMs, timeZone);
+    const date = timeZone ? start.date : String(r.appointment_date ?? start.date);
+    const time = timeZone ? start.time : String(r.appointment_time ?? start.time).slice(0, 5);
+    const endMin = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + durationMinutes;
+    const status = String(r.status ?? "confirmed");
+    visits.push({
+      eventUID: String(r.event_uid),
+      date,
+      time,
+      endTime: `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`,
+      durationMinutes,
+      service,
+      clientName: (r.customer_name as string | null) || null,
+      clientEmail: normalizeEmail(String(r.customer_email ?? "")),
+      petName: (r.pet_name as string | null) || null,
+      petType: resolvePetType({ petType: r.pet_type, service }).type,
+      staffId: staffIdFor(team, r.staff_id as string | null | undefined),
+      status: status === "done" || status === "no_show" ? status : "confirmed",
+      past: startMs + durationMinutes * MINUTE <= now,
+    });
+  }
+
+  return { timeZone, from, to, visits, groomers: team.map((g) => ({ id: g.id, name: g.name, color: g.color })) };
+}
+
 export async function getUpcoming(
   siteId: string,
   customer: CustomerConfig,
