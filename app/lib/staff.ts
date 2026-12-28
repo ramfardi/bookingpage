@@ -18,8 +18,8 @@ import type { CustomerConfig, ScheduleConfig, ScheduleDay } from "./customerConf
  * Each groomer has a private "My day" link (no login, app/lib/staffDay.ts)
  * and, optionally, a morning email. Earnings: app/lib/staffEarnings.ts.
  *
- * Clock in / out is not built. The ids here are permanent so time
- * records can be attached to a groomer later (see TIME_CLOCK).
+ * Clock in / out (TIME_CLOCK): groomers clock in on their "My day" page,
+ * the owner sees and fixes hours on the Team tab (app/lib/timeClock.ts).
  */
 
 export const OWNER_STAFF_ID = "owner";
@@ -33,8 +33,8 @@ export const MAX_STAFF = 20;
 /* Pro Plus: texts a month included for each extra groomer (on top of PRO_PLUS_TEXTS). */
 export const STAFF_TEXTS = 200;
 
-/* Placeholder: clock in / out for groomers. Off until someone asks for it. */
-export const TIME_CLOCK = false;
+/* Clock in / out for groomers. Needs supabase/time_clock.sql, then NEXT_PUBLIC_TIME_CLOCK=on. */
+export const TIME_CLOCK = process.env.NEXT_PUBLIC_TIME_CLOCK === "on";
 
 export const staffOffered = () => process.env.NEXT_PUBLIC_STAFF === "on";
 
@@ -54,10 +54,14 @@ export type StaffMember = {
   morningEmail?: boolean; // false = no morning email (default on when there's an email)
   linkVersion?: number; // bumped to reset their private "My day" link
   pay?: PayRate[]; // commission history, oldest first (earnings, app/lib/staffEarnings.ts)
+  hourly?: HourlyRate[]; // hourly pay history for clocked hours, oldest first
 };
 
 /* Commission from a date on: "50% from 2027-01-01". Earlier visits keep the older rate. */
 export type PayRate = { from: string; percent: number };
+
+/* Hourly pay from a date on: "$18/h from 2027-01-01". Earlier shifts keep the older rate. */
+export type HourlyRate = { from: string; rate: number };
 
 export type StaffConfig = {
   members: StaffMember[]; // extra groomers (not the owner)
@@ -166,6 +170,12 @@ export function rateOn(pay: PayRate[] | undefined, date: string): number | null 
   return r ? r.percent : null;
 }
 
+/* The hourly rate for a shift on `date`, or null when none is set. */
+export function hourlyOn(hourly: HourlyRate[] | undefined, date: string): number | null {
+  const r = [...(hourly ?? [])].filter((p) => p.from <= date).sort((a, b) => a.from.localeCompare(b.from)).pop();
+  return r ? r.rate : null;
+}
+
 /* Cleans the team saved by the editor (app/api/site/[siteId]/route.ts). */
 export function cleanStaff(value: unknown): StaffConfig | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -198,6 +208,7 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
       ...(m.morningEmail === false ? { morningEmail: false } : {}),
       ...(Number.isInteger(m.linkVersion) && m.linkVersion! > 0 ? { linkVersion: Math.min(m.linkVersion!, 1_000_000) } : {}),
       ...(Array.isArray(m.pay) && m.pay.length ? { pay: cleanPay(m.pay) } : {}),
+      ...(Array.isArray(m.hourly) && m.hourly.length ? { hourly: cleanHourly(m.hourly) } : {}),
     }));
   // Never more than MAX_STAFF visible groomers.
   let visible = 0;
@@ -211,6 +222,16 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
     ...(v.clientsChoose === false ? { clientsChoose: false } : {}),
     ...(v.showPhones === true ? { showPhones: true } : {}),
   };
+}
+
+function cleanHourly(list: unknown[]): HourlyRate[] {
+  const byDate = new Map<string, number>();
+  for (const p of list) {
+    const r = p as Partial<HourlyRate>;
+    const rate = Math.round(Number(r?.rate) * 100) / 100;
+    if (typeof r?.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.from) && rate >= 0 && rate <= 10_000) byDate.set(r.from, rate);
+  }
+  return [...byDate].sort(([a], [b]) => a.localeCompare(b)).slice(-50).map(([from, rate]) => ({ from, rate }));
 }
 
 function cleanPay(list: unknown[]): PayRate[] {

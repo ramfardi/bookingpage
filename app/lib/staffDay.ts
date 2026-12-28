@@ -10,6 +10,7 @@ import { currencySymbol } from "@/app/lib/servicePrice";
 import { TIME_CLOCK, type StaffMember } from "@/app/lib/staff";
 import { loadGroomers } from "@/app/lib/staffServer";
 import { groomerEarnings, type GroomerEarnings } from "@/app/lib/staffEarnings";
+import { clockStatus, type ClockStatus } from "@/app/lib/timeClock";
 
 /*
  * A groomer's private "My day" page (/my-day/{siteId}/{staffId}?k=...),
@@ -48,11 +49,16 @@ export type StaffDay = {
   currency: string;
   plan: DayPlan;
   earnings: GroomerEarnings | null; // this month so far
-  timeClock: boolean; // placeholder: clock in / out (off)
+  timeClock: boolean; // clock in / out is on (TIME_CLOCK)
+  clock: ClockStatus | null; // null: off, or couldn't load
 };
 
-/* The groomer's day, or null when the link is wrong, reset or no longer allowed. */
-export async function loadStaffDay(siteId: string, staffId: string, key: string): Promise<StaffDay | null> {
+/* The site and groomer a private link belongs to, or null when it's wrong, reset or no longer allowed. */
+export async function staffFromLink(
+  siteId: string,
+  staffId: string,
+  key: string
+): Promise<{ customer: CustomerConfig; member: StaffMember; groomer: { id: string; name: string; color: string } } | null> {
   if (!siteId || !staffId || !/^[A-Za-z0-9_-]{32}$/.test(key)) return null;
   const { data } = await getSupabase().from("sites").select("data").eq("site_id", siteId).maybeSingle();
   const customer = (data?.data as CustomerConfig | undefined) ?? null;
@@ -65,6 +71,14 @@ export async function loadStaffDay(siteId: string, staffId: string, key: string)
   const groomers = await loadGroomers(siteId, customer);
   const groomer = groomers.find((g) => g.id === staffId);
   if (!groomer || !(await getEntitlements(siteId, customer)).upcoming) return null;
+  return { customer, member, groomer: { id: groomer.id, name: groomer.name, color: groomer.color } };
+}
+
+/* The groomer's day, or null when the link is wrong, reset or no longer allowed. */
+export async function loadStaffDay(siteId: string, staffId: string, key: string): Promise<StaffDay | null> {
+  const access = await staffFromLink(siteId, staffId, key);
+  if (!access) return null;
+  const { customer, groomer } = access;
 
   const plan = await getDayPlan(siteId, customer, [localDate(customer, 0), localDate(customer, 1)], {
     privateNotes: true,
@@ -76,13 +90,20 @@ export async function loadStaffDay(siteId: string, staffId: string, key: string)
     console.error("Groomer earnings failed:", e);
     return null;
   });
+  const clock = TIME_CLOCK
+    ? await clockStatus(siteId, customer, staffId).catch((e) => {
+        console.error("Clock status failed:", e);
+        return null;
+      })
+    : null;
 
   return {
-    groomer: { id: groomer.id, name: groomer.name, color: groomer.color },
+    groomer,
     businessName: customer.businessName || "Your salon",
     currency: currencySymbol(customer),
     plan,
     earnings,
     timeClock: TIME_CLOCK,
+    clock,
   };
 }

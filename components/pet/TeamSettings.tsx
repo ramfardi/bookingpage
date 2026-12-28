@@ -5,16 +5,20 @@ import type { ScheduleConfig, ScheduleDay } from "@/app/lib/customerConfig";
 import type { Entitlements } from "@/app/lib/petPlans";
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
 import TeamEarnings from "./TeamEarnings";
+import TeamHours from "./TeamHours";
 import OwnerVerify from "./OwnerVerify";
 import { prepareOwnerPhoto } from "@/app/lib/ownerPhoto";
 import {
   MAX_STAFF,
   STAFF_COLORS,
   STAFF_PRICE,
+  TIME_CLOCK,
   TRIAL_STAFF_SEATS,
+  hourlyOn,
   newStaffId,
   staffPriceText,
   rateOn,
+  type HourlyRate,
   type PayRate,
   type StaffConfig,
   type StaffMember,
@@ -424,6 +428,8 @@ export default function TeamSettings({
 
                 <PayEditor pay={m.pay} onChange={(pay) => setMember(m.id, { pay })} />
 
+                {TIME_CLOCK && <HourlyEditor hourly={m.hourly} onChange={(hourly) => setMember(m.id, { hourly })} />}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -480,6 +486,8 @@ export default function TeamSettings({
           </span>
         </label>
       )}
+
+      {TIME_CLOCK && (visible.length > 0 || removed.length > 0) && <TeamHours siteId={siteId} editToken={editToken} members={team.members} />}
 
       {(visible.length > 0 || removed.length > 0) && <TeamEarnings siteId={siteId} editToken={editToken} />}
 
@@ -624,6 +632,74 @@ function PayEditor({ pay, onChange }: { pay: PayRate[] | undefined; onChange: (n
         </button>
       </div>
       <p className="mt-1 text-xs text-gray-500">Of your listed service price. A new rate never changes earlier visits.</p>
+    </div>
+  );
+}
+
+/*
+ * Hourly pay for clocked hours (optional, on top of commission): "$18/h
+ * from Jan 1". Earlier shifts keep the rate they had.
+ */
+function HourlyEditor({ hourly, onChange }: { hourly: HourlyRate[] | undefined; onChange: (next: HourlyRate[] | undefined) => void }) {
+  const list = [...(hourly ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  const todayIso = new Date().toLocaleDateString("en-CA");
+  const [from, setFrom] = useState(todayIso);
+  const [rate, setRate] = useState("");
+  const current = hourlyOn(list, todayIso);
+  const add = () => {
+    const r = Math.round(Number(rate) * 100) / 100;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !(r >= 0 && r <= 10_000) || rate.trim() === "") return;
+    onChange([...list.filter((x) => x.from !== from), { from, rate: r }].sort((a, b) => a.from.localeCompare(b.from)));
+    setRate("");
+  };
+  return (
+    <div>
+      <p className="text-sm font-medium text-gray-700">
+        Hourly pay {current !== null && <span className="font-normal text-gray-500">(now {current}/h)</span>}
+      </p>
+      {list.length > 0 && (
+        <ul className="mt-1 space-y-1 text-sm">
+          {list.map((r) => (
+            <li key={r.from} className="flex items-center justify-between rounded-lg bg-gray-50 px-2 py-1">
+              <span>
+                {r.rate}/h from {r.from}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = list.filter((x) => x.from !== r.from);
+                  onChange(next.length ? next : undefined);
+                }}
+                className="text-xs text-gray-600 underline"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2 flex flex-wrap items-end gap-2 text-sm">
+        <label className="flex flex-col">
+          Per hour
+          <input
+            type="number"
+            min={0}
+            step="0.25"
+            value={rate}
+            placeholder="18"
+            onChange={(e) => setRate(e.target.value)}
+            className="w-24 rounded-lg border p-1.5"
+          />
+        </label>
+        <label className="flex flex-col">
+          Starting
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-1.5" />
+        </label>
+        <button type="button" onClick={add} className="rounded-lg border px-3 py-1.5 font-semibold">
+          {list.length ? "Add new rate" : "Set rate"}
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">Optional. Paid on clocked hours, on top of any commission. Leave empty for commission only.</p>
     </div>
   );
 }

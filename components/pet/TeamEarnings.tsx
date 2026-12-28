@@ -4,6 +4,9 @@ import { useCallback, useState } from "react";
 
 import OwnerVerify from "./OwnerVerify";
 import type { TeamEarnings as Earnings } from "@/app/lib/staffEarnings";
+import { TIME_CLOCK } from "@/app/lib/staff";
+
+const hoursText = (minutes: number) => (minutes / 60).toFixed(2);
 
 /*
  * Team tab → Earnings & payroll (app/lib/staffEarnings.ts): visits,
@@ -135,6 +138,8 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
                     <th className="py-1.5 pr-2 text-right">Services</th>
                     <th className="py-1.5 pr-2 text-right">Commission</th>
                     <th className="py-1.5 pr-2 text-right">Tips</th>
+                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">Hours</th>}
+                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">Hourly pay</th>}
                     <th className="py-1.5 text-right">To pay</th>
                   </tr>
                 </thead>
@@ -146,6 +151,7 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
               </table>
               <p className="mt-2 text-xs text-gray-500">
                 Tips are card tips paid through your pay links. Cash tips aren&apos;t counted. You (the owner) are shown without commission.
+                {TIME_CLOCK && " Hours are finished shifts (see Hours above); “To pay” includes hourly pay."}
               </p>
             </div>
           )}
@@ -179,11 +185,15 @@ function FragmentRow({
           </button>
           {g.missingRates > 0 && <p className="text-xs text-amber-700">No rate set for {g.missingRates} visit{g.missingRates === 1 ? "" : "s"}</p>}
           {g.missingPrices > 0 && <p className="text-xs text-amber-700">{g.missingPrices} without a price</p>}
+          {g.openShifts > 0 && <p className="text-xs text-amber-700">Still clocked in: {g.openShifts} shift{g.openShifts === 1 ? "" : "s"} not counted</p>}
+          {g.missingHourly > 0 && g.hourlyPay > 0 && <p className="text-xs text-amber-700">No hourly rate for {g.missingHourly} shift{g.missingHourly === 1 ? "" : "s"}</p>}
         </td>
         <td className="py-2 pr-2 text-right">{g.visits}</td>
         <td className="py-2 pr-2 text-right">{money(g.services)}</td>
         <td className="py-2 pr-2 text-right">{g.owner ? "—" : money(g.commission)}</td>
         <td className="py-2 pr-2 text-right">{money(g.tips)}</td>
+        {TIME_CLOCK && <td className="py-2 pr-2 text-right">{g.owner ? "—" : hoursText(g.minutes)}</td>}
+        {TIME_CLOCK && <td className="py-2 pr-2 text-right">{g.owner ? "—" : money(g.hourlyPay)}</td>}
         <td className="py-2 text-right font-semibold">{g.owner ? "—" : money(g.total)}</td>
       </tr>
       {open &&
@@ -198,6 +208,8 @@ function FragmentRow({
               {g.owner ? "—" : l.commission === null ? "—" : `${money(l.commission)} (${l.percent}%)`}
             </td>
             <td className="py-1 pr-2 text-right">{l.tip ? money(l.tip) : ""}</td>
+            {TIME_CLOCK && <td />}
+            {TIME_CLOCK && <td />}
             <td />
           </tr>
         ))}

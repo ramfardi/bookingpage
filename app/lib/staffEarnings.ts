@@ -6,7 +6,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { localToEpoch } from "@/app/lib/bookingConflicts";
 import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
-import { OWNER_STAFF_ID, STAFF_COLORS, rateOn } from "@/app/lib/staff";
+import { OWNER_STAFF_ID, STAFF_COLORS, TIME_CLOCK, hourlyOn, rateOn } from "@/app/lib/staff";
+import { listShifts, type TimeEntry } from "@/app/lib/timeClock";
 
 /*
  * Groomer earnings (teams, app/lib/staff.ts) for a date range:
@@ -20,7 +21,23 @@ import { OWNER_STAFF_ID, STAFF_COLORS, rateOn } from "@/app/lib/staff";
  *   visit's groomer.
  * - The owner is listed with their visits and tips, without commission.
  * - Removed groomers keep their past visits.
+ * - Hours (TIME_CLOCK): finished shifts that started in the range, paid at
+ *   the groomer's hourly rate on the shift's date. Shifts still open aren't
+ *   paid until the groomer or owner clocks them out.
  */
+
+export type ShiftLine = {
+  id: string;
+  date: string;
+  inTime: string;
+  outDate: string | null;
+  outTime: string | null;
+  minutes: number;
+  rate: number | null; // hourly rate that day (null: none set)
+  pay: number | null;
+  open: boolean;
+  edited: boolean; // fixed by the owner
+};
 
 export type EarningsLine = {
   eventUID: string;
@@ -49,6 +66,12 @@ export type GroomerEarnings = {
   missingRates: number; // visits without a rate
   missingPrices: number; // visits without a price
   lines: EarningsLine[];
+  // Clocked hours (TIME_CLOCK; zero otherwise).
+  minutes: number; // finished shifts
+  hourlyPay: number;
+  openShifts: number; // still clocked in: not counted yet
+  missingHourly: number; // finished shifts without an hourly rate
+  shifts: ShiftLine[];
 };
 
 export type TeamEarnings = {
@@ -125,6 +148,11 @@ export async function teamEarnings(siteId: string, customer: CustomerConfig, fro
       missingRates: 0,
       missingPrices: 0,
       lines: [],
+      minutes: 0,
+      hourlyPay: 0,
+      openShifts: 0,
+      missingHourly: 0,
+      shifts: [],
     };
     people.set(g.staffId, g);
     return g;
@@ -164,13 +192,56 @@ export async function teamEarnings(siteId: string, customer: CustomerConfig, fro
     });
   }
 
+  // Clocked hours. A problem here never stops the visits and commission.
+  let shifts: TimeEntry[] = [];
+  if (TIME_CLOCK) {
+    try {
+      shifts = await listShifts(siteId, customer, from, to, now);
+    } catch (e) {
+      console.error("Earnings: hours failed:", e);
+    }
+  }
+  for (const s of shifts) {
+    const member = members.find((m) => m.id === s.staffId);
+    if (!member || s.date < from || s.date > to) continue; // open shifts from before the range: on Hours only
+    const g = person(member.id);
+    const rate = hourlyOn(member.hourly, s.date);
+    const pay = !s.open && rate !== null ? round2((s.minutes / 60) * rate) : null;
+    if (s.open) g.openShifts++;
+    else {
+      g.minutes += s.minutes;
+      if (pay !== null) g.hourlyPay += pay;
+      else g.missingHourly++;
+    }
+    g.shifts.push({
+      id: s.id,
+      date: s.date,
+      inTime: s.inTime,
+      outDate: s.outDate,
+      outTime: s.outTime,
+      minutes: s.minutes,
+      rate,
+      pay,
+      open: s.open,
+      edited: s.changes.length > 0,
+    });
+  }
+
   const groomers = [...people.values()]
-    .filter((g) => !g.removed || g.visits > 0)
+    .filter((g) => !g.removed || g.visits > 0 || g.shifts.length > 0)
     .map((g) => {
       const services = round2(g.services);
       const commission = round2(g.commission);
       const tipsTotal = round2(g.tips);
-      return { ...g, services, commission, tips: tipsTotal, total: round2(g.owner ? services + tipsTotal : commission + tipsTotal) };
+      const hourlyPay = round2(g.hourlyPay);
+      return {
+        ...g,
+        services,
+        commission,
+        tips: tipsTotal,
+        hourlyPay,
+        total: round2(g.owner ? services + tipsTotal : commission + tipsTotal + hourlyPay),
+      };
     });
 
   return { currency: currencySymbol(customer), from, to, groomers };
@@ -181,7 +252,7 @@ export async function groomerEarnings(siteId: string, customer: CustomerConfig, 
   return all.groomers.find((g) => g.staffId === staffId) ?? null;
 }
 
-/* Payroll CSV: one row per visit, then a total per groomer. */
+/* Payroll CSV: one row per visit, then a total per groomer; then the clocked shifts. */
 export function earningsCsv(e: TeamEarnings): string {
   const cell = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
@@ -195,6 +266,18 @@ export function earningsCsv(e: TeamEarnings): string {
     lines.push(
       [`${g.name} total`, "", "", `${g.visits} visit${g.visits === 1 ? "" : "s"}`, "", "", g.services, "", g.owner ? "" : g.commission, g.tips].map(cell).join(",")
     );
+  }
+  const withShifts = e.groomers.filter((g) => g.shifts.length > 0);
+  if (withShifts.length) {
+    lines.push("", ["Groomer", "Clock-in date", "Clock in", "Clock-out date", "Clock out", "Hours", "Hourly rate", "Hourly pay", "Note"].join(","));
+    for (const g of withShifts) {
+      for (const s of g.shifts) {
+        const note = s.open ? "Still clocked in (not counted)" : s.edited ? "Fixed by owner" : "";
+        const hours = s.open ? "" : (s.minutes / 60).toFixed(2);
+        lines.push([g.name, s.date, s.inTime, s.outDate, s.outTime, hours, s.rate, s.pay, note].map(cell).join(","));
+      }
+      lines.push([`${g.name} total`, "", "", "", "", (g.minutes / 60).toFixed(2), "", g.hourlyPay, ""].map(cell).join(","));
+    }
   }
   return lines.join("\n") + "\n";
 }

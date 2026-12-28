@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { StaffDay } from "@/app/lib/staffDay";
 import type { DayVisit } from "@/app/lib/dayPlan";
+import type { ClockStatus } from "@/app/lib/timeClock";
 
 /*
  * A groomer's "My day" (app/lib/staffDay.ts): today and tomorrow, their
@@ -76,6 +77,15 @@ export default function StaffDayClient({ siteId, staffId }: { siteId: string; st
       {loading && !day && <p className="text-sm text-gray-500">Loading…</p>}
       {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
 
+      {day?.timeClock && day.clock && (
+        <ClockCard
+          status={day.clock}
+          siteId={siteId}
+          staffId={staffId}
+          onChange={(clock) => setDay((d) => (d ? { ...d, clock } : d))}
+        />
+      )}
+
       {day?.earnings && (
         <section className="mb-5 rounded-2xl border bg-white p-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">This month so far</h2>
@@ -113,8 +123,6 @@ export default function StaffDayClient({ siteId, staffId }: { siteId: string; st
           )}
         </section>
       ))}
-
-      {/* Clock in / out goes here when it's built (day.timeClock). */}
 
       <p className="mt-8 text-center text-xs text-gray-400">This private link is just for you. Please don&apos;t share it.</p>
     </main>
@@ -168,5 +176,90 @@ function Visit({ v }: { v: DayVisit }) {
         )}
       </div>
     </li>
+  );
+}
+
+const hm = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+
+/* Clock in / out (app/lib/timeClock.ts). Nobody is clocked out automatically; the owner fixes forgotten ones. */
+function ClockCard({
+  status,
+  siteId,
+  staffId,
+  onChange,
+}: {
+  status: ClockStatus;
+  siteId: string;
+  staffId: string;
+  onChange: (next: ClockStatus) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  // When the server worked out these totals (they include the open shift up to then).
+  const [baseAt, setBaseAt] = useState(() => Date.now());
+  useEffect(() => {
+    setBaseAt(Date.now());
+    setNow(Date.now());
+  }, [status]);
+
+  // The running time ticks while clocked in.
+  useEffect(() => {
+    if (!status.open) return;
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [status.open]);
+
+  async function act(action: "in" | "out") {
+    if (action === "out" && !window.confirm("Clock out now?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const k = new URLSearchParams(window.location.search).get("k") ?? "";
+      const res = await fetch("/api/staff-day/clock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ site: siteId, staff: staffId, k, action }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't save. Please try again.");
+      onChange(json.clock as ClockStatus);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Minutes since the server worked out the totals.
+  const extra = status.open ? Math.max(0, Math.floor((now - Math.max(baseAt, Date.parse(status.open.since))) / 60_000)) : 0;
+  const running = status.open ? Math.max(0, Math.floor((now - Date.parse(status.open.since)) / 60_000)) : 0;
+
+  return (
+    <section className={`mb-5 rounded-2xl border p-4 ${status.open ? "border-emerald-300 bg-emerald-50" : "bg-white"}`}>
+      {status.open ? (
+        <>
+          <p className="text-sm font-semibold text-emerald-900">🟢 Clocked in since {clock(status.open.sinceTime)}</p>
+          <p className="mt-1 text-3xl font-bold text-gray-900">{hm(running)}</p>
+        </>
+      ) : (
+        <p className="text-sm font-semibold text-gray-700">You&apos;re not clocked in.</p>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => act(status.open ? "out" : "in")}
+        className={`mt-3 w-full rounded-xl px-4 py-3 text-lg font-bold text-white disabled:opacity-60 ${
+          status.open ? "bg-gray-900 hover:bg-black" : "bg-emerald-600 hover:bg-emerald-700"
+        }`}
+      >
+        {busy ? "Saving…" : status.open ? "Clock out" : "Clock in"}
+      </button>
+      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      <p className="mt-3 text-sm text-gray-600">
+        Today: <strong>{hm(status.todayMinutes + extra)}</strong> · This week: <strong>{hm(status.weekMinutes + extra)}</strong>
+      </p>
+      <p className="mt-1 text-xs text-gray-500">Forgot to clock in or out? Tell the salon owner and they&apos;ll fix it.</p>
+    </section>
   );
 }
