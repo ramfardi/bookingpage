@@ -121,7 +121,7 @@ export function closingMs(
   if (!s?.enabled || !day) return null;
   const blocks = (member?.days ?? s.days)?.[day];
   if (!blocks?.length) return null; // not a working day: the 12 h / overnight checks still apply
-  const end = Math.max(...blocks.map(toMinutes)) + (s.intervalMinutes || 60);
+  const end = Math.max(...blocks.map(toMinutes)) + (s.intervalMinutes > 0 ? s.intervalMinutes : 30); // end of the last open block
   if (end >= 24 * 60) return null;
   return localMs(date, `${pad(end / 60)}:${pad(end % 60)}`, tzOf(customer));
 }

@@ -1,7 +1,8 @@
 import "server-only";
 
-import type { CustomerConfig } from "./customerConfig";
+import type { CustomerConfig, ScheduleDay } from "./customerConfig";
 import { previewImage } from "./customerMetadata";
+import { mobileEnabled } from "./mobileService";
 
 /*
  * schema.org LocalBusiness data for a customer's booking website
@@ -104,6 +105,60 @@ function offers(customer: CustomerConfig) {
     }));
 }
 
+/*
+ * Where the business works: the "Serving" city, plus a mobile groomer's
+ * zone names ("Burnaby", "West Vancouver"). Only the names: never the
+ * groomer's base location.
+ */
+function areaServed(customer: CustomerConfig): string | string[] | undefined {
+  const names = [
+    text(customer.branding?.servingCity),
+    ...(mobileEnabled(customer) ? (customer.mobile?.zones ?? []).map((z) => text(z.name)) : []),
+  ].filter((n): n is string => Boolean(n));
+  const unique = names.filter((n, i) => names.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i).slice(0, 20);
+  return unique.length > 1 ? unique : unique[0];
+}
+
+const DAY_NAMES: Record<ScheduleDay, string> = {
+  Mon: "Monday",
+  Tue: "Tuesday",
+  Wed: "Wednesday",
+  Thu: "Thursday",
+  Fri: "Friday",
+  Sat: "Saturday",
+  Sun: "Sunday",
+};
+
+/*
+ * Opening hours from the weekly booking schedule (shown on /schedule):
+ * each day opens at its first bookable time and closes when the last
+ * time slot ends. Days with the same hours are grouped.
+ */
+function openingHours(customer: CustomerConfig) {
+  const s = customer.schedule;
+  if (!s?.enabled || !s.days) return undefined;
+  const step = s.intervalMinutes > 0 ? s.intervalMinutes : 30; // each open block (bookingSlots)
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+  const byHours = new Map<string, string[]>();
+  for (const day of Object.keys(DAY_NAMES) as ScheduleDay[]) {
+    const times = (s.days[day] ?? []).filter((t) => /^\d{2}:\d{2}$/.test(t)).map(toMin);
+    if (!times.length) continue;
+    const opens = hhmm(Math.min(...times));
+    const closes = hhmm(Math.min(24 * 60 - 1, Math.max(...times) + step));
+    const key = `${opens}-${closes}`;
+    byHours.set(key, [...(byHours.get(key) ?? []), DAY_NAMES[day]]);
+  }
+  if (!byHours.size) return undefined;
+  return [...byHours].map(([key, days]) => ({
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: days,
+    opens: key.slice(0, 5),
+    closes: key.slice(6),
+  }));
+}
+
 export function buildLocalBusinessSchema(
   customer: CustomerConfig,
   hostname: string
@@ -150,7 +205,9 @@ export function buildLocalBusinessSchema(
       addressCountry: text(contact.country),
     },
 
-    areaServed: text(customer.branding?.servingCity),
+    areaServed: areaServed(customer),
+
+    openingHoursSpecification: openingHours(customer),
 
     sameAs: [social.instagram, social.tiktok, social.x, social.linkedin]
       .map(httpUrl)

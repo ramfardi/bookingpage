@@ -15,6 +15,8 @@ import JsonLd from "@/components/JsonLd";
 import { faqItems } from "@/components/pet/FaqSection";
 import { buildLocalBusinessSchema } from "./lib/localBusinessSchema";
 import { getRequestHostname } from "./lib/getHostCustomer";
+import { previewImage } from "./lib/customerMetadata";
+import { clientLanguage, LANGUAGE_INFO } from "./lib/i18n";
 
 export async function generateMetadata() {
   const host =
@@ -230,9 +232,15 @@ if (siteAvailability) {
 }
 
   // CUSTOMER SUBDOMAIN
-  const seo =
-    customer.seo ||
-    generateSeo(customer);
+  // Worked out from the site on every visit (not the copy saved with it),
+  // so improvements to generateSeo reach every site without a re-save.
+  const seo = generateSeo(customer);
+  const origin = `https://${customer.subdomain}.simplebookme.com`;
+  // Link previews (WhatsApp, Facebook, iMessage): the hero photo, else the logo.
+  const image =
+    previewImage(customer.heroImage, origin) ??
+    previewImage(customer.branding?.logoUrl, origin);
+  const lang = clientLanguage(customer);
 
   return {
     title: seo.title,
@@ -246,18 +254,27 @@ if (siteAvailability) {
       follow: true,
     },
 
+    // In full: a partial openGraph / twitter would inherit the
+    // SimpleBookMe card from the root layout.
     openGraph: {
       title: seo.title,
-
       description: seo.description,
-
-      url: `https://${customer.subdomain}.simplebookme.com`,
-
+      url: origin,
       siteName: customer.businessName,
+      type: "website",
+      ...(lang === "en" ? {} : { locale: LANGUAGE_INFO[lang].ogLocale }),
+      ...(image ? { images: [{ url: image, alt: customer.businessName }] } : {}),
+    },
+
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title: seo.title,
+      description: seo.description,
+      ...(image ? { images: [image] } : {}),
     },
 
     alternates: {
-      canonical: `https://${customer.subdomain}.simplebookme.com`,
+      canonical: origin,
     },
   };
 }
