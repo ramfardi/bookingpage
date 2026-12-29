@@ -1,3 +1,4 @@
+import { after } from "next/server";
 export const runtime = "nodejs";
 
 import { petProfileUrl } from "@/app/lib/petProfileLinks";
@@ -590,7 +591,7 @@ const {
 
     // Team (app/lib/staff.ts): the request goes to the chosen groomer, or
     // to one who's free for "anyone available" (picked below).
-    const groomers = await loadGroomers(cleanCustomerKey, customer);
+    const groomers = await loadGroomers(cleanCustomerKey, customer, entitlements);
     const team = hasTeam(groomers);
     let groomer: Groomer | null = team ? groomers.find((g) => g.id === String(staff_id ?? "")) ?? null : null;
     if (groomer && !groomersFor(customer, groomers, cleanService).some((g) => g.id === groomer!.id)) {
@@ -1008,16 +1009,16 @@ if (quota.duplicate) {
        Provider email
     ===================== */
 
-    // New, returning, top-spending client? (never blocks the request)
-    const clientHistory = await clientHistoryFor(cleanCustomerKey, customer, clientEmail).catch((error) => {
-      console.error("Client history lookup failed:", error);
-      return null;
-    });
-
-    // The pet's card: difficulty, usual groom time, health issues.
-    const petCare = cleanPetName
-      ? await petCareFor(cleanCustomerKey, clientEmail, cleanPetName).catch(() => null)
-      : null;
+    // New, returning, top-spending client? And the pet's card: difficulty,
+    // usual groom time, health issues. Looked up at the same time; neither
+    // ever blocks the request.
+    const [clientHistory, petCare] = await Promise.all([
+      clientHistoryFor(cleanCustomerKey, customer, clientEmail).catch((error) => {
+        console.error("Client history lookup failed:", error);
+        return null;
+      }),
+      cleanPetName ? petCareFor(cleanCustomerKey, clientEmail, cleanPetName).catch(() => null) : Promise.resolve(null),
+    ]);
 
     const requestEmail = bookingRequestEmail({
       holdHours: HOLD_HOURS,
@@ -1079,8 +1080,8 @@ from:
       }
     );
 
-    // Email caps: count it (soft cap, admin alert at 80% / 100%).
-    if (!providerEmailError && providerEmailData?.id) await trackEmailUsage(cleanCustomerKey);
+    // Email caps: count it (soft cap, admin alert at 80% / 100%), after answering.
+    if (!providerEmailError && providerEmailData?.id) after(() => trackEmailUsage(cleanCustomerKey));
 
     if (
       providerEmailError ||
@@ -1131,17 +1132,22 @@ from:
       providerEmailData.id
     );
 	
-	quotaFinalized =
-  await finalizeEmailBatch({
-    batchId: reservedBatchId,
-    unitsSent: 1,
-    resendEmailIds,
-    errorMessage: null,
-  });
+    // The email went out: close the quota reservation after answering the client.
+    quotaFinalized = true;
+    const batchId = reservedBatchId;
+    const sentIds = [...resendEmailIds];
+    after(async () => {
+      await finalizeEmailBatch({
+        batchId,
+        unitsSent: 1,
+        resendEmailIds: sentIds,
+        errorMessage: null,
+      }).catch((e) => console.error("Finalizing the email quota failed:", e));
+    });
 
-return Response.json({
-  success: true,
-});
+    return Response.json({
+      success: true,
+    });
 
 
   } catch (err) {

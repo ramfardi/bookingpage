@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { adminKeyDebug, adminKeyOk } from "@/app/lib/adminKey";
+import { adminKeyOk } from "@/app/lib/adminKey";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { monthlyCap } from "@/app/lib/sms";
@@ -25,10 +25,8 @@ export const metadata: Metadata = { title: "Text costs", robots: { index: false,
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string; debug?: string }> }) {
-  const { key = "", month: monthParam, debug } = await searchParams;
-  // TEMPORARY: ?debug=1 says why a key isn't accepted (app/lib/adminKey.ts).
-  if (debug === "1") return <main className="p-6 text-sm">{adminKeyDebug(key)}</main>;
+export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string }> }) {
+  const { key = "", month: monthParam } = await searchParams;
   if (!adminKeyOk(key)) notFound();
 
   const now = new Date();

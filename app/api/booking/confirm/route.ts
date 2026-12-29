@@ -1,3 +1,4 @@
+import { after } from "next/server";
 export const runtime = "nodejs";
 
 import { petProfileUrl } from "@/app/lib/petProfileLinks";
@@ -1027,372 +1028,224 @@ const rescheduleUrl =
       petProfileUrl: petSite ? petProfileUrl({ siteId: cleanSiteId, eventUID: cleanEventUID, groomer: true }) : null,
     });
 
-    const {
-      data: clientEmailData,
-      error: clientEmailError,
-    } = await resend.emails.send(
-      {
-from:
-  `${senderName} <booking@simplebookme.com>`,
+    // Both confirmation emails at the same time (each is a call to Resend).
+    const [clientResult, providerResult] = await Promise.all([
+      resend.emails.send(
+        {
+          from: `${senderName} <booking@simplebookme.com>`,
+          to: clientEmail,
+          replyTo: customer.email?.replyTo?.trim() || providerEmail,
+          subject: clientConfirmation.subject,
+          html: clientConfirmation.html,
+          text: clientConfirmation.text,
+          tags: [{ name: "category", value: "booking_confirmation" }],
+        },
+        {
+          idempotencyKey: ["booking-confirmation-client", cleanEventUID, cleanDate, cleanTime].join("/").slice(0, 256),
+        }
+      ),
+      resend.emails.send(
+        {
+          from: `${senderName} <booking@simplebookme.com>`,
+          to: providerEmail,
+          replyTo: clientEmail,
+          subject: businessConfirmation.subject,
+          html: businessConfirmation.html,
+          text: businessConfirmation.text,
+          attachments: [attachment],
+          tags: [{ name: "category", value: "booking_confirmation_business" }],
+        },
+        {
+          idempotencyKey: ["booking-confirmation-provider", cleanEventUID, cleanDate, cleanTime].join("/").slice(0, 256),
+        }
+      ),
+    ]);
 
-        to: clientEmail,
+    const clientSent = !clientResult.error && Boolean(clientResult.data?.id);
+    const providerSent = !providerResult.error && Boolean(providerResult.data?.id);
+    if (clientSent) resendEmailIds.push(clientResult.data!.id);
+    if (providerSent) resendEmailIds.push(providerResult.data!.id);
+    successfullySentUnits = resendEmailIds.length;
 
-        replyTo:
-          customer.email?.replyTo?.trim() ||
-          providerEmail,
-
-        subject: clientConfirmation.subject,
-
-        html: clientConfirmation.html,
-
-        text: clientConfirmation.text,
-
-        tags: [{ name: "category", value: "booking_confirmation" }],
-      },
-      {
-        idempotencyKey:
-          [
-            "booking-confirmation-client",
-            cleanEventUID,
-            cleanDate,
-            cleanTime,
-          ]
-            .join("/")
-            .slice(0, 256),
-      }
-    );
-
-    // Email caps: count it (soft cap, admin alert at 80% / 100%).
-    if (!clientEmailError && clientEmailData?.id) await trackEmailUsage(cleanSiteId);
-
-    if (
-      clientEmailError ||
-      !clientEmailData?.id
-    ) {
-      const clientErrorMessage =
-        clientEmailError?.message ??
-        "Resend did not return a client confirmation email ID.";
-
-      console.error(
-        "Confirmed client email error:",
-        clientEmailError ??
-          clientErrorMessage
-      );
-
-      /*
-       * Neither email succeeded.
-       * Return both reserved units.
-       */
-      quotaFinalized =
-        await finalizeEmailBatch({
-          batchId:
-            reservedBatchId,
-
-          unitsSent: 0,
-
-          resendEmailIds: [],
-
-          errorMessage:
-            clientErrorMessage,
-        });
-
-      return createMessageResponse({
-        title:
-          "Client confirmation could not be sent",
-
-        message:
-          "The appointment email could not be sent to the client. Please contact the client directly.",
-
-        status: 500,
-
-        detail:
-          `Client email: ${clientEmail}`,
-      });
+    // Email caps: count them (soft cap, admin alert at 80% / 100%), after answering.
+    if (successfullySentUnits) {
+      const units = successfullySentUnits;
+      after(() => trackEmailUsage(cleanSiteId, units));
     }
 
-    successfullySentUnits = 1;
+    if (!clientSent) {
+      const clientErrorMessage = clientResult.error?.message ?? "Resend did not return a client confirmation email ID.";
+      console.error("Confirmed client email error:", clientResult.error ?? clientErrorMessage);
 
-    resendEmailIds.push(
-      clientEmailData.id
-    );
-
-    /* =====================
-       Email → provider
-    ===================== */
-
-    const {
-      data: providerEmailData,
-      error: providerEmailError,
-    } = await resend.emails.send(
-      {
-from:
-  `${senderName} <booking@simplebookme.com>`,
-
-        to: providerEmail,
-
-        replyTo: clientEmail,
-
-        subject: businessConfirmation.subject,
-
-        html: businessConfirmation.html,
-
-        text: businessConfirmation.text,
-
-        attachments: [attachment],
-
-        tags: [{ name: "category", value: "booking_confirmation_business" }],
-      },
-      {
-        idempotencyKey:
-          [
-            "booking-confirmation-provider",
-            cleanEventUID,
-            cleanDate,
-            cleanTime,
-          ]
-            .join("/")
-            .slice(0, 256),
-      }
-    );
-
-    if (!providerEmailError && providerEmailData?.id) await trackEmailUsage(cleanSiteId);
-
-    if (
-      providerEmailError ||
-      !providerEmailData?.id
-    ) {
-      const providerErrorMessage =
-        providerEmailError?.message ??
-        "Resend did not return a provider confirmation email ID.";
-
-      console.error(
-        "Confirmed provider email error:",
-        providerEmailError ??
-          providerErrorMessage
-      );
-
-      /*
-       * Client email succeeded: keep one unit.
-       * Provider email failed: release one unit.
-       */
-      quotaFinalized =
-        await finalizeEmailBatch({
-          batchId:
-            reservedBatchId,
-
-          unitsSent: 1,
-
-          resendEmailIds,
-
-          errorMessage:
-            providerErrorMessage,
-        });
-
-      return createMessageResponse({
-        title:
-          "Appointment confirmed",
-
-message:
-  "The confirmation email was sent to the client, but the business copy could not be delivered.",
-
-        status: 200,
-
-        detail:
-          `Client email: ${clientEmail}`,
-      });
-    }
-
-    successfullySentUnits = 2;
-
-    resendEmailIds.push(
-      providerEmailData.id
-    );
-
-    /* =====================
-       Both emails succeeded
-    ===================== */
-
-    quotaFinalized =
-      await finalizeEmailBatch({
-        batchId:
-          reservedBatchId,
-
-        unitsSent:
-          requiredEmailUnits,
-
+      quotaFinalized = await finalizeEmailBatch({
+        batchId: reservedBatchId,
+        unitsSent: successfullySentUnits,
         resendEmailIds,
-
-        errorMessage: null,
+        errorMessage: clientErrorMessage,
       });
-	  
-	  /* =====================================================
-   AUTOMATIC REMINDER + REVIEW EMAILS
-===================================================== */
 
-try {
-  await syncConfirmedAppointment({
-    eventUID:
-      String(
-        data.eventUID
-      ),
+      return createMessageResponse({
+        title: "Client confirmation could not be sent",
+        message: "The appointment email could not be sent to the client. Please contact the client directly.",
+        status: 500,
+        detail: `Client email: ${clientEmail}`,
+      });
+    }
 
-    siteId:
-      String(
-        data.siteId
-      ),
+    const providerErrorMessage = providerSent
+      ? null
+      : providerResult.error?.message ?? "Resend did not return a provider confirmation email ID.";
+    if (!providerSent) console.error("Confirmed provider email error:", providerResult.error ?? providerErrorMessage);
 
-    customerEmail:
-      String(
-        data.customer_email
-      ).trim(),
-
-    customerName:
-      String(
-        data.customer_name ||
-        ""
-      )
-        .trim()
-        .slice(
-          0,
-          100
-        ),
-
-    service:
-      String(
-        data.service
-      ).trim(),
-
-    appointmentDate:
-      appointmentDate,
-
-    appointmentTime:
-      appointmentTime,
-
-    appointmentAt:
-      normalizedAppointmentAt,
-
-    // Review request goes out 1 hour after this service ends.
-    durationMinutes,
-
-    // Mobile service: drive-time buffer + "time to leave" email.
-    travel,
-  });
-} catch (
-  automationError
-) {
-  /*
-   * Do NOT undo a valid appointment confirmation
-   * just because reminder automation had a problem.
-   */
-  console.error(
-    "Appointment automation setup failed:",
-    automationError
-  );
-}
-
-/* Team: the groomer the visit is with (supabase/staff.sql; never blocks the confirmation). */
-if (team) {
-  const { error: staffError } = await getDb()
-    .from("booking_appointments")
-    .update({ staff_id: staffColumn(groomer?.id) })
-    .eq("event_uid", String(data.eventUID))
-    .eq("site_id", String(data.siteId));
-  if (staffError) console.error("Saving the groomer failed:", staffError.message);
-}
-
-/* It's a real appointment now: the request's hold is no longer needed. */
-await releaseHold(String(data.eventUID)).catch(() => {});
-
-/* Shop items on the appointment (supabase/shop.sql; never blocks the confirmation). */
-{
-  const items = cleanLines(data.shop_items);
-  if (items.length) {
-    const { error: shopError } = await getDb()
-      .from("booking_appointments")
-      .update({ shop_items: items })
-      .eq("event_uid", String(data.eventUID))
-      .eq("site_id", String(data.siteId));
-    if (shopError) console.error("Saving shop items failed:", shopError.message);
-  }
-}
-
-/* =====================================================
-   PET GROOMING REBOOK REMINDER (only if the site has it on)
-===================================================== */
-
-try {
-  await syncRebookReminder({
-    eventUID: String(data.eventUID),
-    siteId: String(data.siteId),
-    customerEmail: String(data.customer_email).trim(),
-    customerName: String(data.customer_name || "").trim().slice(0, 100),
-    petName: String(data.pet_name || "").trim().slice(0, 50),
-    service: String(data.service).trim(),
-    appointmentAt: normalizedAppointmentAt,
-  });
-} catch (rebookError) {
-  // Never undo a valid confirmation because of the rebook reminder.
-  console.error("Rebook reminder setup failed:", rebookError);
-}
-
-/* Client profile: pet name on the visit, pet added to the client (best-effort). */
-try {
-  await recordAppointmentPet({
-    siteId: String(data.siteId),
-    eventUID: String(data.eventUID),
-    clientEmail: String(data.customer_email).trim(),
-    petName: String(data.pet_name || ""),
-    petType: cleanPetType(data.pet_type),
-  });
-  // Shared pet profile: the booking answers go onto it, and a first-time
-  // pet's owner is asked to fill in the rest (vaccines, vet, health...).
-  try {
-  const intake = cleanAnswers(data.pet_intake);
-  await applyIntakeToPet(String(data.siteId), String(data.customer_email).trim(), String(data.pet_name || ""), intake);
-  if (data.first_visit === true && customer.templateId === "pet") {
-    await sendPetProfileRequest({
-      siteId: String(data.siteId),
-      customer,
-      eventUID: String(data.eventUID),
-      clientEmail: String(data.customer_email).trim(),
-      clientName: String(data.customer_name || "").trim() || undefined,
-      petName: String(data.pet_name || ""),
-      prefilled: Boolean(intake),
+    quotaFinalized = await finalizeEmailBatch({
+      batchId: reservedBatchId,
+      unitsSent: successfullySentUnits,
+      resendEmailIds,
+      errorMessage: providerErrorMessage,
     });
-  }
-  } catch (profileError) {
-    console.error("Pet profile setup failed:", profileError);
-  }
-  await recordAgreement({
-    siteId: String(data.siteId),
-    eventUID: String(data.eventUID),
-    agreement: data.agreement,
-  });
-  await recordClientPhone({
-    siteId: String(data.siteId),
-    eventUID: String(data.eventUID),
-    clientEmail: String(data.customer_email).trim(),
-    clientName: String(data.customer_name || ""),
-    phone: data.customer_phone,
-    smsConsent: data.sms_consent === true,
-  });
-} catch (clientError) {
-  console.error("Client profile update failed:", clientError);
-}
 
-// Automatic text reminder (Pro, when switched on): schedule, or move it
-// after a reschedule. Never blocks the confirmation.
-await ensureSmsReminderFor(String(data.siteId), String(data.eventUID)).catch((smsError) =>
-  console.error("Text reminder scheduling failed:", smsError)
-);
+    /* =====================================================
+       SAVE THE APPOINTMENT (before answering: its time is blocked from now on)
+    ===================================================== */
+
+    let scheduleEmails: (() => Promise<void>) | undefined;
+    try {
+      scheduleEmails = await syncConfirmedAppointment(
+        {
+          eventUID: String(data.eventUID),
+          siteId: String(data.siteId),
+          customerEmail: String(data.customer_email).trim(),
+          customerName: String(data.customer_name || "").trim().slice(0, 100),
+          service: String(data.service).trim(),
+          appointmentDate,
+          appointmentTime,
+          appointmentAt: normalizedAppointmentAt,
+          // Review request goes out 1 hour after this service ends.
+          durationMinutes,
+          // Mobile service: drive-time buffer + "time to leave" email.
+          travel,
+        },
+        { defer: true }
+      );
+    } catch (automationError) {
+      /*
+       * Do NOT undo a valid appointment confirmation
+       * just because saving / automation had a problem.
+       */
+      console.error("Appointment automation setup failed:", automationError);
+    }
+
+    // The groomer (teams) and shop items on the appointment, then the request's hold is no longer needed.
+    const shopItems = cleanLines(data.shop_items);
+    await Promise.all([
+      team
+        ? getDb()
+            .from("booking_appointments")
+            .update({ staff_id: staffColumn(groomer?.id) })
+            .eq("event_uid", String(data.eventUID))
+            .eq("site_id", String(data.siteId))
+            .then(({ error }) => {
+              if (error) console.error("Saving the groomer failed:", error.message);
+            })
+        : null,
+      shopItems.length
+        ? getDb()
+            .from("booking_appointments")
+            .update({ shop_items: shopItems })
+            .eq("event_uid", String(data.eventUID))
+            .eq("site_id", String(data.siteId))
+            .then(({ error }) => {
+              if (error) console.error("Saving shop items failed:", error.message);
+            })
+        : null,
+      releaseHold(String(data.eventUID)).catch(() => {}),
+    ]);
+
+    /* =====================================================
+       AFTER ANSWERING: reminder / review / invoice emails, rebook reminder,
+       client and pet profile, text reminder. None of it can undo the
+       confirmation, and the groomer doesn't wait for it.
+    ===================================================== */
+
+    after(async () => {
+      if (scheduleEmails) {
+        await scheduleEmails().catch((e) => console.error("Appointment email scheduling failed:", e));
+      }
+
+      await syncRebookReminder({
+        eventUID: String(data.eventUID),
+        siteId: String(data.siteId),
+        customerEmail: String(data.customer_email).trim(),
+        customerName: String(data.customer_name || "").trim().slice(0, 100),
+        petName: String(data.pet_name || "").trim().slice(0, 50),
+        service: String(data.service).trim(),
+        appointmentAt: normalizedAppointmentAt,
+      }).catch((rebookError) => console.error("Rebook reminder setup failed:", rebookError));
+
+      /* Client profile: pet name on the visit, pet added to the client (best-effort). */
+      try {
+        await recordAppointmentPet({
+          siteId: String(data.siteId),
+          eventUID: String(data.eventUID),
+          clientEmail: String(data.customer_email).trim(),
+          petName: String(data.pet_name || ""),
+          petType: cleanPetType(data.pet_type),
+        });
+        // Shared pet profile: the booking answers go onto it, and a first-time
+        // pet's owner is asked to fill in the rest (vaccines, vet, health...).
+        try {
+          const intake = cleanAnswers(data.pet_intake);
+          await applyIntakeToPet(String(data.siteId), String(data.customer_email).trim(), String(data.pet_name || ""), intake);
+          if (data.first_visit === true && customer.templateId === "pet") {
+            await sendPetProfileRequest({
+              siteId: String(data.siteId),
+              customer,
+              eventUID: String(data.eventUID),
+              clientEmail: String(data.customer_email).trim(),
+              clientName: String(data.customer_name || "").trim() || undefined,
+              petName: String(data.pet_name || ""),
+              prefilled: Boolean(intake),
+            });
+          }
+        } catch (profileError) {
+          console.error("Pet profile setup failed:", profileError);
+        }
+        await recordAgreement({
+          siteId: String(data.siteId),
+          eventUID: String(data.eventUID),
+          agreement: data.agreement,
+        });
+        await recordClientPhone({
+          siteId: String(data.siteId),
+          eventUID: String(data.eventUID),
+          clientEmail: String(data.customer_email).trim(),
+          clientName: String(data.customer_name || ""),
+          phone: data.customer_phone,
+          smsConsent: data.sms_consent === true,
+        });
+      } catch (clientError) {
+        console.error("Client profile update failed:", clientError);
+      }
+
+      // Automatic text reminder (Pro, when switched on): schedule, or move it
+      // after a reschedule.
+      await ensureSmsReminderFor(String(data.siteId), String(data.eventUID)).catch((smsError) =>
+        console.error("Text reminder scheduling failed:", smsError)
+      );
+    });
+
+    if (!providerSent) {
+      return createMessageResponse({
+        title: "Appointment confirmed",
+        message: "The confirmation email was sent to the client, but the business copy could not be delivered.",
+        status: 200,
+        detail: `Client email: ${clientEmail}`,
+      });
+    }
 
     return createMessageResponse({
-      title:
-        "Appointment confirmed",
-
-      message:
-        "The client and business confirmation emails were sent successfully. You may close this tab.",
-
+      title: "Appointment confirmed",
+      message: "The client and business confirmation emails were sent successfully. You may close this tab.",
       status: 200,
     });
   } catch (err) {

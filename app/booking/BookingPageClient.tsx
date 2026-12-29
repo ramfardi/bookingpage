@@ -32,6 +32,9 @@ import { clientLanguage, pick } from "@/app/lib/i18n";
 import { booking } from "@/app/lib/i18n/text/booking";
 import type { IntakeAnswers } from "@/app/lib/serviceRules";
 
+/* Something to fix before sending: the text, and the field it's about (name, or null). */
+type FormIssue = { text: string; target: string | null };
+
 type DirectBusinessContact = {
   businessName: string | null;
   phone: string | null;
@@ -50,6 +53,10 @@ export default function BookingPage(props: HostConfigProps) {
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [savingCard, setSavingCard] = useState(false);
   const [loading, setLoading] = useState(false);
+  // What to fix before the booking can be sent (shown above the button).
+  const [issues, setIssues] = useState<FormIssue[]>([]);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const issuesRef = useRef<HTMLDivElement | null>(null);
 
 
   /*
@@ -244,18 +251,122 @@ useEffect(() => {
     keepInUrl(selectedService, next);
   }
 
+  /*
+   * What to fix before sending, in plain words (the browser's own bubbles
+   * point at hidden fields, e.g. the chosen time). Each item jumps to its
+   * field; the fields get a red outline (aria-invalid).
+   */
+  function fieldIssues(form: HTMLFormElement): FormIssue[] {
+    const out: FormIssue[] = [];
+    const seen = new Set<string>();
+    for (const node of Array.from(form.elements)) {
+      const el = node as HTMLInputElement;
+      if (!el.name || !el.validity || el.validity.valid || seen.has(el.name)) continue;
+      seen.add(el.name);
+      const own = el.validity.customError ? el.validationMessage : "";
+      const text =
+        el.name === "service"
+          ? bx.fixService
+          : el.name === "client_location"
+            ? own || bx.fixLocation
+            : el.name === "preferred_date"
+              ? bx.fixDate
+              : el.name === "preferred_time"
+                ? bx.fixTime
+                : el.name === "email"
+                  ? el.validity.typeMismatch
+                    ? bx.fixEmailFormat
+                    : bx.fixEmail
+                  : el.name === "agreement"
+                    ? bx.fixAgreement
+                    : own || bx.fixField;
+      out.push({ text, target: el.name });
+    }
+    // The chosen time is a read-only field, which the browser never checks.
+    const date = form.elements.namedItem("preferred_date") as HTMLInputElement | null;
+    const time = form.elements.namedItem("preferred_time") as HTMLInputElement | null;
+    if (date?.value && !time?.value && !seen.has("preferred_time")) {
+      const at = out.findIndex((i) => i.target === "preferred_date");
+      out.splice(at >= 0 ? at + 1 : out.length, 0, { text: bx.fixTime, target: "preferred_time" });
+    }
+    return out;
+  }
+
+  function markInvalid(form: HTMLFormElement, list: FormIssue[]) {
+    const names = new Set(list.map((i) => i.target));
+    for (const node of Array.from(form.elements)) {
+      const el = node as HTMLElement & { name?: string };
+      if (!el.name) continue;
+      if (names.has(el.name)) el.setAttribute("aria-invalid", "true");
+      else el.removeAttribute("aria-invalid");
+    }
+    // The time is chosen with buttons: outline them instead of the hidden field.
+    const slots = form.querySelector('[role="radiogroup"]');
+    if (slots) {
+      if (names.has("preferred_time")) slots.setAttribute("aria-invalid", "true");
+      else slots.removeAttribute("aria-invalid");
+    }
+  }
+
+  /* Scroll to a field (and focus it, when it's one the client types in). */
+  function goToField(target: string | null) {
+    const form = formRef.current;
+    if (!form || !target) {
+      issuesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    let el: HTMLElement | null = null;
+    if (target === "preferred_time") {
+      el = form.querySelector<HTMLElement>('[role="radiogroup"] button:not([disabled])') ?? form.querySelector<HTMLElement>('input[name="preferred_date"]');
+    } else if (target === "staff") {
+      el = form.querySelector<HTMLElement>('[data-field="groomer"]');
+    } else {
+      const named = form.elements.namedItem(target);
+      el = (named instanceof RadioNodeList ? (named[0] as HTMLElement) : (named as HTMLElement | null)) ?? null;
+    }
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (typeof el.focus === "function" && !el.classList.contains("sr-only")) el.focus({ preventScroll: true });
+  }
+
+  function showIssues(list: FormIssue[]) {
+    setIssues(list);
+    if (formRef.current) markInvalid(formRef.current, list);
+    goToField(list[0]?.target ?? null);
+  }
+
+  // While the list is showing, update it as the client fixes things.
+  function recheck() {
+    if (!issues.length || !formRef.current) return;
+    const list = fieldIssues(formRef.current);
+    setIssues(list);
+    markInvalid(formRef.current, list);
+  }
+
   async function handleSubmit(
     e: React.FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
 
-    if (!siteKey || !selectedService) {
+    if (!siteKey) {
       return;
     }
 
+const form = e.currentTarget;
+
+    const problems = [
+      ...(selectedService ? [] : [{ text: bx.fixService, target: null }]),
+      ...fieldIssues(form),
+    ];
+    if (problems.length) {
+      showIssues(problems);
+      return;
+    }
+    setIssues([]);
+    markInvalid(form, []);
+
     setLoading(true);
 
-const form = e.currentTarget;
 const formData = new FormData(form);
 
 const preferredDate =
@@ -279,7 +390,7 @@ if (!businessTimeZone) {
   );
 
   if (Number.isNaN(appointmentDate.getTime())) {
-    alert(bx.invalidTime);
+    showIssues([{ text: bx.invalidTime, target: "preferred_time" }]);
     setLoading(false);
     return;
   }
@@ -443,6 +554,32 @@ appointment_at: appointmentAt,
       }
 
       /* =====================
+         A field the server didn't accept: say which one
+      ===================== */
+
+      if (!res.ok) {
+        const byCode: Record<string, [string, string]> = {
+          AGREEMENT_REQUIRED: ["agreement", bx.fixAgreement],
+          LOCATION_NOT_FOUND: ["client_location", bx.fixLocation],
+          OUT_OF_RANGE: ["client_location", bx.fixLocation],
+          NOT_ZONE_DAY: ["preferred_date", bx.fixDate],
+          OUTSIDE_SCHEDULE: ["preferred_time", bx.fixTime],
+          SLOT_TAKEN: ["preferred_time", bx.fixTime],
+          STAFF_SERVICE: ["staff", bx.fixGroomer],
+        };
+        const hit =
+          (result?.code && byCode[result.code]) ||
+          (/email/i.test(String(result?.error ?? "")) ? (["email", bx.fixEmailFormat] as [string, string]) : null) ||
+          (/date|time/i.test(String(result?.error ?? "")) ? (["preferred_time", bx.fixTime] as [string, string]) : null);
+        if (hit) {
+          showIssues([{ text: serverText(result?.error) || hit[1], target: hit[0] }]);
+          // The time may have just been booked: reload the open times.
+          if (hit[0] === "preferred_time" || hit[0] === "preferred_date") setSlotRefresh((n) => n + 1);
+          return;
+        }
+      }
+
+      /* =====================
          Other API error
       ===================== */
 
@@ -464,11 +601,7 @@ appointment_at: appointmentAt,
         error
       );
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : bx.somethingWrong
-      );
+      showIssues([{ text: error instanceof Error && error.message ? error.message : bx.somethingWrong, target: null }]);
 
       // The time may have just been booked: reload the open times.
       setSlotRefresh((n) => n + 1);
@@ -657,8 +790,14 @@ appointment_at: appointmentAt,
           />
         ) : (
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
-          className="mt-8 space-y-4"
+          onChange={recheck}
+          onInput={recheck}
+          onClick={() => issues.length && setTimeout(recheck, 0)}
+          // Our own list of what to fix instead of the browser's bubbles.
+          noValidate
+          className="mt-8 space-y-4 [&_[aria-invalid=true]]:border-red-500 [&_[aria-invalid=true]]:ring-2 [&_[aria-invalid=true]]:ring-red-200"
         >
           {/* Honeypot */}
           <input
@@ -807,13 +946,15 @@ appointment_at: appointmentAt,
           )}
           {/* Team: choose a groomer (or anyone available) */}
           {showGroomers && selectedService && (
-            <GroomerPicker
-              groomers={groomers}
-              available={groomersForService}
-              value={staffChoice}
-              onChange={chooseGroomer}
-              lang={lang}
-            />
+            <div data-field="groomer">
+              <GroomerPicker
+                groomers={groomers}
+                available={groomersForService}
+                value={staffChoice}
+                onChange={chooseGroomer}
+                lang={lang}
+              />
+            </div>
           )}
           {/* Date + open times (booked times are blocked) */}
           {(!isPet || selectedService) && (
@@ -912,6 +1053,26 @@ appointment_at: appointmentAt,
             placeholder={bx.message}
             className="w-full border rounded-xl p-3 resize-y"
           />
+
+          {issues.length > 0 && (
+            <div ref={issuesRef} role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 p-4 text-sm text-red-900">
+              <p className="font-semibold">{bx.fixTitle}</p>
+              <ul className="mt-2 space-y-1.5">
+                {issues.map((issue, i) => (
+                  <li key={`${issue.target}-${i}`} className="flex gap-2">
+                    <span aria-hidden="true">⚠️</span>
+                    {issue.target ? (
+                      <button type="button" onClick={() => goToField(issue.target)} className="text-start font-medium underline decoration-red-300 underline-offset-2 hover:decoration-red-700">
+                        {issue.text}
+                      </button>
+                    ) : (
+                      <span className="font-medium">{issue.text}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <button
             type="submit"

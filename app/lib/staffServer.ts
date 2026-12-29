@@ -9,9 +9,10 @@ import { bookableGroomers, staffOffered, visibleMembers, type Groomer } from "@/
  * plus the groomers its plan has seats for. Skips the plan lookup when
  * there's no team.
  */
-export async function loadGroomers(siteId: string, customer: CustomerConfig): Promise<Groomer[]> {
+// entitlements: pass them when the caller already has them (saves two queries).
+export async function loadGroomers(siteId: string, customer: CustomerConfig, entitlements?: { staffSeats: number }): Promise<Groomer[]> {
   if (!staffOffered() || customer.templateId !== "pet" || !visibleMembers(customer).length) {
     return bookableGroomers(customer, 0);
   }
-  return bookableGroomers(customer, (await getEntitlements(siteId, customer)).staffSeats);
+  return bookableGroomers(customer, (entitlements ?? (await getEntitlements(siteId, customer))).staffSeats);
 }

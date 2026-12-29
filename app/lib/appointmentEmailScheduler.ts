@@ -1393,8 +1393,9 @@ function localParts(row: AppointmentAutomationRow, customer: CustomerConfig) {
 
 export async function syncConfirmedAppointment(
   input:
-    ConfirmedAppointmentInput
-) {
+    ConfirmedAppointmentInput,
+  opts?: { defer?: boolean }
+): Promise<(() => Promise<void>) | undefined> {
   const appointmentAt =
     new Date(
       input.appointmentAt
@@ -1688,14 +1689,18 @@ export async function syncConfirmedAppointment(
   }
 
 
-  await syncInvoiceSchedule(row, existing ?? null, Boolean(appointmentChanged), durationMinutes);
-
   /*
    * Schedule immediately if inside Resend's window.
    *
    * Otherwise daily cron will pick it up later.
    */
-  await ensureAppointmentEmails(
-    row
-  );
+  const scheduleEmails = async () => {
+    await syncInvoiceSchedule(row, existing ?? null, Boolean(appointmentChanged), durationMinutes);
+    await ensureAppointmentEmails(row);
+  };
+
+  // opts.defer: the appointment is saved; the caller schedules its emails
+  // later (e.g. after answering the groomer, so Confirm feels instant).
+  if (opts?.defer) return scheduleEmails;
+  await scheduleEmails();
 }

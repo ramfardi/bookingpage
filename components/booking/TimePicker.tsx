@@ -196,7 +196,7 @@ export default function TimePicker({
           />
 
           {data.slots.some((s) => s.available) ? (
-            <div role="radiogroup" aria-label={tx.availableTimes} className="grid grid-cols-3 gap-2">
+            <div role="radiogroup" aria-label={tx.availableTimes} className="grid grid-cols-3 gap-2 rounded-xl">
               {data.slots.map((slot) => (
                 <button
                   key={slot.time}
