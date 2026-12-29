@@ -170,7 +170,7 @@ export default function BookingPage() {
           </p>
         )}
 
-        <MobileBanner customer={customerConfig} />
+        <MobileBanner customer={customerConfig} service={selectedService} />
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-4">
           <input

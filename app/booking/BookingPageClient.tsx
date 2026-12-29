@@ -784,7 +784,7 @@ appointment_at: appointmentAt,
           />
         )}
 
-        <MobileBanner customer={customerConfig} />
+        <MobileBanner customer={customerConfig} service={selectedService} />
 
         {/* Pet grooming: first groom? (new pets answer the Service rules questions). */}
         {isPet && selectedService && !petCheck.done ? (

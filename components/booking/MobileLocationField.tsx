@@ -16,15 +16,21 @@ import {
   isMobileService,
   mobileEnabled,
   pinnedPoint,
+  visitOptions,
   type ZoneMatch,
 } from "@/app/lib/mobileService";
 
 /* What the booking form learns from the client's address. */
 export type ClientLocation = { zone: ZoneMatch | null; point: { lat: number; lon: number } | null };
 
-/* Top of the booking form: tells clients the business comes to them. */
-export function MobileBanner({ customer }: { customer: CustomerConfig }) {
+/*
+ * Top of the booking form: tells clients the business comes to them.
+ * Only when the chosen service(s) can be done at the client's place
+ * (home only, or home or salon). Salon-only services: nothing.
+ */
+export function MobileBanner({ customer, service }: { customer: CustomerConfig; service?: string | null }) {
   if (!mobileEnabled(customer)) return null;
+  if (service?.trim() && !visitOptions(customer, service).mobile) return null;
   const all = allServicesMobile(customer);
   const tx = pick(booking, customer);
   return (
