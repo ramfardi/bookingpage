@@ -102,7 +102,7 @@ export async function cancelDeletion(siteId: string): Promise<boolean> {
 
 /* Photos in our "gallery" bucket that this site's data points to. */
 const STORAGE_PATH = /\/storage\/v1\/object\/public\/gallery\/([A-Za-z0-9_\-/.]+)/g;
-function storagePaths(...values: unknown[]): string[] {
+export function storagePaths(...values: unknown[]): string[] {
   const out = new Set<string>();
   for (const v of values) for (const m of JSON.stringify(v ?? null).matchAll(STORAGE_PATH)) out.add(m[1]);
   return [...out];
