@@ -219,6 +219,7 @@ const {
   agreement,
   agreement_version,
   client_location,
+  visit_mode,
   company,
   shop_items,
   pet_intake,
@@ -548,7 +549,8 @@ const {
      */
     let travel: BookingTravel | null = null;
 
-    if (isMobileService(customer, cleanService)) {
+    // Home visit or salon: the service decides, or the client when it can be either.
+    if (isMobileService(customer, cleanService, visit_mode === "salon" ? "salon" : "mobile")) {
       const lookup = await lookupTravel(cleanCustomerKey, customer, String(client_location ?? ""));
 
       if (lookup.status === "not_found") {

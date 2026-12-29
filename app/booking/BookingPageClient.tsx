@@ -17,7 +17,7 @@ import MobileLocationField, {
   serviceOptionLabel,
   type ClientLocation,
 } from "@/components/booking/MobileLocationField";
-import { isMobileService, mobileEnabled } from "@/app/lib/mobileService";
+import { clientChoosesVisit, isMobileService, mobileEnabled, type VisitChoice } from "@/app/lib/mobileService";
 import { joinCombo, selectedFromParam } from "@/app/lib/serviceCombo";
 import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
@@ -53,6 +53,8 @@ export default function BookingPage(props: HostConfigProps) {
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [savingCard, setSavingCard] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Service done at home or at the salon: the client's choice (home by default).
+  const [visitChoice, setVisitChoice] = useState<VisitChoice>("mobile");
   // What to fix before the booking can be sent (shown above the button).
   const [issues, setIssues] = useState<FormIssue[]>([]);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -404,6 +406,9 @@ if (!businessTimeZone) {
 
 const payload = {
   customerKey: siteKey,
+
+  // Home visit or at the salon (the server checks the service allows it).
+  visit_mode: isMobileService(customerConfig, selectedService, visitChoice) ? "mobile" : "salon",
 
   service:
     selectedService,
@@ -936,13 +941,50 @@ appointment_at: appointmentAt,
 			  </p>
 			)}
           {/* Mobile service: where to go (travel fee + drive time) */}
-          {mobileEnabled(customerConfig) && (
+          {/* The service can be done at home or at the salon: the client chooses. */}
+          {clientChoosesVisit(customerConfig, selectedService) && (
+            <fieldset className="rounded-xl border border-gray-200 p-3">
+              <legend className="px-1 text-sm font-semibold text-gray-800">{bx.visitQuestion}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["mobile", "salon"] as const).map((v) => (
+                  <label
+                    key={v}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm ${visitChoice === v ? "border-indigo-600 bg-indigo-50 font-semibold text-indigo-900" : "border-gray-200"}`}
+                  >
+                    <input type="radio" name="visit_choice" checked={visitChoice === v} onChange={() => setVisitChoice(v)} />
+                    {v === "mobile" ? bx.visitHome : bx.visitSalon}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {/* Only when this visit is at the client's place (salon visits: no location). */}
+          {isMobileService(customerConfig, selectedService, visitChoice) && (
             <MobileLocationField
               siteId={siteKey || null}
               customer={customerConfig}
               onDriveMinutes={setDriveMinutes}
               onLocation={setClientLocation}
             />
+          )}
+          {/* Groomer with a van and a salon: this booking is at the salon. */}
+          {mobileEnabled(customerConfig) && selectedService && !isMobileService(customerConfig, selectedService, visitChoice) && (
+            <p className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+              📍{" "}
+              {customerConfig.contact?.address?.trim() && !customerConfig.contact.hideAddress ? (
+                <>
+                  {bx.atSalon}{" "}
+                  <strong dir="auto">
+                    {[customerConfig.contact.address, customerConfig.contact.city, customerConfig.contact.province]
+                      .map((p) => p?.trim())
+                      .filter(Boolean)
+                      .join(", ")}
+                  </strong>
+                </>
+              ) : (
+                bx.atSalonNoAddress
+              )}
+            </p>
           )}
           {/* Team: choose a groomer (or anyone available) */}
           {showGroomers && selectedService && (
@@ -963,8 +1005,8 @@ appointment_at: appointmentAt,
               siteId={siteKey || null}
               service={selectedService}
               refreshKey={slotRefresh}
-              travelMinutes={isMobileService(customerConfig, selectedService) ? driveMinutes : 0}
-              location={isMobileService(customerConfig, selectedService) ? clientLocation : null}
+              travelMinutes={isMobileService(customerConfig, selectedService, visitChoice) ? driveMinutes : 0}
+              location={isMobileService(customerConfig, selectedService, visitChoice) ? clientLocation : null}
               lang={lang}
             />
           )}

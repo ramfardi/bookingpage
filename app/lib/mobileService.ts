@@ -1,4 +1,5 @@
 import type { CustomerConfig, MobileZone, ScheduleDay } from "./customerConfig";
+import { serviceNames, splitCombo } from "./serviceCombo";
 
 /*
  * Mobile services (mainly mobile groomers).
@@ -52,21 +53,77 @@ export function mobileEnabled(config?: Pick<CustomerConfig, "mobile" | "entitlem
 }
 
 /*
- * Every service is mobile when the owner travels to clients: every
- * booking needs at least an approximate location, so drive times, the
- * travel fee and route optimization always work. (An older per-service
- * list, mobile.services, is ignored.)
+ * Where each service is done (mobile.serviceModes, by service name):
+ * - "mobile" (the default, also for every service without an entry): at
+ *   the client's place. The booking asks for a location (drive time,
+ *   travel fee, route optimization) and nothing about the salon.
+ * - "salon": at the groomer's salon. No location asked; the client's
+ *   emails show the salon address.
+ * - "both": the client chooses at booking ("Come to my home" / "I'll come
+ *   to the salon").
+ * Several services booked together: only the places all of them allow.
+ * (An older per-service list, mobile.services, is ignored.)
  */
-export function allServicesMobile(config?: Pick<CustomerConfig, "mobile" | "entitlements"> | null): boolean {
-  return mobileEnabled(config);
+export type ServiceMode = "mobile" | "salon" | "both";
+export type VisitChoice = "mobile" | "salon";
+
+type MobileRuleConfig = Pick<CustomerConfig, "mobile" | "entitlements"> & Partial<Pick<CustomerConfig, "pricing" | "services">>;
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/* One service's setting (mobile when not set). */
+export function serviceMode(config: Pick<CustomerConfig, "mobile"> | null | undefined, service: string): ServiceMode {
+  const modes = config?.mobile?.serviceModes ?? {};
+  const key = Object.keys(modes).find((k) => sameName(k, service));
+  const v = key ? modes[key] : undefined;
+  return v === "salon" || v === "both" ? v : "mobile";
 }
 
-/* Is this booking done at the client's place? (Yes for every service when mobile is on.) */
+/* Where a booking of `service` (one or several services) can take place. */
+export function visitOptions(config: MobileRuleConfig | null | undefined, service: string | null | undefined): { mobile: boolean; salon: boolean } {
+  if (!service?.trim()) return { mobile: false, salon: true };
+  if (!mobileEnabled(config)) return { mobile: false, salon: true };
+  const parts = splitCombo(config as Parameters<typeof splitCombo>[0], service);
+  let mobile = true;
+  let salon = true;
+  for (const p of parts.length ? parts : [service]) {
+    const m = serviceMode(config, p);
+    if (m === "salon") mobile = false;
+    if (m === "mobile") salon = false;
+  }
+  // A salon-only and a home-only service together: they can't share a
+  // visit; the salon wins (no address asked).
+  if (!mobile && !salon) return { mobile: false, salon: true };
+  return { mobile, salon };
+}
+
+/* The client chooses (the service can be done at home or at the salon). */
+export const clientChoosesVisit = (config: MobileRuleConfig | null | undefined, service: string | null | undefined) => {
+  const o = visitOptions(config, service);
+  return o.mobile && o.salon;
+};
+
+/*
+ * Is this booking done at the client's place? When the client may choose,
+ * `choice` decides ("salon" = at the salon; missing = at home, the default).
+ */
 export function isMobileService(
-  config: Pick<CustomerConfig, "mobile" | "entitlements"> | null | undefined,
-  service: string | null | undefined
+  config: MobileRuleConfig | null | undefined,
+  service: string | null | undefined,
+  choice?: VisitChoice | null
 ): boolean {
-  return mobileEnabled(config) && Boolean(service?.trim());
+  const o = visitOptions(config, service);
+  if (o.mobile && o.salon) return choice !== "salon";
+  return o.mobile;
+}
+
+/* Every service on the price list is done at the client's place (no salon at all). */
+export function allServicesMobile(config?: MobileRuleConfig | null): boolean {
+  if (!mobileEnabled(config)) return false;
+  const modes = Object.values(config?.mobile?.serviceModes ?? {});
+  if (!modes.some((m) => m === "salon" || m === "both")) return true;
+  const names = serviceNames(config as Parameters<typeof serviceNames>[0]);
+  return names.every((n) => serviceMode(config, n) === "mobile");
 }
 
 export function unitOf(config?: Pick<CustomerConfig, "mobile"> | null): DistanceUnit {

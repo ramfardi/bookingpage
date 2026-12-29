@@ -430,10 +430,10 @@ const [petQuote, setPetQuote] =
     text: DEFAULT_AGREEMENT_TEXT,
   });
 
-  // Mobile grooming (pet grooming): ON by default, every service mobile.
-  // Groomers with a fixed salon untick "I travel to clients".
+  // Mobile grooming (pet grooming): the groomer answers "Do you ever groom at
+  // clients' homes?" (MobileSettings). Off until they say yes.
   const [mobile, setMobile] = useState<NonNullable<CustomerConfig["mobile"]>>({
-    enabled: true,
+    enabled: false,
     services: [],
     showArea: true,
   });
@@ -2546,6 +2546,7 @@ if (createdSiteId && createdSubdomain) {
 			/>
 			<AgreementSettings agreement={agreement} onChange={setAgreement} />
 			<MobileSettings
+			  askFresh
 			  mobile={mobile}
 			  services={services.filter((s) => s.enabled && s.name.trim()).map((s) => s.name)}
 			  onChange={setMobile}

@@ -6,7 +6,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { getServiceDuration } from "@/app/lib/bookingSlots";
 import { localToEpoch } from "@/app/lib/bookingConflicts";
-import { isMobileService } from "@/app/lib/mobileService";
+import { visitOptions } from "@/app/lib/mobileService";
 import { resolveBase } from "@/app/lib/mobileTravel";
 import { resolvePetType, type PetType } from "@/app/lib/petType";
 import { normalizeEmail } from "@/app/lib/clients";
@@ -167,7 +167,8 @@ export async function getRouteDay(siteId: string, customer: CustomerConfig, date
       petName,
       petType: pet.type,
       petTypeGuessed: pet.guessed,
-      mobile: Boolean(location) || isMobileService(customer, service),
+      // A home visit has a location; a home-only service without one still counts (salon or client's choice: only with a location).
+      mobile: Boolean(location) || (visitOptions(customer, service).mobile && !visitOptions(customer, service).salon),
       location,
       lat: toNum(r.client_lat),
       lon: toNum(r.client_lon),

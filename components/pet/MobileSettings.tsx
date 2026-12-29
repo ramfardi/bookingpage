@@ -1,23 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import ZoneSettings from "./ZoneSettings";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
   DEFAULT_LEAVE_NOTICE_MINUTES,
+  serviceMode,
+  type ServiceMode,
   LEAVE_NOTICE_OPTIONS,
   feeSummary,
 } from "@/app/lib/mobileService";
 
 /*
- * Mobile services (setup + editor): every booking asks for the
- * client's address. Where the owner drives from, the travel fee, and when
- * to send the "time to leave" email.
+ * Mobile services (setup + editor): does the groomer travel to clients
+ * (never / only / both, with the services done at the salon), and for
+ * mobile visits: where they drive from, the travel fee, and when to send
+ * the "time to leave" email. Mobile bookings ask for the client's
+ * address; salon ones don't (app/lib/mobileService.ts isMobileService).
  */
 
 type Mobile = NonNullable<CustomerConfig["mobile"]>;
+type Where = "salon" | "mobile" | "both";
 
 const input =
   "w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
@@ -36,7 +41,11 @@ export default function MobileSettings({
   editToken,
   locked = false,
   onUpgrade,
+  services,
+  askFresh = false,
 }: {
+  /* Setup: nothing chosen yet, the groomer answers the question. */
+  askFresh?: boolean;
   /* Packages and the services in them (a package is mobile if any of them is). */
   packages?: { label: string; includes?: string[] }[];
   mobile?: Mobile | null;
@@ -51,6 +60,23 @@ export default function MobileSettings({
 }) {
   const m: Mobile = mobile ?? { enabled: false, services: [] };
   const set = (patch: Partial<Mobile>) => onChange({ ...m, ...patch });
+
+  // Salon only / mobile only / both (per service: mobile.serviceModes).
+  const [where, setWhere] = useState<Where | null>(() =>
+    askFresh ? null : !m.enabled ? "salon" : Object.values(m.serviceModes ?? {}).some((v) => v !== "mobile") ? "both" : "mobile"
+  );
+  // Setup: a saved draft restored after the page opened already has an answer.
+  useEffect(() => {
+    if (where === null && m.enabled) setWhere(Object.values(m.serviceModes ?? {}).some((v) => v !== "mobile") ? "both" : "mobile");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.enabled]);
+
+  function choose(next: Where) {
+    setWhere(next);
+    if (next === "salon") set({ enabled: false });
+    else if (next === "mobile") set({ enabled: true, serviceModes: {} });
+    else set({ enabled: true });
+  }
   const unit = m.unit === "mi" ? "mi" : "km";
 
   const [checking, setChecking] = useState(false);
@@ -100,16 +126,75 @@ export default function MobileSettings({
         </div>
       )}
 
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={m.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-        <span>I travel to clients</span>
-      </label>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-gray-800">Do you ever groom at your clients&apos; homes (mobile grooming)?</legend>
+        {(
+          [
+            ["salon", "No, clients come to me", "At my salon or home studio. Bookings don't ask for an address, and clients get yours."],
+            ["mobile", "Yes, I only travel to clients", "Every booking asks for the client's address and shows the travel fee."],
+            ["both", "Both", "Some services at my salon, some at the client's home. You choose which below."],
+          ] as [Where, string, string][]
+        ).map(([value, title, hint]) => (
+          <label
+            key={value}
+            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${where === value ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}
+          >
+            <input type="radio" name="mobile-where" className="mt-1" checked={where === value} onChange={() => choose(value)} />
+            <span>
+              <span className="font-medium text-gray-900">{title}</span>
+              <span className="block text-xs text-gray-500">{hint}</span>
+            </span>
+          </label>
+        ))}
+        {where === null && <p className="text-xs text-amber-700">Choose one. You can change it any time in the editor.</p>}
+      </fieldset>
+
+      {where === "both" && (
+        <div className="rounded-xl border border-gray-200 p-3">
+          <p className="text-sm font-medium text-gray-800">Where do you do each service?</p>
+          <p className="text-xs text-gray-500">
+            Client&apos;s home: the client enters their address and sees the travel fee. Salon: no address asked, and the client&apos;s
+            emails show your salon address (Contact details → Address). Both: the client chooses when booking.
+          </p>
+          {services.length ? (
+            <ul className="mt-2 space-y-1.5">
+              {services.map((name) => {
+                const mode = serviceMode(m.enabled ? { mobile: m } : { mobile: { ...m, enabled: true } }, name);
+                return (
+                  <li key={name} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 flex-1">{name}</span>
+                    <select
+                      className="rounded-lg border border-gray-300 p-1.5 text-sm"
+                      value={mode}
+                      aria-label={`Where you do ${name}`}
+                      onChange={(e) => {
+                        const next = { ...(m.serviceModes ?? {}) };
+                        for (const k of Object.keys(next)) if (k.trim().toLowerCase() === name.trim().toLowerCase()) delete next[k];
+                        const v = e.target.value as ServiceMode;
+                        if (v !== "mobile") next[name] = v; // mobile is the default
+                        set({ serviceModes: next });
+                      }}
+                    >
+                      <option value="mobile">🚐 Client&apos;s home</option>
+                      <option value="salon">🏠 My salon</option>
+                      <option value="both">🚐/🏠 Both: client chooses</option>
+                    </select>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-2 text-xs text-gray-500">Add your services first, then choose here.</p>
+          )}
+          <p className="mt-2 text-xs text-gray-500">Several services booked together: only the places all of them allow.</p>
+        </div>
+      )}
 
       {m.enabled && (
         <div className="space-y-4">
           <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
-            📍 <strong>Every booking asks for the client&apos;s address</strong> (a postal code or
-            neighbourhood is enough) and shows the travel fee. No booking goes through without it, so
+            📍 <strong>Every {where === "both" ? "home-visit " : ""}booking asks for the client&apos;s address</strong> (a postal code or
+            neighbourhood is enough) and shows the travel fee. No such booking goes through without it, so
             your route, drive times and route optimization always work.
           </p>
 

@@ -123,7 +123,11 @@ export type CustomerConfig = {
   // (app/lib/mobileService.ts). base* fields are private (toPublicConfig).
   mobile?: {
     enabled: boolean;
-    services: string[]; // names of the services done at the client's place
+    services: string[]; // older per-service list, no longer used (see serviceModes)
+    // Where each service is done (by name): "salon" (no location asked, the
+    // client gets the salon address) or "both" (the client chooses). Missing =
+    // at the client's place (app/lib/mobileService.ts serviceMode).
+    serviceModes?: Record<string, "mobile" | "salon" | "both">;
     baseAddress?: string; // where the owner drives from
     baseLat?: number;
     baseLon?: number;

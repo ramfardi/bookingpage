@@ -494,6 +494,8 @@ function buildReminderEmail({
     petProfileUrl: customer.templateId === "pet" ? petProfileUrl({ siteId: row.site_id, eventUID: row.event_uid, groomer: false }) : null,
     shopItems: cleanLines((row as { shop_items?: unknown }).shop_items),
     suggestedProducts: reminderSuggestions(row, customer),
+    // Mobile visit: the client's place. Otherwise the email shows the salon address.
+    travel: travelFromRow(row),
   });
 }
 

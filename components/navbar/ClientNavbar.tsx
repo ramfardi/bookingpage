@@ -46,7 +46,10 @@ export default function ClientNavbar({
   // Booking logic
   const [customerKey, setCustomerKey] = useState<string | null>(null);
   // Pet grooming sites call the portfolio "Gallery".
-  const [isPetSite, setIsPetSite] = useState(false);
+  // From the server's customer, so a pet site shows "Book now", "Services"
+  // and "Gallery" in the first HTML (not "Book appointment" until the
+  // browser lookup below finishes).
+  const [isPetSite, setIsPetSite] = useState(() => initialCustomer?.templateId === "pet");
   // Pet grooming Pro: "Shop" in the menu when the shop is open.
   const [hasShop, setHasShop] = useState(() => shopActive(initialCustomer));
   // Pet grooming sites can show clients another language (English otherwise).

@@ -14,6 +14,7 @@ import {
   displayLocation,
   formatMoney,
   mapsUrl,
+  mobileEnabled,
   travelLine,
   type BookingTravel,
 } from "@/app/lib/mobileService";
@@ -191,6 +192,33 @@ export function locationBox(e: EmailBuilder, location: string | null | undefined
   );
 }
 
+/* The groomer's salon / studio address, or null when it's private or has no street. */
+export function salonAddress(customer: CustomerConfig): string | null {
+  const c = customer.contact;
+  if (!c || c.hideAddress || !c.address?.trim()) return null;
+  return [c.address, c.city, c.province].map((p) => p?.trim()).filter(Boolean).join(", ");
+}
+
+/*
+ * Client emails, visits at the salon (not mobile): where to go, with
+ * one-tap directions. Nothing when the address is private (hideAddress).
+ */
+function salonBox(e: EmailBuilder, customer: CustomerConfig, t: EmailText) {
+  const where = salonAddress(customer);
+  if (!where) return;
+  e.callout(
+    join(
+      { html: `<strong dir="auto" style="display:block;">${escapeHtml(where)}</strong>`, text: `${where}\n` },
+      `${t.salonDirections} `,
+      link("Google Maps", directionsUrl(where)),
+      " · ",
+      link("Apple Maps", appleDirectionsUrl(where))
+    ),
+    "info",
+    t.salonTitle
+  );
+}
+
 function contactRich(customer: CustomerConfig, or = " or "): Rich | null {
   const email = customer.contact?.email?.trim();
   const phone = customer.contact?.phone?.trim();
@@ -278,6 +306,9 @@ export function bookingRequestEmail(
         ? `Your calendar will block about ${info.travel.driveMinutes} minutes of drive time before it.`
         : "We couldn't place this location on the map, so please check the address with the client."
     );
+  } else if (mobileEnabled(info.customer)) {
+    // Groomer with a van and a salon: say plainly this one is at the salon.
+    e.small("🏠 At your salon: no travel for this visit.");
   }
   e.buttons([
     { label: "Confirm appointment", href: info.confirmUrl },
@@ -335,6 +366,9 @@ export function confirmationToClientEmail(info: AppointmentInfo): Email {
 
   if (info.travel) {
     e.callout(info.travel.fee ? t.comeToYouFee(business) : t.comeToYou(business), "info", t.mobileVisit);
+  } else {
+    // At the salon: where to go.
+    salonBox(e, customer, t);
   }
 
   if (info.deposit) {
@@ -391,6 +425,7 @@ export function confirmationToBusinessEmail(
     );
   }
   if (info.travel) locationBox(e, info.travel.location, "We'll email you when it's time to leave for this visit.");
+  else if (mobileEnabled(info.customer)) e.small("🏠 At your salon: no travel for this visit.");
   e.button("Add to Google Calendar", info.googleCalendarUrl);
   e.small("Using Apple Calendar, Outlook or another app? Open the attached calendar file.");
   e.divider();
@@ -425,6 +460,8 @@ export function reminderEmail(info: AppointmentInfo): Email {
   if (info.clientName) e.paragraph(t.hi(info.clientName));
   e.paragraph(bold(t.reminderText(business)));
   e.details(appointmentRows(info, "", false, t, lang));
+  // At the salon (not a mobile visit): where to go.
+  if (!info.travel) salonBox(e, customer, t);
   shopItemsCallout(e, customer, info.shopItems, false, t);
   if (petSite && info.petProfileUrl) {
     e.paragraph(join(t.anythingChanged, link(t.updateProfile(info.petName?.trim() ?? ""), info.petProfileUrl), "."));
