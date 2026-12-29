@@ -1,4 +1,6 @@
 import "server-only";
+import { textOn } from "@/app/lib/messaging";
+import { isPhoneEmail } from "@/app/lib/clientIdentity";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
@@ -56,17 +58,46 @@ export function smsConfigured(): boolean {
   );
 }
 
-/* Every site together, per calendar month (UTC). */
-export const platformMonthlyCap = () => {
-  const n = Number(process.env.SMS_PLATFORM_MONTHLY_CAP);
-  return Number.isFinite(n) && n >= 0 ? n : 3000;
+/*
+ * Allowances count SEGMENTS, what Twilio bills: a text up to 160 plain
+ * characters is 1, a longer one 2, 3... (app/lib/sms.ts segmentCount). The
+ * advertised "300 texts a month" = 300 x SEGMENTS_PER_TEXT (5/3, about
+ * 1.6 segments for an average text) = 500 segments.
+ */
+export const segmentsPerText = () => {
+  const n = Number(process.env.SMS_SEGMENTS_PER_TEXT);
+  return Number.isFinite(n) && n >= 1 ? n : 5 / 3;
 };
 
-/* Texts a site may send this month: the base allowance + STAFF_TEXTS per paid groomer seat. */
+/* Every site together, per calendar month (UTC), in segments. */
+export const platformMonthlyCap = () => {
+  const n = Number(process.env.SMS_PLATFORM_MONTHLY_CAP);
+  return Math.round((Number.isFinite(n) && n >= 0 ? n : 3000) * segmentsPerText());
+};
+
+/* Segments a site may send this month: the base allowance + STAFF_TEXTS per paid groomer seat (in texts, times segmentsPerText). */
 export const monthlyCap = (staffSeats = 0) => {
   const n = Number(process.env.SMS_MONTHLY_CAP);
-  return (Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS) + Math.max(0, staffSeats) * STAFF_TEXTS;
+  const texts = (Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS) + Math.max(0, staffSeats) * STAFF_TEXTS;
+  return Math.round(texts * segmentsPerText());
 };
+
+const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+const GSM_EXTENDED = "^{}\\[~]|€";
+
+/* How many segments Twilio bills for this text (after plainText). */
+export function segmentCount(body: string | null | undefined, fallback = 1): number {
+  if (!body) return fallback;
+  const t = plainText(body);
+  // GSM-7, the plain text alphabet: includes é, à, ö, ñ... ; ^{}\[~]|€ count twice.
+  let units = 0;
+  for (const ch of t) {
+    if (GSM_BASIC.includes(ch)) units += 1;
+    else if (GSM_EXTENDED.includes(ch)) units += 2;
+    else return [...t].length <= 70 ? 1 : Math.ceil([...t].length / 67); // Unicode
+  }
+  return units <= 160 ? 1 : Math.ceil(units / 153);
+}
 
 /* Paid groomer seats (site_subscriptions.staff_seats, supabase/staff.sql); 0 if unknown. */
 export async function paidStaffSeats(siteId: string): Promise<number> {
@@ -80,7 +111,8 @@ export const siteTextCap = async (siteId: string) => monthlyCap(await paidStaffS
 /* The site sends automatic reminders: platform on, owner switched it on, Pro Plus plan. */
 export function autoRemindersOn(customer: CustomerConfig | null | undefined): boolean {
   if (!customer || !smsConfigured()) return false;
-  if (customer.templateId !== "pet" || customer.sms?.autoReminders !== true) return false;
+  // The day-before text is on for this site (app/lib/messaging.ts: channel + switches).
+  if (customer.templateId !== "pet" || !textOn(customer, "reminder")) return false;
   if (!businessInCanada(customer)) return false; // Pro Plus is Canada only
   return customer.entitlements?.autoTexts === true;
 }
@@ -130,25 +162,50 @@ function localWhen(row: Row, customer: CustomerConfig, lang: Exclude<ClientLangu
   return `${day} ${smsAt[lang]} ${clock}`;
 }
 
+/*
+ * The day-before reminder, kept to ONE segment (160 plain characters,
+ * what Twilio bills per text) whenever it can be: the call-back number goes
+ * first, then long service / business names are shortened. Every version
+ * says who it's from, when, how to change it and how to opt out.
+ */
+const fit = (versions: string[]) => versions.find((v) => segmentCount(v) === 1) ?? versions[versions.length - 1];
+const cut = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
+
 export function reminderText(row: Row, customer: CustomerConfig): string {
   const lang = clientLanguage(customer);
-  if (lang !== "en") {
-    const phone = customer.contact?.phone?.trim();
-    return smsReminder[lang]({
-      business: (customer.businessName || "").replace(/\s+/g, " ").trim().slice(0, 40),
-      pet: String(row.pet_name ?? "").trim(),
-      service: String(row.service ?? "").trim().slice(0, 80),
-      when: localWhen(row, customer, lang).replace(/\.$/, ""), // "2:00 p.m." + "." -> one period
-      phone: phone ? formatPhone(cleanPhone(phone) ?? phone) || phone : "",
-    });
-  }
-  const business = (customer.businessName || "your groomer").replace(/\s+/g, " ").trim().slice(0, 40);
+  const phoneRaw = customer.contact?.phone?.trim();
+  const phone = phoneRaw ? formatPhone(cleanPhone(phoneRaw) ?? phoneRaw) || phoneRaw : "";
+  const business = (customer.businessName || "your groomer").replace(/\s+/g, " ").trim();
   const pet = String(row.pet_name ?? "").trim();
-  const service = String(row.service ?? "appointment").trim().slice(0, 80);
-  const phone = customer.contact?.phone?.trim();
-  const call = phone ? ` or call ${formatPhone(cleanPhone(phone) ?? phone) || phone}` : "";
-  const contact = ` Need to change it? Reply to this text${call}.`;
-  return `Reminder from ${business}: ${pet ? `${pet}'s` : "your"} ${service} is on ${whenText(row, customer)}.${contact} Reply STOP to opt out.`;
+  const service = String(row.service ?? "appointment").replace(/\s+/g, " ").trim();
+
+  if (lang !== "en") {
+    const build = (biz: string, svc: string, ph: string) =>
+      smsReminder[lang]({
+        business: biz,
+        pet,
+        service: svc,
+        when: localWhen(row, customer, lang).replace(/\.$/, ""), // "2:00 p.m." + "." -> one period
+        phone: ph,
+      });
+    return fit([
+      build(cut(business, 40), cut(service, 80), phone),
+      build(cut(business, 40), cut(service, 80), ""),
+      build(cut(business, 24), cut(service, 28), ""),
+      build(cut(business, 18), cut(service, 18), ""),
+    ]);
+  }
+
+  const when = whenText(row, customer).replace(" at ", ", "); // "Tue, Jan 5, 10:00 AM"
+  const what = `${pet ? `${pet}'s` : "Your"}`;
+  const build = (biz: string, svc: string, ph: string) =>
+    `Reminder: ${what} ${svc} at ${biz}, ${when}. Reply to change${ph ? ` or call ${ph}` : ""}. STOP to opt out`;
+  return fit([
+    build(cut(business, 40), cut(service, 60), phone),
+    build(cut(business, 40), cut(service, 60), ""),
+    build(cut(business, 24), cut(service, 30), ""),
+    build(cut(business, 18), cut(service, 20), ""),
+  ]);
 }
 
 /* ---------------- Twilio ---------------- */
@@ -173,13 +230,45 @@ async function twilio(path: string, form: Record<string, string>): Promise<Twili
 }
 
 /* serviceSid: the site's own Messaging Service (its own number), else the shared one. */
+/*
+ * Plain-text (GSM-7) version of a message: one character outside that set
+ * (an emoji, "·", curly quotes, the narrow space some systems put before
+ * "AM") switches the WHOLE text to Unicode, 70 characters a segment instead
+ * of 160, roughly doubling the cost. Lookalikes are swapped, emoji dropped.
+ */
+export function plainText(body: string): string {
+  return body
+    .replace(/[    ]/g, " ")
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—·•]/g, "-")
+    .replace(/…/g, "...")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/ {2,}/g, " ")
+    .trim()
+    .split("")
+    .map(plainLetter)
+    .join("");
+}
+
+/*
+ * A letter outside the plain alphabet loses its accent when the bare letter
+ * is plain ("í" -> "i", "ç" -> "c"); letters already in it (é, à, ñ, ö...)
+ * stay, and scripts without a plain version (Arabic) are kept as they are.
+ */
+function plainLetter(ch: string): string {
+  if (GSM_BASIC.includes(ch) || GSM_EXTENDED.includes(ch)) return ch;
+  const bare = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return bare && bare !== ch && [...bare].every((c) => GSM_BASIC.includes(c)) ? bare : ch;
+}
+
 export function sendText(to: string, body: string, sendAt?: Date, serviceSid?: string | null): Promise<TwilioResult> {
   // Last line of defence: nothing is ever sent outside Canada.
   if (!isCanadianMobile(to)) return Promise.resolve({ ok: false, code: null, message: "Not a Canadian mobile number" });
   return twilio("/Messages.json", {
     To: to,
     MessagingServiceSid: serviceSid || process.env.TWILIO_MESSAGING_SERVICE_SID!,
-    Body: body,
+    Body: plainText(body),
     ...(sendAt ? { ScheduleType: "fixed", SendAt: sendAt.toISOString() } : {}),
   });
 }
@@ -215,7 +304,7 @@ export async function insertSmsRow(row: Record<string, unknown>): Promise<boolea
 export async function capReason(siteId: string): Promise<string | null> {
   try {
     const cap = await siteTextCap(siteId);
-    if ((await usedThisMonth(siteId)) >= cap) return `You've used all ${cap} texts for this month. They reset on the 1st.`;
+    if ((await usedThisMonth(siteId)) >= cap) return "You've used all your texts for this month. They reset on the 1st.";
     if ((await usedThisMonth(null)) >= platformMonthlyCap()) {
       console.error(`Texts paused: the platform reached ${platformMonthlyCap()} texts this month (SMS_PLATFORM_MONTHLY_CAP).`);
       return "Texting is paused for the moment. Please try again later or call the client.";
@@ -264,19 +353,28 @@ async function log(row: Row, status: string, extra: { sid?: string; sendAt?: Dat
 }
 
 /* Texts scheduled or sent this month: one site's, or every site's (siteId null). */
+/* Segments sent (or scheduled) this month, by a site or by everyone (null). */
 export async function usedThisMonth(siteId: string | null): Promise<number> {
   const start = new Date();
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
-  let q = supabase()
-    .from("sms_messages")
-    .select("id", { count: "exact", head: true })
-    .in("status", ["scheduled", "sent"])
-    .gte("created_at", start.toISOString());
-  if (siteId) q = q.eq("site_id", siteId);
-  const { count, error } = await q;
-  if (error) throw new Error(`sms_messages: ${error.message}`);
-  return count ?? 0;
+  let total = 0;
+  for (let from = 0; from < 100_000; from += 1000) {
+    let q = supabase()
+      .from("sms_messages")
+      .select("kind, body")
+      .in("status", ["scheduled", "sent"])
+      .gte("created_at", start.toISOString())
+      .order("created_at")
+      .range(from, from + 999);
+    if (siteId) q = q.eq("site_id", siteId);
+    const { data, error } = await q;
+    if (error) throw new Error(`sms_messages: ${error.message}`);
+    // Older reminder rows have no body: about 170 characters, 2 segments.
+    for (const r of (data ?? []) as { kind: string; body: string | null }[]) total += segmentCount(r.body, r.kind === "reminder" ? 2 : 1);
+    if (!data || data.length < 1000) break;
+  }
+  return total;
 }
 
 async function markCanceled(sid: string) {
@@ -311,7 +409,10 @@ export async function ensureSmsReminder(row: Row, customerIn?: CustomerConfig | 
   }
   if (customer && !customer.entitlements) customer = await withEntitlements(siteId, customer);
 
-  const wanted = row.sms_consent === true && Boolean(phone) && visitMs > now && autoRemindersOn(customer);
+  // Consent: ticked when booking, or implied for text-only clients (no email) and
+  // appointments the owner added (the client gave the groomer their number).
+  const consent = row.sms_consent === true || isPhoneEmail(String(row.customer_email ?? ""));
+  const wanted = consent && Boolean(phone) && visitMs > now && autoRemindersOn(customer);
   const target = new Date(visitMs - REMINDER_BEFORE_MS);
   const currentSid = row.sms_reminder_sid ? String(row.sms_reminder_sid) : "";
   const currentAt = row.sms_reminder_at ? new Date(String(row.sms_reminder_at)).getTime() : NaN;
@@ -406,4 +507,71 @@ export async function scheduleDueSmsReminders(now = Date.now()) {
     await ensureSmsReminder(row, sites.get(siteId), now).catch((e) => console.error("Text reminder failed:", e));
   }
   return { checked: data?.length ?? 0 };
+}
+
+/* ---------------- one-off texts (Part 2: text-only clients, owner alerts) ---------------- */
+
+export type SiteTextKind = "confirmation" | "change" | "review" | "owner_alert" | "forward";
+
+/*
+ * One text for a site: a client's confirmation / change / review link, or
+ * the owner's own phone (new booking request, a client's forwarded reply).
+ * Same rules as the reminder: Canadian mobiles only, the site's monthly
+ * cap, logged in sms_messages (kind, event_uid). sendAt: scheduled with
+ * Twilio (15 minutes to 34 days ahead; sooner = now, later = not sent).
+ * toOwner: the owner's phone, kept out of the client conversations.
+ */
+export async function sendSiteText(input: {
+  siteId: string;
+  to: string;
+  body: string;
+  kind: SiteTextKind;
+  eventUID?: string | null;
+  sendAt?: Date | null;
+  toOwner?: boolean;
+}): Promise<{ ok: true; sid: string } | { ok: false; reason: string }> {
+  if (!smsConfigured()) return { ok: false, reason: "Texting isn't set up." };
+  const phone = cleanPhone(input.to);
+  if (!phone || !isCanadianMobile(phone)) return { ok: false, reason: "Not a Canadian mobile number." };
+  const capped = await capReason(input.siteId);
+  if (capped) return { ok: false, reason: capped };
+
+  let sendAt: Date | undefined;
+  if (input.sendAt) {
+    const ahead = input.sendAt.getTime() - Date.now();
+    if (ahead > TWILIO_MAX_AHEAD_MS) return { ok: false, reason: "Too far ahead to schedule." };
+    if (ahead >= TWILIO_MIN_AHEAD_MS) sendAt = input.sendAt;
+  }
+
+  const body = input.body.replace(/\s+/g, " ").trim().slice(0, 600);
+  const result = await sendText(phone, body, sendAt, await siteServiceSid(input.siteId));
+  await insertSmsRow({
+    site_id: input.siteId,
+    event_uid: input.eventUID ?? null,
+    kind: input.kind,
+    to_phone: phone,
+    client_phone: input.toOwner ? null : phone,
+    direction: "out",
+    body,
+    twilio_sid: result.ok ? result.sid : null,
+    status: result.ok ? (sendAt ? "scheduled" : "sent") : "failed",
+    send_at: sendAt?.toISOString() ?? null,
+    error: result.ok ? null : `${result.code ?? ""} ${result.message}`.slice(0, 300),
+  });
+  return result.ok ? { ok: true, sid: result.sid } : { ok: false, reason: result.message };
+}
+
+/* Cancel an appointment's scheduled texts of these kinds (e.g. the review link when it's cancelled). */
+export async function cancelSiteTexts(siteId: string, eventUID: string, kinds: SiteTextKind[] = ["review"]) {
+  const { data } = await supabase()
+    .from("sms_messages")
+    .select("id, twilio_sid")
+    .eq("site_id", siteId)
+    .eq("event_uid", eventUID)
+    .eq("status", "scheduled")
+    .in("kind", kinds);
+  for (const r of (data ?? []) as { id: string; twilio_sid: string | null }[]) {
+    if (r.twilio_sid) await cancelText(r.twilio_sid).catch(() => {});
+    await supabase().from("sms_messages").update({ status: "canceled" }).eq("id", r.id);
+  }
 }

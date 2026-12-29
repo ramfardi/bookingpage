@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "crypto";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, PAW_EMAIL_ICON, link, join } from "@/app/lib/email/template";

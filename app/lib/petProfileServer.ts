@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { getSupabase } from "@/app/lib/supabase";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { ownerCanAccess } from "@/app/lib/ownerSession";

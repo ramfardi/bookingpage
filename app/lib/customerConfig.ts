@@ -114,6 +114,8 @@ export type CustomerConfig = {
 	booking: {
 	  is_external: boolean;
 	  bookingLink?: string;
+	  // false: clients can't book online; the owner adds appointments (app/lib/messaging.ts onlineBooking).
+	  online?: boolean;
 	};
 
   // Service name -> minutes. Used to block booked time (app/lib/bookingSlots.ts).
@@ -201,6 +203,8 @@ instantQuote?: {
   email?: {
     bookingNotifications?: string;
     replyTo?: string;
+    // Optional second address: also gets the website links (welcome email, edit link).
+    onboardingCc?: string;
   };
   
   schedule?: ScheduleConfig;
@@ -246,6 +250,9 @@ clientLanguage?: string;
 sms?: {
   autoReminders?: boolean;
 };
+
+// Email / text for clients and the owner (app/lib/messaging.ts).
+messaging?: import("./messaging").MessagingConfig;
 
 // Homepage sections the owner can switch off.
 homepage?: {

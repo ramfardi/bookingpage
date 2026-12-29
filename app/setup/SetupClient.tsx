@@ -19,6 +19,7 @@ import {
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
+import MessagingSettings from "@/components/pet/MessagingSettings";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import SiteReady from "@/components/setup/SiteReady";
 import { trackSignupConversion } from "@/components/GoogleAdsTag";
@@ -233,6 +234,7 @@ export default function SetupPage({
   const [form, setForm] = useState({
     businessName: "",
     email: "",
+    ccEmail: "", // optional: also gets the website links
     subdomain: "",
   });
   
@@ -385,6 +387,7 @@ const [branding, setBranding] = useState({
 const [booking, setBooking] = useState<{
   is_external: boolean;
   bookingLink: string;
+  online?: boolean; // false: only the owner books (app/lib/messaging.ts)
 }>({
   is_external: template.defaultData.booking.is_external,
   bookingLink: template.defaultData.booking.bookingLink ?? "",
@@ -438,6 +441,10 @@ const [petQuote, setPetQuote] =
     showArea: true,
   });
 
+  // Email / text for clients and the owner (pet grooming, app/lib/messaging.ts).
+  const [messaging, setMessaging] = useState<NonNullable<CustomerConfig["messaging"]>>({});
+  const [sms, setSms] = useState<CustomerConfig["sms"]>(undefined);
+
   // Team (pet grooming, app/lib/staff.ts): names of the groomers who work
   // with the owner. Solo (none) by default; up to TRIAL_STAFF_SEATS here.
   const [teamNames, setTeamNames] = useState<string[]>([]);
@@ -461,7 +468,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames,
+    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames, messaging, sms,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -494,6 +501,8 @@ const [petQuote, setPetQuote] =
     if (d.payments && typeof d.payments === "object") setPayments(d.payments);
     if (d.agreement) setAgreement(d.agreement);
     if (d.mobile) setMobile(d.mobile);
+    if (d.messaging && typeof d.messaging === "object") setMessaging(d.messaging);
+    if (d.sms && typeof d.sms === "object") setSms(d.sms);
     if (Array.isArray(d.teamNames)) setTeamNames(d.teamNames.filter((n: unknown) => typeof n === "string").slice(0, TRIAL_STAFF_SEATS));
     // Restored texts are already in this language: no swap.
     if (isClientLanguage(d.clientLanguage)) setClientLang(d.clientLanguage);
@@ -1109,6 +1118,8 @@ async function handleCreate() {
 
   const cleanedSubdomain = sanitizeSubdomain(form.subdomain);
   const cleanedEmail = form.email.trim();
+  const ccRaw = (form.ccEmail ?? "").trim().toLowerCase();
+  const cleanedCc = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ccRaw) && ccRaw !== cleanedEmail.toLowerCase() ? ccRaw : "";
 
   if (
     cleanedSubdomain.length < 3 ||
@@ -1232,6 +1243,8 @@ heroImage,
         }
       : {}),
     deposit,
+    // How clients and the owner hear about bookings (texts start once on Pro Plus).
+    ...(templateId === "pet" ? { messaging, ...(sms ? { sms } : {}) } : {}),
     ...(templateId === "pet" && agreement.enabled ? { agreement } : {}),
     // How the groomer gets paid: only online methods give clients a Pay link.
     ...(templateId === "pet" && cleanMethods(payments.methods)?.length
@@ -1255,6 +1268,8 @@ heroImage,
     email: {
       bookingNotifications: cleanedEmail,
       replyTo: cleanedEmail,
+      // Optional CC for the website links (welcome email, edit link).
+      ...(cleanedCc ? { onboardingCc: cleanedCc } : {}),
     },
   };
 
@@ -1736,6 +1751,22 @@ if (createdSiteId && createdSubdomain) {
 		  <p className="text-xs text-gray-500 mt-1">
 			customers booking requests will be sent to this email
 		  </p>
+		</div>
+
+		<div>
+		  <input
+			className="w-full border p-3 rounded-md"
+			placeholder="CC email (optional)"
+			type="email"
+			value={form.ccEmail ?? ""}
+			onChange={(e) => setForm({ ...form, ccEmail: e.target.value })}
+		  />
+		  <p className="text-xs text-gray-500 mt-1">
+			also gets your website links (welcome email and edit link), e.g. a partner or your assistant. Booking requests still go to the booking email.
+		  </p>
+		  {form.ccEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.ccEmail.trim()) && (
+			<p className="text-xs text-red-600 mt-1">Check this email address.</p>
+		  )}
 		</div>
 
           <div>
@@ -2545,6 +2576,20 @@ if (createdSiteId && createdSubdomain) {
 			  onChange={(next) => setDeposit(next as typeof deposit)}
 			/>
 			<AgreementSettings agreement={agreement} onChange={setAgreement} />
+			<MessagingSettings
+			  messaging={messaging}
+			  sms={sms}
+			  booking={booking as CustomerConfig["booking"]}
+			  // New sites aren't on Pro Plus yet: they can still choose; texts start once they upgrade.
+			  hasProPlus
+			  inSetup
+			  ownerPhone={contact.phone?.trim()}
+			  onChange={(patch) => {
+			    if (patch.messaging) setMessaging(patch.messaging);
+			    if (patch.sms) setSms(patch.sms);
+			    if (patch.booking) setBooking((b) => ({ ...b, online: (patch.booking as { online?: boolean }).online }));
+			  }}
+			/>
 			<MobileSettings
 			  askFresh
 			  mobile={mobile}

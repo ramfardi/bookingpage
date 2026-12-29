@@ -1,5 +1,6 @@
+import { onboardingCc } from "@/app/lib/onboardingCc";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
@@ -66,6 +67,8 @@ export async function POST(req: Request) {
       {
         from: process.env.RESEND_FROM_EMAIL || "SimpleBookMe <support@simplebookme.com>",
         to,
+        // Optional second address from setup (welcome email + links).
+        ...(onboardingCc(customer, to) ? { cc: [onboardingCc(customer, to)!] } : {}),
         replyTo: "support@simplebookme.com",
         subject: email.subject,
         html: email.html,

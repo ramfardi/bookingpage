@@ -20,6 +20,7 @@ import {
 } from "@/app/lib/mobileService";
 import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
 import { emails, type EmailText } from "@/app/lib/i18n/text/emails";
+import { shownEmail } from "@/app/lib/clientIdentity";
 import {
   EmailBuilder,
   escapeHtml,
@@ -133,7 +134,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
     ...(forBusiness
       ? ([
           ["Client", info.clientName],
-          ["Email", info.clientEmail],
+          ["Email", shownEmail(info.clientEmail) || undefined],
           ["Phone", info.clientPhone ? formatPhone(info.clientPhone) : undefined],
           ["Groomer", info.groomer ?? undefined],
         ] as [string, string | undefined][])
@@ -278,7 +279,7 @@ export function bookingRequestEmail(
   }
 ): Email {
   const { pet, message } = splitPet(info);
-  const who = info.clientName?.trim() || info.clientEmail || "A client";
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "A client";
   const e = new EmailBuilder(
     themeFor(info.customer),
     `${who} wants ${info.service} on ${shortDate(info.date, info.time)}. Confirm with one tap.`
@@ -403,7 +404,7 @@ export function confirmationToBusinessEmail(
   info: AppointmentInfo & { googleCalendarUrl: string; cancelUrl: string }
 ): Email {
   const { pet, message } = splitPet(info);
-  const who = info.clientName?.trim() || info.clientEmail || "Client";
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "Client";
   const e = new EmailBuilder(
     themeFor(info.customer),
     `${who} · ${info.service} · ${shortDate(info.date, info.time)}. Added to your bookings.`
@@ -577,7 +578,7 @@ export function rebookReminderEmail(info: {
 
 export function leaveReminderEmail(info: AppointmentInfo & { travel: BookingTravel; leaveByTime: string }): Email {
   const { pet } = splitPet(info);
-  const who = info.clientName?.trim() || info.clientEmail || "your client";
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "your client";
   const t = info.travel;
   const drive = t.driveMinutes ? `about ${t.driveMinutes} min drive` : "drive time unknown";
   const e = new EmailBuilder(

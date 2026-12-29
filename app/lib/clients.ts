@@ -793,3 +793,22 @@ async function adoptPhoneOnlyClient(siteId: string, email: string, phone: string
   }
   await supabase.from("client_pets").update({ client_email: email }).eq("site_id", siteId).eq("client_email", standIn);
 }
+
+/*
+ * The client a phone number belongs to (owner bookings, text-only
+ * clients): an existing profile with that number (its real email if it
+ * has one), else null. Same phone -> same client and pet profiles.
+ */
+export async function clientEmailForPhone(siteId: string, phoneIn: unknown): Promise<string | null> {
+  const phone = cleanPhone(phoneIn);
+  if (!phone) return null;
+  const { data } = await supabase
+    .from("client_profiles")
+    .select("client_email")
+    .eq("site_id", siteId)
+    .eq("phone", phone)
+    .limit(5);
+  const emails = ((data ?? []) as { client_email: string }[]).map((r) => r.client_email);
+  // A real email wins over a phone-only stand-in.
+  return emails.find((e) => !e.endsWith(NO_EMAIL_DOMAIN)) ?? emails[0] ?? null;
+}

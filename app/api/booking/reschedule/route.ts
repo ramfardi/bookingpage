@@ -1,8 +1,14 @@
 export const runtime = "nodejs";
 
 import { trackEmailUsage } from "@/app/lib/emailUsage";
+import { isPhoneEmail } from "@/app/lib/clientIdentity";
+import { textOn } from "@/app/lib/messaging";
+import { cleanPhone } from "@/app/lib/phone";
+import { sendSiteText } from "@/app/lib/sms";
+import { newTimeText } from "@/app/lib/clientTexts";
+import { shortLink } from "@/app/lib/shortLinks";
 import { verifyToken, signToken } from "@/app/lib/bookingTokens";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { Temporal } from "@js-temporal/polyfill";
@@ -1523,6 +1529,22 @@ The client must accept the proposed time before it is confirmed.
 
           status: 200,
         });
+      }
+
+      // Text-only clients (no email) or clients who ticked "text me": the new time by text too.
+      {
+        const phone = cleanPhone(data.customer_phone);
+        if (phone && (isPhoneEmail(clientEmail) || data.sms_consent === true) && textOn(customer, "changes")) {
+          const r = await sendSiteText({
+            siteId: cleanSiteId,
+            to: phone,
+            // Short link: 1 segment instead of 6 (app/lib/shortLinks.ts).
+            body: newTimeText(customer, Date.parse(normalizedAppointmentAt), String(data.pet_name || "") || null, cleanService, await shortLink(confirmUrl, { siteId: cleanSiteId, days: 14 })),
+            kind: "change",
+            eventUID,
+          });
+          if (!r.ok) console.warn("New-time text not sent:", r.reason);
+        }
       }
 
       // The groomer offered another time: the original request's time opens up again.

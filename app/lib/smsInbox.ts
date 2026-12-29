@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
@@ -8,7 +8,8 @@ import { withEntitlements } from "@/app/lib/plan";
 import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { cleanPhone, formatPhone, smsLink } from "@/app/lib/phone";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join, themeFor } from "@/app/lib/email/template";
-import { capReason, insertSmsRow, monthlyCap, sendText, siteTextCap, siteServiceSid, smsConfigured, usedThisMonth } from "@/app/lib/sms";
+import { capReason, insertSmsRow, monthlyCap, sendSiteText, sendText, siteTextCap, siteServiceSid, smsConfigured, usedThisMonth } from "@/app/lib/sms";
+import { forwardReplies } from "@/app/lib/messaging";
 
 /*
  * Two-way texting (Pro Plus, pet grooming).
@@ -129,6 +130,31 @@ export async function recordIncoming(input: {
 
   const recent = previous?.created_at && Date.now() - new Date(previous.created_at).getTime() < EMAIL_QUIET_MS;
   if (!recent) await emailOwner(input.siteId, input.from, body).catch((e) => console.error("Text notification email failed:", e));
+  await forwardToOwner(input.siteId, input.from, body).catch((e) => console.error("Forwarding the text failed:", e));
+}
+
+/*
+ * "Forward clients' text replies to my phone" (app/lib/messaging.ts): the
+ * client's text goes to the owner's own phone too (1 text each). Never a
+ * text from the owner's own number (that would loop).
+ */
+async function forwardToOwner(siteId: string, from: string, body: string) {
+  const { data: site } = await db().from("sites").select("data").eq("site_id", siteId).maybeSingle();
+  if (!site?.data) return;
+  const customer = await withEntitlements(siteId, site.data as CustomerConfig);
+  if (!forwardReplies(customer)) return;
+  const owner = cleanPhone(customer.contact?.phone);
+  if (!owner || owner === cleanPhone(from)) return;
+  const name = (await namesFor(siteId, [from])).get(from) ?? null;
+  const who = name ? `${name} (${formatPhone(from) || from})` : formatPhone(from) || from;
+  const r = await sendSiteText({
+    siteId,
+    to: owner,
+    body: `💬 ${who}: ${body.slice(0, 400)} (Reply in your 💬 Texts inbox, or call them.)`,
+    kind: "forward",
+    toOwner: true,
+  });
+  if (!r.ok) console.warn("Forward to owner not sent:", r.reason);
 }
 
 async function emailOwner(siteId: string, from: string, body: string) {

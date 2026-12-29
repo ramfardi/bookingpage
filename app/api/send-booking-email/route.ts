@@ -1,11 +1,18 @@
 import { after } from "next/server";
+import { deliverableEmail, phoneEmail } from "@/app/lib/clientIdentity";
+import { onlineBooking, ownerAlerts, textOnly } from "@/app/lib/messaging";
+import { sendSiteText } from "@/app/lib/sms";
+import { ownerAlertText } from "@/app/lib/clientTexts";
+import { shortLink } from "@/app/lib/shortLinks";
+import { clientEmailForPhone } from "@/app/lib/clients";
+import { isCanadianMobile } from "@/app/lib/canada";
 export const runtime = "nodejs";
 
 import { petProfileUrl } from "@/app/lib/petProfileLinks";
 import { blockedServices, cleanAnswers, intakeSummary, rulesActive } from "@/app/lib/serviceRules";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { signToken } from "@/app/lib/bookingTokens";
 import { hasTeam, staffColumn, type Groomer } from "@/app/lib/staff";
 import { loadGroomers } from "@/app/lib/staffServer";
@@ -266,9 +273,11 @@ const {
       customerKey ?? ""
     ).trim();
 
-    const clientEmail = String(
+    // Text-only sites (app/lib/messaging.ts): no email, the phone stands in
+    // for it once the site is loaded (app/lib/clientIdentity.ts).
+    let clientEmail = String(
       customer_email ?? ""
-    ).trim();
+    ).trim().toLowerCase();
 
     const cleanService = String(service ?? "")
       .trim()
@@ -322,7 +331,7 @@ const {
       !cleanService ||
       !cleanDate ||
       !cleanTime ||
-      !clientEmail
+      (!clientEmail && !cleanCustomerPhone)
     ) {
       return Response.json(
         {
@@ -334,7 +343,9 @@ const {
       );
     }
 
+    // Empty is fine here: text-only sites use the phone (checked once the site is loaded).
     const emailIsValid =
+      !clientEmail ||
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
         clientEmail
       );
@@ -410,6 +421,33 @@ const {
       ...(site.data as CustomerConfig),
       entitlements: toPublicEntitlements(entitlements),
     };
+
+    // The owner books appointments themselves: no online booking (app/lib/messaging.ts).
+    if (!onlineBooking(customer)) {
+      return Response.json(
+        {
+          error: "Online booking is off. Please call or text to book.",
+          code: "BOOKING_PAUSED",
+          contact: {
+            businessName: customer.businessName ?? null,
+            phone: customer.contact?.phone?.trim() || null,
+            email: customer.contact?.email?.trim() || null,
+          },
+        },
+        { status: 403 }
+      );
+    }
+
+    // Who the client is: their email, or for text-only sites their mobile number
+    // (same number = same client and pet profiles).
+    if (textOnly(customer) && !deliverableEmail(clientEmail)) {
+      if (!cleanCustomerPhone || !isCanadianMobile(cleanCustomerPhone)) {
+        return Response.json({ error: "Please enter your mobile number so we can text you about your booking." }, { status: 400 });
+      }
+      clientEmail = (await clientEmailForPhone(cleanCustomerKey, cleanCustomerPhone)) ?? phoneEmail(cleanCustomerPhone)!;
+    } else if (!deliverableEmail(clientEmail)) {
+      return Response.json({ error: "Invalid email address" }, { status: 400 });
+    }
 
     /*
      * Service rules (pet grooming): a new pet's answers. A service the
@@ -1052,6 +1090,45 @@ if (quota.duplicate) {
           : null,
     });
 
+    /* =====================
+       New request by text to the owner (app/lib/messaging.ts ownerAlerts)
+    ===================== */
+
+    const alerts = ownerAlerts(customer);
+    let ownerTexted = false;
+    if (alerts !== "email") {
+      const r = await sendSiteText({
+        siteId: cleanCustomerKey,
+        to: customer.contact?.phone ?? "",
+        body: ownerAlertText(customer, {
+          startMs: Date.parse(normalizedAppointmentAt),
+          pet: cleanPetName || null,
+          service: cleanService,
+          client: cleanCustomerName || null,
+          phone: cleanCustomerPhone,
+          confirmUrl: await shortLink(confirmUrl, { siteId: cleanCustomerKey, days: 14 }),
+        }),
+        kind: "owner_alert",
+        eventUID,
+        toOwner: true,
+      });
+      ownerTexted = r.ok;
+      if (!r.ok) console.warn("Owner alert text not sent (emailing instead):", r.reason);
+    }
+
+    // Text only, and the text went out: no email (never lose a request: the
+    // email goes whenever the text didn't).
+    if (alerts === "sms" && ownerTexted) {
+      quotaFinalized = true;
+      const batchId = reservedBatchId;
+      after(async () => {
+        await finalizeEmailBatch({ batchId, unitsSent: 0, resendEmailIds: [], errorMessage: null }).catch((e) =>
+          console.error("Finalizing the email quota failed:", e)
+        );
+      });
+      return Response.json({ success: true });
+    }
+
     const {
       data: providerEmailData,
       error: providerEmailError,
@@ -1063,7 +1140,8 @@ from:
         to: providerEmail,
 
         // Replying replies to the person booking.
-        replyTo: clientEmail,
+        // Replying replies to the person booking (not to a text-only client's stand-in).
+        ...(deliverableEmail(clientEmail) ? { replyTo: clientEmail } : {}),
 
         subject: requestEmail.subject,
 

@@ -23,6 +23,7 @@ import { formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
 import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
 import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib/shop";
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
+import { onlineBooking, textOnly } from "@/app/lib/messaging";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 import NewPetCheck from "@/components/booking/NewPetCheck";
 import GroomerPicker from "@/components/booking/GroomerPicker";
@@ -281,6 +282,8 @@ useEffect(() => {
                     : bx.fixEmail
                   : el.name === "agreement"
                     ? bx.fixAgreement
+                    : el.name === "customer_phone"
+                    ? bx.fixPhone
                     : own || bx.fixField;
       out.push({ text, target: el.name });
     }
@@ -784,10 +787,38 @@ appointment_at: appointmentAt,
           />
         )}
 
-        <MobileBanner customer={customerConfig} service={selectedService} />
+        {/* The owner books appointments themselves: call / text / email instead of the form. */}
+        {isPet && !onlineBooking(customerConfig) && (
+          <div className="mt-8 rounded-2xl border border-indigo-200 bg-indigo-50 p-6 text-center">
+            <p className="text-lg font-semibold text-indigo-900">{bx.phoneBookTitle}</p>
+            <p className="mt-1 text-sm text-indigo-800">
+              {customerConfig.businessName} {bx.phoneBookText}
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {customerConfig.contact?.phone?.trim() && (
+                <>
+                  <a href={`tel:${customerConfig.contact.phone.replace(/[^\d+]/g, "")}`} className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
+                    {bx.phoneBookCall}
+                  </a>
+                  <a href={`sms:${customerConfig.contact.phone.replace(/[^\d+]/g, "")}`} className="rounded-xl border border-indigo-300 bg-white px-5 py-2.5 font-semibold text-indigo-700 hover:bg-indigo-100">
+                    {bx.phoneBookText2}
+                  </a>
+                </>
+              )}
+              {customerConfig.contact?.email?.trim() && (
+                <a href={`mailto:${customerConfig.contact.email.trim()}`} className="rounded-xl border border-indigo-300 bg-white px-5 py-2.5 font-semibold text-indigo-700 hover:bg-indigo-100">
+                  {bx.phoneBookEmail}
+                </a>
+              )}
+            </div>
+            {customerConfig.contact?.phone?.trim() && <p className="mt-3 text-sm font-medium text-indigo-900" dir="ltr">{customerConfig.contact.phone}</p>}
+          </div>
+        )}
+
+        {(!isPet || onlineBooking(customerConfig)) && <MobileBanner customer={customerConfig} service={selectedService} />}
 
         {/* Pet grooming: first groom? (new pets answer the Service rules questions). */}
-        {isPet && selectedService && !petCheck.done ? (
+        {isPet && !onlineBooking(customerConfig) ? null : isPet && selectedService && !petCheck.done ? (
           <NewPetCheck
             customer={customerConfig}
             service={selectedService}
@@ -1047,15 +1078,17 @@ appointment_at: appointmentAt,
             </div>
           )}
 
-          {/* Customer email */}
-          <input
-            type="email"
-            name="email"
-            required
-            autoComplete="email"
-            placeholder={bx.yourEmail}
-            className="w-full border rounded-xl p-3"
-          />
+          {/* Customer email (not on text-only sites: the mobile number is enough) */}
+          {!(isPet && textOnly(customerConfig)) && (
+            <input
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              placeholder={bx.yourEmail}
+              className="w-full border rounded-xl p-3"
+            />
+          )}
 
           {/* Mobile number (pet grooming): for text updates from the groomer */}
           {customerConfig.templateId === "pet" && (
@@ -1065,13 +1098,16 @@ appointment_at: appointmentAt,
               autoComplete="tel"
               inputMode="tel"
               maxLength={20}
-              placeholder={bx.mobile}
+              // Text-only sites: required, it's how the client hears from the groomer.
+              required={textOnly(customerConfig)}
+              placeholder={textOnly(customerConfig) ? bx.mobileRequired : bx.mobile}
               className="w-full border rounded-xl p-3"
             />
           )}
 
           {/* Automatic text reminder (Pro sites that switched it on) */}
           {customerConfig.templateId === "pet" &&
+            !textOnly(customerConfig) &&
             customerConfig.sms?.autoReminders === true &&
             customerConfig.entitlements?.autoTexts === true &&
             smsPlatformOn() && (

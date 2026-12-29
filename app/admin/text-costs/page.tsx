@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { adminKeyOk } from "@/app/lib/adminKey";
 
 import { getSupabase } from "@/app/lib/supabase";
-import { monthlyCap } from "@/app/lib/sms";
+import { monthlyCap, segmentCount } from "@/app/lib/sms";
 import { STAFF_PRICE } from "@/app/lib/staff";
 
 /*
@@ -43,14 +43,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   for (let from = 0; from < 200_000; from += 1000) {
     const { data, error } = await db
       .from("sms_messages")
-      .select("site_id")
+      .select("site_id, kind, body")
       .in("status", ["scheduled", "sent"])
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString())
       .order("created_at")
       .range(from, from + 999);
     if (error) throw new Error(`sms_messages: ${error.message}`);
-    for (const r of (data ?? []) as { site_id: string }[]) counts.set(r.site_id, (counts.get(r.site_id) ?? 0) + 1);
+    // Segments, what Twilio bills (a long text is 2 or 3). Older reminder rows have no body: 2.
+    for (const r of (data ?? []) as { site_id: string; kind: string; body: string | null }[])
+      counts.set(r.site_id, (counts.get(r.site_id) ?? 0) + segmentCount(r.body, r.kind === "reminder" ? 2 : 1));
     if (!data || data.length < 1000) break;
   }
 
@@ -94,7 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
     <main className="mx-auto max-w-5xl p-6 text-sm">
       <h1 className="text-2xl font-bold">Text costs · {month}</h1>
       <p className="mt-1 text-gray-600">
-        Estimated at {money(perText)} per outgoing text plus {money(numberCost)} for the shared number. Incoming texts are free for
+        Counted in segments (160 characters each; what Twilio bills). Estimated at {money(perText)} per segment plus {money(numberCost)} for the shared number. Incoming texts are free for
         groomers and not counted here.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

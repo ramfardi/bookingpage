@@ -11,7 +11,7 @@ import { generateSeo } from "@/app/lib/generateSeo";
 import GalleryUploader from "@/components/GalleryUploader";
 import { MAX_GALLERY_FILES } from "@/app/lib/galleryLimits";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
-import SmsSettings from "@/components/pet/SmsSettings";
+import MessagingSettings from "@/components/pet/MessagingSettings";
 import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
@@ -827,6 +827,7 @@ const galleryImages = (
           editToken={editToken}
           rebookWeeks={customer.rebookReminder?.weeks ?? 6}
           businessName={customer.businessName}
+          customer={customer}
           onClose={() => setUpcomingOpen(false)}
           onOpenClient={(email) => {
             setUpcomingOpen(false);
@@ -1815,12 +1816,16 @@ const galleryImages = (
         agreement={customer.agreement}
         onChange={(agreement) => setCustomer({ ...customer, agreement })}
       />
-      <SmsSettings
-        sms={customer.sms}
-        hasProPlus={customer.entitlements?.autoTexts === true}
-        proPlusUntil={customer.entitlements?.proPlusUntil ?? null}
-        onChange={(sms) => setCustomer({ ...customer, sms })}
-      />
+      <div className="mt-6">
+        <MessagingSettings
+          messaging={customer.messaging}
+          sms={customer.sms}
+          booking={customer.booking}
+          hasProPlus={customer.entitlements?.autoTexts === true}
+          ownerPhone={customer.contact?.phone?.trim()}
+          onChange={(patch) => setCustomer({ ...customer, ...patch })}
+        />
+      </div>
     </div>
     {siteId && editToken && (
       <div className="mt-6">

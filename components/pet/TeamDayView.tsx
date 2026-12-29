@@ -1,5 +1,6 @@
 "use client";
 
+import { shownEmail } from "@/app/lib/clientIdentity";
 /*
  * Upcoming → Day view (CalendarView): one column per groomer for one day
  * (a single wide column without a team), each visit placed by its start
@@ -91,7 +92,7 @@ export default function TeamDayView({
                       style={{ top, height: h, backgroundColor: g.color }}
                     >
                       <span className="block font-semibold">
-                        {time12(v.time)} {v.petName || v.clientName || v.clientEmail}
+                        {time12(v.time)} {v.petName || v.clientName || shownEmail(v.clientEmail) || "Client"}
                       </span>
                       <span className="block truncate opacity-90">{v.service}</span>
                     </button>

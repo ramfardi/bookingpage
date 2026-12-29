@@ -152,9 +152,9 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 left === 0 ? "bg-red-50 text-red-700" : usage.used >= usage.cap * 0.8 ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-700"
               }`}
-              title="Reminders and your replies count. Texts clients send you are free. Resets on the 1st."
+              title="Reminders, confirmations and your replies count; a long text counts as 2 or 3. Texts clients send you are free. Resets on the 1st."
             >
-              {usage.used} of {usage.cap} texts this month
+              {Math.min(100, Math.round((usage.used / Math.max(1, usage.cap)) * 100))}% of this month&apos;s texts used
             </span>
           )}
         </div>

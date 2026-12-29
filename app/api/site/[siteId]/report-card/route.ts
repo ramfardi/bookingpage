@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { Temporal } from "@js-temporal/polyfill";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";

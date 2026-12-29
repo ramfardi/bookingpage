@@ -12,10 +12,15 @@ import { getSupabase } from "@/app/lib/supabase";
 import { staffColumn } from "@/app/lib/staff";
 import { loadGroomers } from "@/app/lib/staffServer";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { createOwnerBooking, OwnerBookingError, updateOwnerAppointment, type OwnerBookingInput, type OwnerUpdateInput } from "@/app/lib/ownerBooking";
 
 /*
  * POST /api/site/{siteId}/appointments
  *   { action: "cancel", eventUID, notify: boolean, message? }
+ *   { action: "create", appointment: OwnerBookingInput }  the owner adds an
+ *     appointment (app/lib/ownerBooking.ts); 409 TIME_TAKEN unless force
+ *   { action: "update", eventUID, changes: OwnerUpdateInput }  change an
+ *     appointment; everything scheduled moves with it (app/lib/ownerBooking.ts)
  *   { action: "assign", eventUID, staffId, force? }  team: give the visit to
  *     another groomer (checks they're free; force=true books anyway)
  *
@@ -47,6 +52,32 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
 
   const body = await request.json().catch(() => null);
   const eventUID = String(body?.eventUID ?? "").trim();
+  if (body?.action === "create" && body.appointment && typeof body.appointment === "object") {
+    try {
+      const customer = await withEntitlements(siteId, site.data);
+      const result = await createOwnerBooking(siteId, customer, body.appointment as OwnerBookingInput);
+      return NextResponse.json({ ok: true, ...result }, { headers: noStore });
+    } catch (error) {
+      if (error instanceof OwnerBookingError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers: noStore });
+      }
+      console.error("Owner booking failed:", error);
+      return NextResponse.json({ error: "Couldn't save the appointment. Please try again." }, { status: 500, headers: noStore });
+    }
+  }
+  if (body?.action === "update" && eventUID && body.changes && typeof body.changes === "object") {
+    try {
+      const customer = await withEntitlements(siteId, site.data);
+      const result = await updateOwnerAppointment(siteId, customer, eventUID, body.changes as OwnerUpdateInput);
+      return NextResponse.json({ ok: true, ...result }, { headers: noStore });
+    } catch (error) {
+      if (error instanceof OwnerBookingError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers: noStore });
+      }
+      console.error("Appointment update failed:", error);
+      return NextResponse.json({ error: "Couldn't save the change. Please try again." }, { status: 500, headers: noStore });
+    }
+  }
   if (body?.action === "assign" && eventUID) return assign(siteId, site.data, eventUID, String(body.staffId ?? ""), body.force === true);
   if (body?.action !== "cancel" || !eventUID) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400, headers: noStore });

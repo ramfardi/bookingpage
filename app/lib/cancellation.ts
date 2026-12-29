@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { Temporal } from "@js-temporal/polyfill";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -13,6 +13,11 @@ import { bookingUrl } from "@/app/lib/rebookReminders";
 import { withEntitlements } from "@/app/lib/plan";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NO_EMAIL_DOMAIN } from "@/app/lib/csvImport";
+import { isPhoneEmail } from "@/app/lib/clientIdentity";
+import { textOn } from "@/app/lib/messaging";
+import { cleanPhone } from "@/app/lib/phone";
+import { cancelSiteTexts, sendSiteText } from "@/app/lib/sms";
+import { cancelledText } from "@/app/lib/clientTexts";
 import { appointmentCancelledEmail, cancelRequestToOwnerEmail } from "@/app/lib/email/cancelEmails";
 
 /*
@@ -150,6 +155,8 @@ export async function cancelAppointment(
     cancelScheduledEmail(row.invoice_resend_id),
   ]);
   await cancelSmsReminder(row).catch((e) => console.error("Cancelling text reminder failed:", e));
+  // Scheduled review text (and any other scheduled text for this visit).
+  await cancelSiteTexts(siteId, eventUID, ["review", "confirmation"]).catch((e) => console.error("Cancelling scheduled texts failed:", e));
 
   const { data: rebook } = await db().from("booking_rebook_reminders").select("resend_id").eq("event_uid", eventUID).maybeSingle();
   if (rebook) {
@@ -234,6 +241,30 @@ export async function cancelAppointment(
       await trackEmailUsage(siteId);
     }
   }
+
+  // By text (app/lib/messaging.ts): text-only clients, or clients who ticked "text me".
+  let clientTexted = false;
+  const phone = cleanPhone(row.customer_phone);
+  if (
+    opts.notifyClient &&
+    opts.by === "owner" &&
+    customer &&
+    phone &&
+    (isPhoneEmail(to) || row.sms_consent === true) &&
+    textOn(customer, "changes") &&
+    new Date(row.appointment_at).getTime() > Date.now() - 3_600_000
+  ) {
+    const r = await sendSiteText({
+      siteId,
+      to: phone,
+      body: cancelledText(customer, new Date(row.appointment_at).getTime(), row.pet_name ?? null, String(row.service || "appointment"), opts.message),
+      kind: "change",
+      eventUID,
+    });
+    clientTexted = r.ok;
+    if (!r.ok) console.warn("Cancellation text not sent:", r.reason);
+  }
+  void clientTexted;
 
   return {
     status: "cancelled",

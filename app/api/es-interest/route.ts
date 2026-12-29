@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 /*
  * POST /api/es-interest  { email, city?, page?, website? }

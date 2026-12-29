@@ -12,6 +12,9 @@ import CancelAppointment from "./CancelAppointment";
 import PetCareBadges from "./PetCareBadges";
 import BringItems from "./BringItems";
 import CalendarView from "./CalendarView";
+import { shownEmail } from "@/app/lib/clientIdentity";
+import OwnerBookingForm from "./OwnerBookingForm";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { directionsUrl } from "@/app/lib/mobileService";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import type { PetCare } from "@/app/lib/petCare";
@@ -106,7 +109,9 @@ export default function UpcomingPanel({
   onOpenClient,
   rebookWeeks = 6,
   businessName = "Your groomer",
+  customer,
 }: {
+  customer?: CustomerConfig; // + New appointment (services, team, messages)
   rebookWeeks?: number;
   businessName?: string;
   siteId: string;
@@ -165,6 +170,10 @@ export default function UpcomingPanel({
   const [only, setOnly] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "day" | "week" | "month">("list");
   const [reloadKey, setReloadKey] = useState(0);
+  // + New appointment (the owner books a client themselves).
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null); // the appointment being changed
+  const [notice, setNotice] = useState("");
   const [moving, setMoving] = useState<string | null>(null);
   async function assign(eventUID: string, staffId: string, force = false) {
     setMoving(eventUID);
@@ -248,6 +257,45 @@ export default function UpcomingPanel({
                       </p>
                     )}
                   </div>
+                </div>
+              )}
+
+              {notice && (
+                <p className="mb-4 flex items-start justify-between gap-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                  <span>{notice}</span>
+                  <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="text-emerald-700">
+                    ✕
+                  </button>
+                </p>
+              )}
+
+              {data && customer && (
+                <div className="mb-4">
+                  {adding ? (
+                    <OwnerBookingForm
+                      siteId={siteId}
+                      editToken={editToken}
+                      customer={customer}
+                      groomers={groomers.length ? groomers : [{ id: "owner", name: businessName }]}
+                      onCancel={() => setAdding(false)}
+                      onDone={(message) => {
+                        setAdding(false);
+                        setNotice(message);
+                        refresh();
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotice("");
+                        setAdding(true);
+                      }}
+                      className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                    >
+                      + New appointment
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -346,7 +394,7 @@ export default function UpcomingPanel({
                               </p>
                               <p className="mt-0.5 text-base font-semibold text-gray-900">{a.service}</p>
                               <p className="text-sm text-gray-800">
-                                {a.clientName || a.clientEmail}
+                                {a.clientName || shownEmail(a.clientEmail) || a.phone}
                                 {a.petName && (
                                   <span className="text-gray-500">
                                     {" "}
@@ -458,9 +506,11 @@ export default function UpcomingPanel({
                                 Call
                               </a>
                             )}
-                            <a className="font-semibold text-teal-700 hover:underline" href={`mailto:${a.clientEmail}`}>
-                              Email
-                            </a>
+                            {shownEmail(a.clientEmail) && (
+                              <a className="font-semibold text-teal-700 hover:underline" href={`mailto:${a.clientEmail}`}>
+                                Email
+                              </a>
+                            )}
                             {onOpenClient && (
                               <button
                                 type="button"
@@ -472,6 +522,46 @@ export default function UpcomingPanel({
                             )}
                           </div>
 
+                          {/* Change the time, service, groomer or details: everything scheduled moves with it. */}
+                          {!a.inProgress && customer && (
+                            editing === a.eventUID ? (
+                              <div className="mt-3">
+                                <OwnerBookingForm
+                                  siteId={siteId}
+                                  editToken={editToken}
+                                  customer={customer}
+                                  groomers={groomers.length ? groomers : [{ id: "owner", name: businessName }]}
+                                  existing={{
+                                    eventUID: a.eventUID,
+                                    service: a.service,
+                                    date: a.date,
+                                    time: a.time,
+                                    staffId: a.staffId ?? null,
+                                    clientName: a.clientName,
+                                    clientEmail: a.clientEmail,
+                                    phone: a.phone,
+                                    petName: a.petName,
+                                    petType: a.petType,
+                                    location: a.location,
+                                  }}
+                                  onCancel={() => setEditing(null)}
+                                  onDone={(message) => {
+                                    setEditing(null);
+                                    setNotice(message);
+                                    refresh();
+                                  }}
+                                />
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setEditing(a.eventUID)}
+                                className="mt-3 me-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                              >
+                                ✏️ Change
+                              </button>
+                            )
+                          )}
                           {!a.inProgress && (
                             <CancelAppointment
                               siteId={siteId}

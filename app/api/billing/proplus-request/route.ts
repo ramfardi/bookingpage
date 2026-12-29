@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { getSupabase } from "@/app/lib/supabase";
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { businessInCanada } from "@/app/lib/canada";

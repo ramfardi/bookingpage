@@ -1,7 +1,7 @@
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { Temporal } from "@js-temporal/polyfill";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";

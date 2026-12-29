@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 import { allowsCardOnline } from "@/app/lib/payMethods";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import TeamDayView from "./TeamDayView";
+import { shownEmail } from "@/app/lib/clientIdentity";
 import { PET_TYPE_ICON } from "@/app/lib/petType";
 import type { CalendarRange, CalendarVisit, UpcomingGroomer } from "@/app/lib/upcoming";
 
@@ -46,7 +47,7 @@ const short12 = (t: string) => {
   return `${((h + 11) % 12) + 1}${t.slice(3, 5) === "00" ? "" : ":" + t.slice(3, 5)}${h >= 12 ? "p" : "a"}`;
 };
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 >= 12 ? "PM" : "AM"}`;
-const who = (v: CalendarVisit) => v.petName || v.clientName || v.clientEmail;
+const who = (v: CalendarVisit) => v.petName || v.clientName || shownEmail(v.clientEmail) || "Client";
 
 function rangeFor(mode: CalendarMode, anchor: string) {
   if (mode === "day") return { from: anchor, to: anchor };

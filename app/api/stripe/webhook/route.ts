@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "@/app/lib/supabase";
 import { handleSubscriptionEvent } from "@/app/lib/petBilling";
 import { markPaidFromSession } from "@/app/lib/payments";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 // New reusable billing imports
 import { getBillingDb } from "@/app/lib/billing/db";

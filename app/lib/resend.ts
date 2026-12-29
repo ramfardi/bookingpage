@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 const resendApiKey = process.env.RESEND_API_KEY;
 

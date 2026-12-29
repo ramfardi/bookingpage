@@ -1,7 +1,7 @@
 
 import "server-only";
 
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import {
   getBillingProduct,

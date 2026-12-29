@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import crypto from "crypto";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";

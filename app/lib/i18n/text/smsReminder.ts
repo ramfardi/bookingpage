@@ -9,16 +9,18 @@ import type { ClientLanguage } from "../languages";
 type V = { business: string; pet: string; service: string; when: string; phone: string };
 
 export const smsReminder: Record<Exclude<ClientLanguage, "en">, (v: V) => string> = {
+  // Short, to fit one text (160 characters): sms.ts drops the phone and
+  // shortens names when needed.
   es: (v) =>
-    `Recordatorio de ${v.business}: ${v.pet ? `el servicio de ${v.pet}` : "tu cita"}${v.service ? ` (${v.service})` : ""} es el ${v.when}. ¿Necesitas cambiar la cita? Responde a este mensaje${v.phone ? ` o llama al ${v.phone}` : ""}. Responde STOP para no recibir más mensajes.`,
+    `Recordatorio: ${v.pet ? `${v.pet}, ` : ""}${v.service || "tu cita"} en ${v.business}, ${v.when}. Responde para cambiar${v.phone ? ` o llama al ${v.phone}` : ""}. STOP para salir`,
   pt: (v) =>
-    `Lembrete de ${v.business}: ${v.pet ? `o atendimento de ${v.pet}` : "o seu horário"}${v.service ? ` (${v.service})` : ""} é ${v.when}. Precisa alterar? Responda a esta mensagem${v.phone ? ` ou ligue para ${v.phone}` : ""}. Responda STOP para não receber mais mensagens.`,
+    `Lembrete: ${v.pet ? `${v.pet}, ` : ""}${v.service || "seu horário"} em ${v.business}, ${v.when}. Responda para alterar${v.phone ? ` ou ligue ${v.phone}` : ""}. STOP para sair`,
   de: (v) =>
-    `Erinnerung von ${v.business}: ${v.pet ? `Der Termin für ${v.pet}` : "Ihr Termin"}${v.service ? ` (${v.service})` : ""} ist am ${v.when}. Änderung nötig? Antworten Sie auf diese SMS${v.phone ? ` oder rufen Sie ${v.phone} an` : ""}. Antworten Sie STOP, um keine SMS mehr zu erhalten.`,
+    `Erinnerung: ${v.pet ? `${v.pet}, ` : ""}${v.service || "Ihr Termin"} bei ${v.business}, ${v.when}. Antworten zum Ändern${v.phone ? ` oder ${v.phone} anrufen` : ""}. STOP zum Abmelden`,
   fr: (v) =>
-    `Rappel de ${v.business} : ${v.pet ? `le rendez-vous de ${v.pet}` : "votre rendez-vous"}${v.service ? ` (${v.service})` : ""} est le ${v.when}. Besoin de le changer? Répondez à ce texto${v.phone ? ` ou appelez au ${v.phone}` : ""}. Répondez STOP pour vous désabonner.`,
+    `Rappel : ${v.pet ? `${v.pet}, ` : ""}${v.service || "votre rendez-vous"} chez ${v.business}, ${v.when}. Répondez pour changer${v.phone ? ` ou appelez le ${v.phone}` : ""}. STOP pour vous désabonner`,
   ar: (v) =>
-    `تذكير من ${v.business}: ${v.pet ? `موعد ${v.pet}` : "موعدك"}${v.service ? ` (${v.service})` : ""} يوم ${v.when}. هل تحتاج إلى تغيير الموعد؟ رد على هذه الرسالة${v.phone ? ` أو اتصل على \u2066${v.phone}\u2069` : ""}. أرسل STOP لإيقاف الرسائل.`,
+    `تذكير: ${v.pet ? `${v.pet}، ` : ""}${v.service || "موعدك"} لدى ${v.business}، ${v.when}. رد للتغيير${v.phone ? ` أو اتصل ⁦${v.phone}⁩` : ""}. أرسل STOP للإيقاف`,
 };
 
 /* "jeu. 14 janv. à 14 h 00" style date and time in the client's language. */

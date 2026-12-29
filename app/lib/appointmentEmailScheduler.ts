@@ -1,6 +1,8 @@
 import { trackEmailUsage } from "@/app/lib/emailUsage";
+import { isPhoneEmail } from "@/app/lib/clientIdentity";
+import { ownerEmailsOn } from "@/app/lib/messaging";
 import { petProfileUrl } from "@/app/lib/petProfileLinks";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { Temporal } from "@js-temporal/polyfill";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -1054,6 +1056,14 @@ export async function ensureAppointmentEmails(
     return;
   }
 
+  // Phone-only client (text only / added by the owner without an email):
+  // no reminder or review emails, they get texts. The owner's emails still go.
+  if (isPhoneEmail(row.customer_email)) {
+    await ensureLeaveEmail(row, customer);
+    await ensureInvoiceEmail(row, customer);
+    return;
+  }
+
 
   /* ---------------- REMINDER ---------------- */
 
@@ -1217,6 +1227,7 @@ export async function ensureInvoiceEmail(
 ) {
   const businessEmail = customer.email?.bookingNotifications?.trim();
   if (!row.invoice_at || !businessEmail) return;
+  if (!ownerEmailsOn(customer)) return; // "Email me copies" off (app/lib/messaging.ts)
   if (customer.entitlements && customer.entitlements.tier !== "pro") return;
   if (customer.payments?.invoiceEmail === false) return;
 
@@ -1310,6 +1321,7 @@ export async function ensureLeaveEmail(
   const travel = travelFromRow(row);
   const businessEmail = customer.email?.bookingNotifications?.trim();
   if (!row.leave_at || !travel || !businessEmail) return;
+  if (!ownerEmailsOn(customer)) return; // "Email me copies" off (app/lib/messaging.ts)
 
   const result = await ensureOneEmail({
     row,

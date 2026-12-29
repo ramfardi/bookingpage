@@ -1,4 +1,9 @@
 import { after } from "next/server";
+import { ownerEmailsOn, textOn } from "@/app/lib/messaging";
+import { isPhoneEmail } from "@/app/lib/clientIdentity";
+import { cleanPhone } from "@/app/lib/phone";
+import { sendSiteText } from "@/app/lib/sms";
+import { confirmedText, scheduleReviewText } from "@/app/lib/clientTexts";
 export const runtime = "nodejs";
 
 import { petProfileUrl } from "@/app/lib/petProfileLinks";
@@ -17,7 +22,7 @@ import {
 } from "@/app/lib/email/appointmentEmails";
 import { createICS } from "@/app/lib/calendar";
 import { Temporal } from "@js-temporal/polyfill";
-import { Resend } from "resend";
+import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { getSupabase } from "@/app/lib/supabase";
 import {
   syncConfirmedAppointment,
@@ -1044,7 +1049,10 @@ const rescheduleUrl =
           idempotencyKey: ["booking-confirmation-client", cleanEventUID, cleanDate, cleanTime].join("/").slice(0, 256),
         }
       ),
-      resend.emails.send(
+      // The owner's copy, unless they switched "Email me copies" off (app/lib/messaging.ts).
+      !ownerEmailsOn(customer)
+        ? Promise.resolve({ data: { id: "skipped-owner-copy" }, error: null })
+        : resend.emails.send(
         {
           from: `${senderName} <booking@simplebookme.com>`,
           to: providerEmail,
@@ -1063,8 +1071,9 @@ const rescheduleUrl =
 
     const clientSent = !clientResult.error && Boolean(clientResult.data?.id);
     const providerSent = !providerResult.error && Boolean(providerResult.data?.id);
-    if (clientSent) resendEmailIds.push(clientResult.data!.id);
-    if (providerSent) resendEmailIds.push(providerResult.data!.id);
+    // Skipped ones (phone-only client, owner copies off) aren't counted as sent.
+    if (clientSent && !clientResult.data!.id.startsWith("skipped-")) resendEmailIds.push(clientResult.data!.id);
+    if (providerSent && !providerResult.data!.id.startsWith("skipped-")) resendEmailIds.push(providerResult.data!.id);
     successfullySentUnits = resendEmailIds.length;
 
     // Email caps: count them (soft cap, admin alert at 80% / 100%), after answering.
@@ -1232,6 +1241,30 @@ const rescheduleUrl =
       await ensureSmsReminderFor(String(data.siteId), String(data.eventUID)).catch((smsError) =>
         console.error("Text reminder scheduling failed:", smsError)
       );
+
+      // Texts (app/lib/messaging.ts): the confirmation and the after-visit review
+      // link, to text-only clients or clients who ticked "text me".
+      const phone = cleanPhone(data.customer_phone);
+      if (phone && (isPhoneEmail(clientEmail) || data.sms_consent === true)) {
+        const startMs = Date.parse(normalizedAppointmentAt);
+        if (textOn(customer, "confirmation")) {
+          const r = await sendSiteText({
+            siteId: cleanSiteId,
+            to: phone,
+            body: confirmedText(customer, startMs, String(data.pet_name || "") || null, cleanService),
+            kind: "confirmation",
+            eventUID: cleanEventUID,
+          });
+          if (!r.ok) console.warn("Confirmation text not sent:", r.reason);
+        }
+        await scheduleReviewText({
+          siteId: cleanSiteId,
+          customer,
+          eventUID: cleanEventUID,
+          phone,
+          endMs: startMs + durationMinutes * 60_000,
+        }).catch((e) => console.error("Review text failed:", e));
+      }
     });
 
     if (!providerSent) {
@@ -1245,7 +1278,9 @@ const rescheduleUrl =
 
     return createMessageResponse({
       title: "Appointment confirmed",
-      message: "The client and business confirmation emails were sent successfully. You may close this tab.",
+      message: isPhoneEmail(clientEmail)
+        ? "The client books by text: they get the confirmation by text (when texts are on). You may close this tab."
+        : "The client and business confirmation emails were sent successfully. You may close this tab.",
       status: 200,
     });
   } catch (err) {
