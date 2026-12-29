@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import crypto from "crypto";
+import { adminKeyDebug, adminKeyOk } from "@/app/lib/adminKey";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { monthlyCap } from "@/app/lib/sms";
@@ -24,17 +24,12 @@ export const metadata: Metadata = { title: "Text costs", robots: { index: false,
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-function keyOk(given: string) {
-  const want = process.env.ADMIN_REPORT_KEY ?? "";
-  if (want.length < 16 || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(want);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string }> }) {
-  const { key = "", month: monthParam } = await searchParams;
-  if (!keyOk(key)) notFound();
+export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string; debug?: string }> }) {
+  const { key = "", month: monthParam, debug } = await searchParams;
+  // TEMPORARY: ?debug=1 says why a key isn't accepted (app/lib/adminKey.ts).
+  if (debug === "1") return <main className="p-6 text-sm">{adminKeyDebug(key)}</main>;
+  if (!adminKeyOk(key)) notFound();
 
   const now = new Date();
   const month = /^\d{4}-\d{2}$/.test(monthParam ?? "") ? monthParam! : now.toISOString().slice(0, 7);

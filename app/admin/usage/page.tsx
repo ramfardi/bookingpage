@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import crypto from "crypto";
+import { adminKeyDebug, adminKeyOk } from "@/app/lib/adminKey";
 
 import { getSupabase } from "@/app/lib/supabase";
 import { storagePaths } from "@/app/lib/accountDeletion";
@@ -34,13 +34,6 @@ const num = (name: string, fallback: number) => (Number(process.env[name]) > 0 ?
 const size = (bytes: number) => (bytes >= 1024 * MB ? `${(bytes / (1024 * MB)).toFixed(2)} GB` : `${(bytes / MB).toFixed(1)} MB`);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
-function keyOk(given: string) {
-  const want = process.env.ADMIN_REPORT_KEY ?? "";
-  if (want.length < 16 || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(want);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 function Meter({ label, used, limit, text, note }: { label: string; used: number; limit: number; text: string; note?: string }) {
   const p = pct(used, limit);
@@ -70,9 +63,11 @@ async function allRows<T>(query: (from: number, to: number) => PromiseLike<{ dat
   return out;
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string }> }) {
-  const { key = "", month: monthParam } = await searchParams;
-  if (!keyOk(key)) notFound();
+export default async function Page({ searchParams }: { searchParams: Promise<{ key?: string; month?: string; debug?: string }> }) {
+  const { key = "", month: monthParam, debug } = await searchParams;
+  // TEMPORARY: ?debug=1 says why a key isn't accepted (app/lib/adminKey.ts).
+  if (debug === "1") return <main className="p-6 text-sm">{adminKeyDebug(key)}</main>;
+  if (!adminKeyOk(key)) notFound();
 
   const now = new Date();
   const thisMonth = now.toISOString().slice(0, 7);
