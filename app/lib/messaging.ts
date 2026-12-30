@@ -1,5 +1,6 @@
 import type { CustomerConfig } from "./customerConfig";
 import { businessInCanada } from "./canada";
+import { cleanPhone } from "./phone";
 
 /*
  * How a pet grooming site talks to clients and to the owner
@@ -31,6 +32,8 @@ import { businessInCanada } from "./canada";
  */
 export const OWNER_TEXTS_ENABLED = false;
 export const REVIEW_TEXTS_ENABLED = false;
+/* Clients' text replies forwarded to the owner's private cell (messaging.ownerCell). */
+export const FORWARD_REPLIES_ENABLED = true;
 
 export type ClientChannel = "email" | "sms" | "both";
 export type OwnerAlerts = "email" | "sms" | "both";
@@ -42,6 +45,12 @@ export type MessagingConfig = {
   texts?: Partial<Record<Exclude<TextKind, "reminder">, boolean>>;
   forwardReplies?: boolean;
   ownerEmails?: boolean;
+  // The owner's own cell, private (never on the website; stripped by
+  // toPublicConfig). Clients' text replies are forwarded to it.
+  ownerCell?: string;
+  // Put the cell (not the public business phone) in texts to clients, so
+  // they text the owner directly. Off by default.
+  cellInTexts?: boolean;
 };
 
 type Cfg = Pick<CustomerConfig, "templateId" | "messaging" | "sms" | "entitlements" | "contact"> & Partial<Pick<CustomerConfig, "timeZone">> | null | undefined;
@@ -88,13 +97,24 @@ export function textOn(customer: Cfg, kind: TextKind): boolean {
 export function ownerAlerts(customer: Cfg): OwnerAlerts {
   if (!OWNER_TEXTS_ENABLED) return "email";
   const a = customer?.messaging?.ownerAlerts;
-  if (!textsAllowed(customer) || !customer?.contact?.phone?.trim()) return "email";
+  if (!textsAllowed(customer) || !ownerCell(customer)) return "email";
   return a === "sms" || a === "both" ? a : "email";
 }
 
+/* The owner's private cell, else (older sites) the business phone. */
+export const ownerCell = (customer: Cfg): string | null =>
+  cleanPhone(customer?.messaging?.ownerCell) ?? cleanPhone(customer?.contact?.phone) ?? null;
+
+/* Forward clients' replies to the owner's cell: on once a private cell is set (they can switch it off). */
 export const forwardReplies = (customer: Cfg) =>
-  OWNER_TEXTS_ENABLED &&
-  textsAllowed(customer) && Boolean(customer?.contact?.phone?.trim()) && customer?.messaging?.forwardReplies === true;
+  FORWARD_REPLIES_ENABLED &&
+  textsAllowed(customer) &&
+  Boolean(cleanPhone(customer?.messaging?.ownerCell)) &&
+  customer?.messaging?.forwardReplies !== false;
+
+/* The number texts to clients give for "call / text": the cell when the owner chose that, else the business phone. */
+export const textContactPhone = (customer: Cfg): string | null =>
+  (customer?.messaging?.cellInTexts ? cleanPhone(customer?.messaging?.ownerCell) : null) ?? cleanPhone(customer?.contact?.phone) ?? null;
 
 export const ownerEmailsOn = (customer: Cfg) => customer?.messaging?.ownerEmails !== false;
 

@@ -2,7 +2,7 @@
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { PRO_PLUS_TEXTS, proPlusOffered } from "@/app/lib/petPlans";
-import { OWNER_TEXTS_ENABLED, REVIEW_TEXTS_ENABLED, type ClientChannel, type MessagingConfig, type OwnerAlerts } from "@/app/lib/messaging";
+import { FORWARD_REPLIES_ENABLED, OWNER_TEXTS_ENABLED, REVIEW_TEXTS_ENABLED, type ClientChannel, type MessagingConfig, type OwnerAlerts } from "@/app/lib/messaging";
 import { smsPlatformOn } from "./SmsSettings";
 
 /*
@@ -199,6 +199,47 @@ export default function MessagingSettings({
             </span>
           </label>
         </>
+      )}
+
+      {/* The owner's private cell: clients' text replies are forwarded there. */}
+      {textsOffered && (
+        <div className="rounded-xl border border-gray-200 p-3">
+          <label className="block text-sm font-medium text-gray-800" htmlFor="owner-cell">
+            Your cell for clients&apos; text replies <span className="font-normal text-gray-500">(private)</span>
+          </label>
+          <input
+            id="owner-cell"
+            type="tel"
+            inputMode="tel"
+            maxLength={20}
+            value={m.ownerCell ?? ""}
+            placeholder="e.g. 604 555 0100"
+            onChange={(e) => setM({ ownerCell: e.target.value })}
+            className="mt-1 w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            🔒 Never shown on your website (that&apos;s the phone in Contact details). When a client replies to one of our texts, it&apos;s
+            sent to this number too (about 2¢ each) and saved in 💬 Texts.
+          </p>
+          {FORWARD_REPLIES_ENABLED && m.ownerCell?.trim() && (
+            <label className="mt-2 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={m.forwardReplies !== false} onChange={(e) => setM({ forwardReplies: e.target.checked })} />
+              <span>Forward clients&apos; replies to this cell</span>
+            </label>
+          )}
+          {m.ownerCell?.trim() && (
+            <label className="mt-1 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={m.cellInTexts === true} onChange={(e) => setM({ cellInTexts: e.target.checked })} />
+              <span>
+                Put this cell in texts to clients
+                <span className="block text-xs text-gray-500">
+                  Texts say &ldquo;To change it, text or call [your cell]&rdquo;, so clients text you directly (free). Only clients who
+                  get a text see it, never the website.
+                </span>
+              </span>
+            </label>
+          )}
+        </div>
       )}
 
       <label className="flex items-start gap-2 text-sm">

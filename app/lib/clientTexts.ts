@@ -2,7 +2,7 @@ import "server-only";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
-import { textOn } from "@/app/lib/messaging";
+import { textContactPhone, textOn } from "@/app/lib/messaging";
 import { sendSiteText } from "@/app/lib/sms";
 
 /*
@@ -26,9 +26,11 @@ export function whenText(customer: CustomerConfig, startMs: number): string {
   }
 }
 
+/* " or call (604) 555-0100": the business phone, or the owner's cell when they chose to share it in texts ("text or call"). */
 const callLine = (c: CustomerConfig) => {
-  const phone = c.contact?.phone?.trim();
-  return phone ? ` or call ${formatPhone(cleanPhone(phone) ?? phone) || phone}` : "";
+  const phone = textContactPhone(c);
+  if (!phone) return "";
+  return ` or ${c.messaging?.cellInTexts ? "text or call" : "call"} ${formatPhone(phone) || phone}`;
 };
 
 export const confirmedText = (c: CustomerConfig, startMs: number, pet: string | null, service: string) =>

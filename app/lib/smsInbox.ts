@@ -143,7 +143,7 @@ async function forwardToOwner(siteId: string, from: string, body: string) {
   if (!site?.data) return;
   const customer = await withEntitlements(siteId, site.data as CustomerConfig);
   if (!forwardReplies(customer)) return;
-  const owner = cleanPhone(customer.contact?.phone);
+  const owner = cleanPhone(customer.messaging?.ownerCell);
   if (!owner || owner === cleanPhone(from)) return;
   const name = (await namesFor(siteId, [from])).get(from) ?? null;
   const who = name ? `${name} (${formatPhone(from) || from})` : formatPhone(from) || from;

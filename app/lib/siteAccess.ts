@@ -39,6 +39,12 @@ export function toPublicConfig(config: CustomerConfig): CustomerConfig {
   // The owner's home base (mobile services) stays private too.
   if (rest.mobile) rest.mobile = publicMobile(rest.mobile);
   // "Don't show my address": the street address never leaves the server.
+  // The owner's private cell (clients' text replies go there): never public.
+  if (rest.messaging?.ownerCell) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { ownerCell, ...messaging } = rest.messaging;
+    rest.messaging = messaging;
+  }
   if (rest.contact?.hideAddress) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { address, ...contact } = rest.contact;

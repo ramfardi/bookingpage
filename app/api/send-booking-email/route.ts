@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { deliverableEmail, phoneEmail } from "@/app/lib/clientIdentity";
-import { onlineBooking, ownerAlerts, textOnly } from "@/app/lib/messaging";
+import { onlineBooking, ownerAlerts, ownerCell, textOnly } from "@/app/lib/messaging";
 import { sendSiteText } from "@/app/lib/sms";
 import { ownerAlertText } from "@/app/lib/clientTexts";
 import { shortLink } from "@/app/lib/shortLinks";
@@ -1099,7 +1099,7 @@ if (quota.duplicate) {
     if (alerts !== "email") {
       const r = await sendSiteText({
         siteId: cleanCustomerKey,
-        to: customer.contact?.phone ?? "",
+        to: ownerCell(customer) ?? "",
         body: ownerAlertText(customer, {
           startMs: Date.parse(normalizedAppointmentAt),
           pet: cleanPetName || null,

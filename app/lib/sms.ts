@@ -1,5 +1,5 @@
 import "server-only";
-import { textOn } from "@/app/lib/messaging";
+import { textContactPhone, textOn } from "@/app/lib/messaging";
 import { isPhoneEmail } from "@/app/lib/clientIdentity";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -173,8 +173,10 @@ const cut = (text: string, max: number) => (text.length <= max ? text : `${text.
 
 export function reminderText(row: Row, customer: CustomerConfig): string {
   const lang = clientLanguage(customer);
-  const phoneRaw = customer.contact?.phone?.trim();
-  const phone = phoneRaw ? formatPhone(cleanPhone(phoneRaw) ?? phoneRaw) || phoneRaw : "";
+  // The business phone, or the owner's cell when they chose to share it in texts.
+  const contactPhone = textContactPhone(customer);
+  const phone = contactPhone ? formatPhone(contactPhone) || contactPhone : "";
+  const viaCell = customer.messaging?.cellInTexts === true && Boolean(phone);
   const business = (customer.businessName || "your groomer").replace(/\s+/g, " ").trim();
   const pet = String(row.pet_name ?? "").trim();
   const service = String(row.service ?? "appointment").replace(/\s+/g, " ").trim();
@@ -199,7 +201,9 @@ export function reminderText(row: Row, customer: CustomerConfig): string {
   const when = whenText(row, customer).replace(" at ", ", "); // "Tue, Jan 5, 10:00 AM"
   const what = `${pet ? `${pet}'s` : "Your"}`;
   const build = (biz: string, svc: string, ph: string) =>
-    `Reminder: ${what} ${svc} at ${biz}, ${when}. Reply to change${ph ? ` or call ${ph}` : ""}. STOP to opt out`;
+    viaCell && ph
+      ? `Reminder: ${what} ${svc} at ${biz}, ${when}. To change it, text or call ${ph}. STOP to opt out`
+      : `Reminder: ${what} ${svc} at ${biz}, ${when}. Reply to change${ph ? ` or call ${ph}` : ""}. STOP to opt out`;
   return fit([
     build(cut(business, 40), cut(service, 60), phone),
     build(cut(business, 40), cut(service, 60), ""),

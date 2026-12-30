@@ -2711,8 +2711,10 @@ const galleryImages = (
 <section className="mb-8">
   <h3 className="font-medium mb-3">Contact information</h3>
 
-  <p className="text-sm text-gray-500 mb-4">
-    Shown on your homepage with your social links.
+  <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    🌐 <strong>Shown publicly on your website</strong>: the address, phone and email here are visible to anyone. Want a number
+    only for clients&apos; text replies? Use <strong>Your cell for clients&apos; text replies (private)</strong> in Bookings,
+    emails and texts. To keep your street address off the site, tick &ldquo;Don&apos;t show my address&rdquo;.
   </p>
 
   {/* ADDRESS */}
