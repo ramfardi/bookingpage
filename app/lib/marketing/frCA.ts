@@ -1,6 +1,6 @@
 import { FREE_BOOKINGS, PET_PLANS, PRO_PLUS_TEXTS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 import type { MarketingSite } from "./types";
-import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffPriceText } from "@/app/lib/staff";
+import { STAFF_FORWARD_TEXTS, STAFF_TEXTS, TRIAL_STAFF_SEATS, staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
 
 /*
  * French (Quebec) copy of the pet grooming marketing site: /fr/toilettage.
@@ -99,7 +99,7 @@ export const frCA: MarketingSite = {
     teamBox: {
       title: `👥 Équipe : +${staffPriceText()}/mois par toiletteur`,
       items: ["Chaque toiletteur a son horaire et son calendrier", "Les clients choisissent un toiletteur, ou peu importe qui est libre", "Vue de la journée avec une colonne par toiletteur"],
-      plusTexts: `${STAFF_TEXTS} textos de plus par mois par toiletteur`,
+      plusTexts: `Réponses des clients transférées au cellulaire de leur toiletteur · en option, ils répondent eux-mêmes : ${staffReplyPriceText()}/mois par toiletteur au lieu de ${staffPriceText()}`,
       note: `Vous travaillez seul? Rien de plus à payer. Jusqu’à ${TRIAL_STAFF_SEATS} toiletteurs gratuits pendant vos toilettages offerts.`,
     },
     planTaglines: {
@@ -761,7 +761,9 @@ export const frCA: MarketingSite = {
     "Morning email for each groomer": { title: "Courriel du matin pour chaque toiletteur", text: "Chaque toiletteur peut recevoir sa journée par courriel chaque matin, avec ses visites seulement." },
     "A route for each van": { title: "Un trajet pour chaque fourgonnette", text: "Les équipes mobiles voient le trajet de chaque toiletteur sur la carte et optimisent la journée de chaque fourgonnette séparément." },
     "Commissions, tips and payroll export": { title: "Commissions, pourboires et export de paie", text: "Fixez la commission de chaque toiletteur avec une date de début (la paie passée ne change jamais), voyez ses pourboires par carte et téléchargez un CSV de paie." },
-    [`${STAFF_TEXTS} more texts a month per groomer`]: { title: `${STAFF_TEXTS} textos de plus par mois par toiletteur`, text: "Avec Pro Plus, chaque siège de toiletteur s’ajoute à vos textos du mois, pour que les rappels ne manquent jamais." },
+    [`${STAFF_TEXTS} more texts a month per groomer`]: { title: `${STAFF_TEXTS} textos de plus par mois par toiletteur`, text: `Avec Pro Plus, chaque siège de toiletteur s’ajoute à vos textos du mois, pour que les rappels ne manquent jamais : ${STAFF_TEXTS} avec les sièges bidirectionnels, ${STAFF_FORWARD_TEXTS} avec les sièges de transfert.` },
+    "Clients' replies go to their groomer": { title: "Les réponses des clients vont à leur toiletteur", text: `Vos clients textent votre numéro d’entreprise. Quand ils répondent, la réponse est transférée au toiletteur avec qui ils ont rendez-vous, sur son propre cellulaire. Inclus dans le siège à ${staffPriceText()}.` },
+    "Groomers can reply from their own phone": { title: "Les toiletteurs répondent de leur propre cellulaire", text: `En option : les toiletteurs répondent au texto transféré, et le client le reçoit de votre numéro d’entreprise, dans la même conversation. ${staffReplyPriceText()}/mois par toiletteur au lieu de ${staffPriceText()}.` },
     "Your clients and bookings belong to you": {"title":"Vos clients et réservations vous appartiennent","text":"Vos clients, leurs animaux et votre historique de réservations sont à vous. Nous ne les vendons jamais et ne les utilisons jamais pour de la publicité."},
     "Private: only you can open your client list": {"title":"Privé : vous seul ouvrez votre liste de clients","text":"Elle est protégée par votre lien privé et un code envoyé à votre courriel. Les autres entreprises et le public ne peuvent pas la voir."},
     "Take it with you: download everything as CSV": {"title":"Emportez-les : téléchargez tout en CSV","text":"Clients, animaux, rendez-vous, factures et paiements en un clic, à ouvrir dans Excel ou à importer ailleurs, quand vous voulez."},

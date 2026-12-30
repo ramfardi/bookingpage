@@ -9,7 +9,7 @@ import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { cleanPhone, formatPhone, smsLink } from "@/app/lib/phone";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join, themeFor } from "@/app/lib/email/template";
 import { capReason, insertSmsRow, monthlyCap, sendSiteText, sendText, siteTextCap, siteServiceSid, smsConfigured, usedThisMonth } from "@/app/lib/sms";
-import { forwardReplies } from "@/app/lib/messaging";
+import { FORWARD_REPLIES_ENABLED, textsAllowed } from "@/app/lib/messaging";
 
 /*
  * Two-way texting (Pro Plus, pet grooming).
@@ -142,40 +142,90 @@ export async function recordIncoming(input: {
 }
 
 /*
- * "Forward clients' text replies to my phone" (app/lib/messaging.ts): the
- * client's text goes to the owner's own phone too (1 text each). Never a
- * text from the owner's own number (that would loop).
+ * A client's text reply, forwarded (Pro Plus, app/lib/messaging.ts):
+ * - to the groomer they're booked with (their next appointment, else the
+ *   latest), when that groomer has a private cell (Team tab);
+ *   . "Groomers can reply" on ($8 seats): the groomer answers by replying;
+ *   . receive-only ($5 seats): the text says plainly that replying won't
+ *     reach the client, and gives the client's number to call or text;
+ * - to the owner's private cell when there's no groomer cell, and as a
+ *   copy when the owner asked for one (staff.ownerCopyReplies).
+ * Never back to the number that sent it (that would loop).
  */
 async function forwardToOwner(siteId: string, from: string, body: string) {
   const { data: site } = await db().from("sites").select("data").eq("site_id", siteId).maybeSingle();
   if (!site?.data) return;
   const customer = await withEntitlements(siteId, site.data as CustomerConfig);
-  if (!forwardReplies(customer)) return;
+  if (!FORWARD_REPLIES_ENABLED || !textsAllowed(customer) || customer.messaging?.forwardReplies === false) return;
+
+  const sender = cleanPhone(from);
   const owner = cleanPhone(customer.messaging?.ownerCell);
-  if (!owner || owner === cleanPhone(from)) return;
+  const groomer = await groomerFor(siteId, customer, from);
   const name = (await namesFor(siteId, [from])).get(from) ?? null;
   const who = name ? `${name} (${formatPhone(from) || from})` : formatPhone(from) || from;
-  const r = await sendSiteText({
-    siteId,
-    to: owner,
-    body: `💬 ${who}: ${body.slice(0, 400)} (Reply here to answer ${name ?? "them"}.)`,
-    kind: "forward",
-    // Which client this forward was about, so the owner's reply goes back to them (ownerReply).
-    eventUID: `${FORWARD_TAG}${from}`,
-    toOwner: true,
-  });
-  if (!r.ok) console.warn("Forward to owner not sent:", r.reason);
+  const text = body.slice(0, 400);
+  const send = (to: string, tail: string) =>
+    sendSiteText({ siteId, to, body: `💬 ${who}: ${text} ${tail}`, kind: "forward", eventUID: `${FORWARD_TAG}${from}`, toOwner: true }).then((r) => {
+      if (!r.ok) console.warn("Forward not sent:", r.reason);
+    });
+
+  const groomerCell = groomer ? cleanPhone(groomer.cell) : null;
+  if (groomerCell && groomerCell !== sender) {
+    const canReply = customer.staff?.groomerReplies === true;
+    await send(
+      groomerCell,
+      canReply
+        ? `(Reply here to answer ${name ?? "them"}.)`
+        : `(Replying here won't reach ${name ?? "the client"}. To change anything, call or text them at ${formatPhone(from) || from}.)`
+    );
+    if (customer.staff?.ownerCopyReplies && owner && owner !== groomerCell && owner !== sender) {
+      await send(owner, `(Sent to ${groomer!.name}. Reply here to answer ${name ?? "them"}.)`);
+    }
+    return;
+  }
+  if (owner && owner !== sender) await send(owner, `(Reply here to answer ${name ?? "them"}.)`);
+}
+
+/* The groomer a client is booked with: their next appointment's, else their latest's. */
+async function groomerFor(siteId: string, customer: CustomerConfig, phone: string) {
+  const members = (customer.staff?.members ?? []).filter((m) => !m.hidden && cleanPhone(m.cell));
+  if (!members.length) return null;
+  const now = new Date().toISOString();
+  const { data: next } = await db()
+    .from("booking_appointments")
+    .select("staff_id")
+    .eq("site_id", siteId)
+    .eq("customer_phone", phone)
+    .gte("appointment_at", now)
+    .order("appointment_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  let staffId = (next?.staff_id as string | null) ?? null;
+  if (!next) {
+    const { data: last } = await db()
+      .from("booking_appointments")
+      .select("staff_id")
+      .eq("site_id", siteId)
+      .eq("customer_phone", phone)
+      .order("appointment_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    staffId = (last?.staff_id as string | null) ?? null;
+  }
+  return members.find((m) => m.id === staffId) ?? null;
 }
 
 const FORWARD_TAG = "fwd:";
 const RELAY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /*
- * The owner replies, from their private cell, to a forwarded text: their
- * message goes to that client (the one in the most recent forward, within
- * 7 days), from the same number the client has been texting. Counts toward
- * the monthly texts and shows in 💬 Texts like a reply from the inbox.
- * Returns true when the text was the owner's (handled), false otherwise.
+ * The owner or a groomer replies, from their private cell, to a forwarded
+ * text: their message goes to that client (the one in the most recent
+ * forward to this cell, within 7 days), from the same number the client has
+ * been texting. Counts toward the monthly texts and shows in 💬 Texts.
+ * Groomers only when "Groomers can reply" is on ($8 seats); a receive-only
+ * groomer is told (once per text) to call or text the client directly.
+ * Returns true when the text came from the owner / a groomer (handled).
  */
 export async function ownerReply(from: string, body: string): Promise<boolean> {
   const { data } = await db()
@@ -195,15 +245,32 @@ export async function ownerReply(from: string, body: string): Promise<boolean> {
   const { data: site } = await db().from("sites").select("data").eq("site_id", siteId).maybeSingle();
   if (!site?.data) return true;
   const customer = await withEntitlements(siteId, site.data as CustomerConfig);
-  // Only from the cell the owner set, while forwarding is on.
-  if (!forwardReplies(customer) || cleanPhone(customer.messaging?.ownerCell) !== cleanPhone(from)) return false;
+  if (!FORWARD_REPLIES_ENABLED || !textsAllowed(customer)) return false;
+
+  const sender = cleanPhone(from);
+  const isOwner = sender && cleanPhone(customer.messaging?.ownerCell) === sender;
+  const groomer = (customer.staff?.members ?? []).find((m) => !m.hidden && sender && cleanPhone(m.cell) === sender);
+  if (!isOwner && !groomer) return false;
+
+  // A receive-only groomer ($5 seat): replying here doesn't reach the client.
+  if (!isOwner && customer.staff?.groomerReplies !== true) {
+    const name = (await namesFor(siteId, [client])).get(client) ?? "the client";
+    await sendSiteText({
+      siteId,
+      to: from,
+      body: `Your reply wasn't sent: replies to this number don't reach clients. Please call or text ${name} directly at ${formatPhone(client) || client}.`,
+      kind: "forward",
+      toOwner: true,
+    }).catch(() => {});
+    return true;
+  }
 
   try {
     await sendReply(siteId, customer, client, body);
   } catch (error) {
     const reason = error instanceof TextError ? error.message : "Couldn't send it.";
-    console.warn("Owner's reply not passed on:", reason);
-    // Tell the owner, so they know to call instead.
+    console.warn("Reply not passed on:", reason);
+    // Tell the sender, so they know to call instead.
     await sendSiteText({ siteId, to: from, body: `Not sent to your client: ${reason} Please call them or use 💬 Texts.`, kind: "forward", toOwner: true }).catch(() => {});
   }
   return true;

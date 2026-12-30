@@ -2023,6 +2023,7 @@ const galleryImages = (
         locked={!hasPro}
         onUpgrade={() => setBillingOpen(true)}
         onChange={(staff) => setCustomer({ ...customer, staff })}
+        hasProPlus={customer.entitlements?.autoTexts === true}
       />
     </div>
   </EditorBlock>

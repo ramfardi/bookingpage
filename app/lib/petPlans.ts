@@ -13,7 +13,7 @@
  * "Bookings" = rows in booking_appointments (cancelled ones are deleted, so
  * they don't count). Sites created before this keep their old end date.
  */
-import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffOffered, staffPriceText } from "./staff";
+import { STAFF_FORWARD_TEXTS, STAFF_TEXTS, TRIAL_STAFF_SEATS, staffOffered, staffPriceText, staffReplyPriceText } from "./staff";
 
 export const FREE_BOOKINGS = 100;
 export const TRIAL_DAYS = 90;
@@ -185,7 +185,9 @@ export const TEAM_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", group: "team", title: "Morning email for each groomer", text: "Each groomer can get their day by email every morning, with only their own visits." },
   { audience: "all", plan: "pro", group: "team", title: "A route for each van", text: "Mobile teams see each groomer's route on the map and optimize each van's day on its own." },
   { audience: "all", plan: "pro", group: "team", title: "Commissions, tips and payroll export", text: "Set each groomer's commission with a start date (past pay never changes), see their card tips, and download a payroll CSV." },
-  { audience: "all", plan: "proplus", group: "team", title: `${STAFF_TEXTS} more texts a month per groomer`, text: "On Pro Plus, every groomer seat adds to your monthly text allowance, so reminders never run out." },
+  { audience: "all", plan: "proplus", group: "team", title: `${STAFF_TEXTS} more texts a month per groomer`, text: `On Pro Plus, every groomer seat adds to your monthly texts, so reminders never run out: ${STAFF_TEXTS} with two-way seats, ${STAFF_FORWARD_TEXTS} with forward-only seats.` },
+  { audience: "all", plan: "proplus", group: "team", title: "Clients' replies go to their groomer", text: `Clients text your one business number. When they answer, the reply is forwarded to the groomer they're booked with, on the groomer's own phone. Included in the ${staffPriceText()} seat.` },
+  { audience: "all", plan: "proplus", group: "team", title: "Groomers can reply from their own phone", text: `Optional: groomers answer by replying to the forwarded text, and the client gets it from your business number, in the same conversation. ${staffReplyPriceText()}/month per groomer instead of ${staffPriceText()}.` },
 ];
 
 /*

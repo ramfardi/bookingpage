@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import CanadaFlag from "@/components/CanadaFlag";
 import FeatureGroupList from "@/components/pet/FeatureGroupList";
 import { PET_FEATURES, PET_PLANS, FREE_BOOKINGS, PRO_PLUS_TEXTS, formatPlanPrice, shownPlanKeys, type PetPlanKey } from "@/app/lib/petPlans";
-import { STAFF_TEXTS, TRIAL_STAFF_SEATS, staffOffered, staffPriceText } from "@/app/lib/staff";
+import { TRIAL_STAFF_SEATS, staffOffered, staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
 
 /*
  * Basic / Pro (/ Pro Plus, when offered) cards with what each includes. Used on /pet-grooming/pricing
@@ -116,7 +116,13 @@ export default function PlanCards({
                   <li>✓ Each groomer has their own hours and calendar</li>
                   <li>✓ Clients choose a groomer, or &ldquo;anyone available&rdquo;</li>
                   <li>✓ Day view with a column per groomer</li>
-                  {plus && <li>✓ {STAFF_TEXTS} more texts a month per groomer</li>}
+                  {plus && <li>✓ Clients&apos; text replies go to their groomer&apos;s phone</li>}
+                  {plus && (
+                    <li>
+                      ✓ Optional: groomers reply from their own phone, {staffReplyPriceText()}/month per groomer instead of {staffPriceText()}
+                    </li>
+                  )}
+                  {plus && <li>✓ More texts each month for every groomer you add</li>}
                 </ul>
                 <p className="mt-1.5 text-xs text-slate-500">Working solo? You pay nothing extra. Up to {TRIAL_STAFF_SEATS} groomers free during the free start.</p>
               </div>

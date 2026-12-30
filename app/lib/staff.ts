@@ -30,8 +30,10 @@ export const TRIAL_STAFF_SEATS = 3;
 /* Most groomers a team can have (owner not counted). */
 export const MAX_STAFF = 20;
 
-/* Pro Plus: texts a month included for each extra groomer (on top of PRO_PLUS_TEXTS). */
+/* Pro Plus: texts a month included for each extra groomer (on top of PRO_PLUS_TEXTS), when groomers can reply ($8 seats). */
 export const STAFF_TEXTS = 200;
+/* Receive-only seats ($5): replies are forwarded to the groomer's cell, who can't answer through the business number. */
+export const STAFF_FORWARD_TEXTS = 120;
 
 /* Clock in / out for groomers. Needs supabase/time_clock.sql, then NEXT_PUBLIC_TIME_CLOCK=on. */
 export const TIME_CLOCK = process.env.NEXT_PUBLIC_TIME_CLOCK === "on";
@@ -40,7 +42,11 @@ export const staffOffered = () => process.env.NEXT_PUBLIC_STAFF === "on";
 
 /* Monthly price per extra groomer. Must match the Stripe price in STRIPE_PRICE_PET_STAFF. */
 export const STAFF_PRICE = Number(process.env.NEXT_PUBLIC_STAFF_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_STAFF_PRICE) : 5;
-export const staffPriceText = () => `$${STAFF_PRICE % 1 ? STAFF_PRICE.toFixed(2) : STAFF_PRICE}`;
+export const staffPriceText = () => `${STAFF_PRICE % 1 ? STAFF_PRICE.toFixed(2) : STAFF_PRICE}`;
+
+/* Seat price when groomers can reply to clients through the business number (Pro Plus). Must match STRIPE_PRICE_PET_STAFF_REPLY. */
+export const STAFF_REPLY_PRICE = Number(process.env.NEXT_PUBLIC_STAFF_REPLY_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_STAFF_REPLY_PRICE) : 8;
+export const staffReplyPriceText = () => `${STAFF_REPLY_PRICE % 1 ? STAFF_REPLY_PRICE.toFixed(2) : STAFF_REPLY_PRICE}`;
 
 export type StaffMember = {
   id: string; // permanent
@@ -55,6 +61,9 @@ export type StaffMember = {
   linkVersion?: number; // bumped to reset their private "My day" link
   pay?: PayRate[]; // commission history, oldest first (earnings, app/lib/staffEarnings.ts)
   hourly?: HourlyRate[]; // hourly pay history for clocked hours, oldest first
+  // Private cell (Pro Plus): clients' text replies go to the groomer they're booked with.
+  // Never public (toPublicConfig strips it).
+  cell?: string;
 };
 
 /* Commission from a date on: "50% from 2027-01-01". Earlier visits keep the older rate. */
@@ -71,6 +80,12 @@ export type StaffConfig = {
   ownerBookable?: boolean; // false = the owner doesn't take bookings (only the team does)
   clientsChoose?: boolean; // clients pick a groomer (default true)
   showPhones?: boolean; // groomers see clients' phone numbers on their "My day" page / email (default off)
+  // Pro Plus: groomers can answer clients' texts through the business number
+  // (seats at STAFF_REPLY_PRICE instead of STAFF_PRICE). Set by the billing
+  // endpoint together with the Stripe seat price, never by a plain save.
+  groomerReplies?: boolean;
+  // The owner also gets a copy of replies forwarded to a groomer (1 text each).
+  ownerCopyReplies?: boolean;
 };
 
 export const STAFF_COLORS = ["#0f766e", "#7c3aed", "#db2777", "#ea580c", "#2563eb", "#65a30d", "#0891b2", "#9333ea"];
@@ -209,6 +224,7 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
       ...(Number.isInteger(m.linkVersion) && m.linkVersion! > 0 ? { linkVersion: Math.min(m.linkVersion!, 1_000_000) } : {}),
       ...(Array.isArray(m.pay) && m.pay.length ? { pay: cleanPay(m.pay) } : {}),
       ...(Array.isArray(m.hourly) && m.hourly.length ? { hourly: cleanHourly(m.hourly) } : {}),
+      ...(typeof m.cell === "string" && m.cell.replace(/\D/g, "").length >= 7 ? { cell: m.cell.trim().slice(0, 20) } : {}),
     }));
   // Never more than MAX_STAFF visible groomers.
   let visible = 0;
@@ -221,6 +237,8 @@ export function cleanStaff(value: unknown): StaffConfig | undefined {
     ...(v.ownerBookable === false ? { ownerBookable: false } : {}),
     ...(v.clientsChoose === false ? { clientsChoose: false } : {}),
     ...(v.showPhones === true ? { showPhones: true } : {}),
+    ...(v.groomerReplies === true ? { groomerReplies: true } : {}),
+    ...(v.ownerCopyReplies === true ? { ownerCopyReplies: true } : {}),
   };
 }
 

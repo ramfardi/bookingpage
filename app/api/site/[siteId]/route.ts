@@ -131,6 +131,14 @@ export async function PUT(
     if (staff) data.staff = staff;
     else delete data.staff;
   }
+  // "Groomers can reply" changes the seat price: only the billing endpoint sets it.
+  {
+    const paid = (site.data as CustomerConfig).staff?.groomerReplies === true;
+    if (data.staff) {
+      if (paid) data.staff.groomerReplies = true;
+      else delete data.staff.groomerReplies;
+    }
+  }
 
   const { error } = await getSupabase()
     .from("sites")

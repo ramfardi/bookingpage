@@ -8,7 +8,7 @@ import { withEntitlements } from "@/app/lib/plan";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
 import { businessInCanada, isCanadianMobile } from "@/app/lib/canada";
 import { PRO_PLUS_TEXTS } from "@/app/lib/petPlans";
-import { STAFF_TEXTS } from "@/app/lib/staff";
+import { STAFF_TEXTS, STAFF_FORWARD_TEXTS } from "@/app/lib/staff";
 import { clientLanguage, intlLocale, type ClientLanguage } from "@/app/lib/i18n";
 import { smsAt, smsReminder } from "@/app/lib/i18n/text/smsReminder";
 
@@ -76,9 +76,11 @@ export const platformMonthlyCap = () => {
 };
 
 /* Segments a site may send this month: the base allowance + STAFF_TEXTS per paid groomer seat (in texts, times segmentsPerText). */
-export const monthlyCap = (staffSeats = 0) => {
+export const monthlyCap = (staffSeats = 0, groomerReplies = true) => {
   const n = Number(process.env.SMS_MONTHLY_CAP);
-  const texts = (Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS) + Math.max(0, staffSeats) * STAFF_TEXTS;
+  // Seats where groomers can reply ($8): STAFF_TEXTS each; receive-only seats ($5): STAFF_FORWARD_TEXTS.
+  const perSeat = groomerReplies ? STAFF_TEXTS : STAFF_FORWARD_TEXTS;
+  const texts = (Number.isFinite(n) && n >= 0 ? n : PRO_PLUS_TEXTS) + Math.max(0, staffSeats) * perSeat;
   return Math.round(texts * segmentsPerText());
 };
 
@@ -106,7 +108,10 @@ export async function paidStaffSeats(siteId: string): Promise<number> {
 }
 
 /* This site's monthly text allowance. */
-export const siteTextCap = async (siteId: string) => monthlyCap(await paidStaffSeats(siteId));
+export const siteTextCap = async (siteId: string) => {
+  const [seats, { data }] = await Promise.all([paidStaffSeats(siteId), getSupabase().from("sites").select("data").eq("site_id", siteId).maybeSingle()]);
+  return monthlyCap(seats, (data?.data as CustomerConfig | undefined)?.staff?.groomerReplies === true);
+};
 
 /* The site sends automatic reminders: platform on, owner switched it on, Pro Plus plan. */
 export function autoRemindersOn(customer: CustomerConfig | null | undefined): boolean {

@@ -40,6 +40,17 @@ export function staffPriceId(): string | null {
   return process.env.STRIPE_PRICE_PET_STAFF?.trim() || null;
 }
 
+/* $8/month per extra groomer when groomers can reply to clients' texts (staff.groomerReplies). */
+export function staffReplyPriceId(): string | null {
+  return process.env.STRIPE_PRICE_PET_STAFF_REPLY?.trim() || null;
+}
+
+/* Either seat price: the staff line of a subscription. */
+export const isStaffPrice = (id?: string | null) => Boolean(id) && (id === staffPriceId() || id === staffReplyPriceId());
+
+/* The seat price for this site: with replies ($8) or receive-only ($5). */
+export const seatPriceFor = (replies: boolean) => (replies ? staffReplyPriceId() : staffPriceId());
+
 export function planForPriceId(priceId?: string | null): PetPlanKey | null {
   if (!priceId) return null;
   for (const key of ["basic", "pro", "proplus"] as const) {
@@ -75,8 +86,8 @@ export async function syncSubscription(
   }
 
   // The plan line, found by its price (the staff line may come first).
-  const item = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => i.price?.id !== staffPriceId()) ?? sub.items.data[0];
-  const staffItem = staffPriceId() ? sub.items.data.find((i) => i.price?.id === staffPriceId()) : undefined;
+  const item = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => !isStaffPrice(i.price?.id)) ?? sub.items.data[0];
+  const staffItem = sub.items.data.find((i) => isStaffPrice(i.price?.id));
   const plan = planForPriceId(item?.price?.id) ?? (isPetPlanKey(sub.metadata?.plan) ? sub.metadata.plan : null);
   const periodEnd =
     (sub as unknown as { current_period_end?: number }).current_period_end ??
@@ -148,10 +159,11 @@ async function liveSubscription(siteId: string) {
  * Paid groomer seats (Pro / Pro Plus only). Adds, changes or removes the
  * staff line; Stripe prorates the difference on the next invoice.
  */
-export async function setStaffSeats(siteId: string, seats: number): Promise<ChangeResult> {
-  const price = staffPriceId();
+export async function setStaffSeats(siteId: string, seats: number, replies = false): Promise<ChangeResult> {
+  // The seat price follows "Groomers can reply" ($8) or not ($5).
+  const price = seatPriceFor(replies);
   if (!price) {
-    console.error("Missing STRIPE_PRICE_PET_STAFF.");
+    console.error(replies ? "Missing STRIPE_PRICE_PET_STAFF_REPLY." : "Missing STRIPE_PRICE_PET_STAFF.");
     return { ok: false, error: "Team seats aren't available right now.", status: 500 };
   }
   const sub = await liveSubscription(siteId);
@@ -160,10 +172,10 @@ export async function setStaffSeats(siteId: string, seats: number): Promise<Chan
   const plan = planForPriceId(planItem?.price?.id);
   if (!plan || plan === "basic") return { ok: false, error: "Team seats come with Pro and Pro Plus. Switch to Pro first.", status: 400 };
 
-  const staffItem = sub.items.data.find((i) => i.price?.id === price);
+  const staffItem = sub.items.data.find((i) => isStaffPrice(i.price?.id));
   const items =
     seats > 0
-      ? [staffItem ? { id: staffItem.id, quantity: seats } : { price, quantity: seats }]
+      ? [staffItem ? { id: staffItem.id, price, quantity: seats } : { price, quantity: seats }]
       : staffItem
         ? [{ id: staffItem.id, deleted: true }]
         : [];
@@ -182,19 +194,57 @@ export async function changePlan(siteId: string, plan: PetPlanKey): Promise<Chan
   }
   const sub = await liveSubscription(siteId);
   if (!sub) return { ok: false, error: "No active plan to switch. Choose a plan instead.", status: 400 };
-  const planItem = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => i.price?.id !== staffPriceId());
+  const planItem = sub.items.data.find((i) => planForPriceId(i.price?.id)) ?? sub.items.data.find((i) => !isStaffPrice(i.price?.id));
   if (!planItem) return { ok: false, error: "Couldn't find your plan in Stripe.", status: 500 };
   if (planItem.price?.id === price) return { ok: true };
 
-  const staffItem = staffPriceId() ? sub.items.data.find((i) => i.price?.id === staffPriceId()) : undefined;
+  const staffItem = sub.items.data.find((i) => isStaffPrice(i.price?.id));
   await stripe().subscriptions.update(sub.id, {
     items: [
       { id: planItem.id, price },
       ...(plan === "basic" && staffItem ? [{ id: staffItem.id, deleted: true }] : []),
+      // Leaving Pro Plus: groomers can't reply any more, seats back to $5.
+      ...(plan === "pro" && staffItem && staffItem.price?.id === staffReplyPriceId() && staffPriceId()
+        ? [{ id: staffItem.id, price: staffPriceId()!, quantity: staffItem.quantity ?? 1 }]
+        : []),
     ],
     proration_behavior: "create_prorations",
     metadata: { ...sub.metadata, plan },
   });
   await syncSubscription(sub.id, siteId);
+  if (plan !== "proplus") await setGroomerReplies(siteId, false).catch((e) => console.error("Turning off groomer replies failed:", e));
+  return { ok: true };
+}
+
+/*
+ * Pro Plus: "Groomers can reply to clients' texts" on / off. Changes the
+ * seat price of the staff line ($5 <-> $8, prorated) and saves the setting
+ * on the site in the same step, so billing and the site always agree.
+ * No paid seats (free start, or no team yet): only the setting changes.
+ */
+export async function setGroomerReplies(siteId: string, on: boolean): Promise<ChangeResult> {
+  const sub = await liveSubscription(siteId);
+  const staffItem = sub?.items.data.find((i) => isStaffPrice(i.price?.id));
+  if (sub && staffItem) {
+    const price = seatPriceFor(on);
+    if (!price) {
+      console.error(on ? "Missing STRIPE_PRICE_PET_STAFF_REPLY." : "Missing STRIPE_PRICE_PET_STAFF.");
+      return { ok: false, error: "This option isn't available right now.", status: 500 };
+    }
+    if (staffItem.price?.id !== price) {
+      await stripe().subscriptions.update(sub.id, {
+        items: [{ id: staffItem.id, price, quantity: staffItem.quantity ?? 1 }],
+        proration_behavior: "create_prorations",
+      });
+      await syncSubscription(sub.id, siteId);
+    }
+  }
+  const { data: site, error } = await getSupabase().from("sites").select("data").eq("site_id", siteId).maybeSingle();
+  if (error || !site?.data) return { ok: false, error: "Couldn't save the setting.", status: 500 };
+  const data = site.data as { staff?: { members?: unknown[]; groomerReplies?: boolean } };
+  const staff = { members: [], ...(data.staff ?? {}), groomerReplies: on };
+  if (!on) delete (staff as { groomerReplies?: boolean }).groomerReplies;
+  const { error: saveError } = await getSupabase().from("sites").update({ data: { ...data, staff } }).eq("site_id", siteId);
+  if (saveError) return { ok: false, error: "Couldn't save the setting.", status: 500 };
   return { ok: true };
 }

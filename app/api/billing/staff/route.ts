@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { isPetSite } from "@/app/lib/plan";
-import { setStaffSeats } from "@/app/lib/petBilling";
+import { setGroomerReplies, setStaffSeats } from "@/app/lib/petBilling";
+import { getEntitlements } from "@/app/lib/plan";
 import { MAX_STAFF, staffOffered } from "@/app/lib/staff";
 
 /*
@@ -19,18 +20,35 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const siteId = String(body?.siteId ?? "").trim();
   const seats = Math.round(Number(body?.seats));
+  // Pro Plus: { siteId, groomerReplies: true | false } switches seats between $5 (receive-only) and $8 (can reply).
+  const repliesSwitch = typeof body?.groomerReplies === "boolean" ? (body.groomerReplies as boolean) : null;
 
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
   if (!staffOffered() || !isPetSite(site.data as CustomerConfig)) {
     return NextResponse.json({ error: "Teams aren't available for this site." }, { status: 400, headers: noStore });
   }
+  if (repliesSwitch !== null) {
+    const ent = await getEntitlements(siteId, site.data as CustomerConfig);
+    if (repliesSwitch && !ent.autoTexts) {
+      return NextResponse.json({ error: "Replying through your business number is part of Pro Plus." }, { status: 402, headers: noStore });
+    }
+    try {
+      const result = await setGroomerReplies(siteId, repliesSwitch);
+      return result.ok
+        ? NextResponse.json({ ok: true, groomerReplies: repliesSwitch }, { headers: noStore })
+        : NextResponse.json({ error: result.error }, { status: result.status, headers: noStore });
+    } catch (error) {
+      console.error("Changing groomer replies failed:", error);
+      return NextResponse.json({ error: "Couldn't change it. Please try again." }, { status: 500, headers: noStore });
+    }
+  }
   if (!Number.isFinite(seats) || seats < 0 || seats > MAX_STAFF) {
     return NextResponse.json({ error: `Choose between 0 and ${MAX_STAFF} groomers.` }, { status: 400, headers: noStore });
   }
 
   try {
-    const result = await setStaffSeats(siteId, seats);
+    const result = await setStaffSeats(siteId, seats, (site.data as CustomerConfig).staff?.groomerReplies === true);
     return result.ok
       ? NextResponse.json({ ok: true, seats }, { headers: noStore })
       : NextResponse.json({ error: result.error }, { status: result.status, headers: noStore });

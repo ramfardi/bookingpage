@@ -12,6 +12,8 @@ import {
   MAX_STAFF,
   STAFF_COLORS,
   STAFF_PRICE,
+  STAFF_REPLY_PRICE,
+  staffReplyPriceText,
   TIME_CLOCK,
   TRIAL_STAFF_SEATS,
   hourlyOn,
@@ -70,7 +72,10 @@ export default function TeamSettings({
   locked,
   onUpgrade,
   onChange,
+  hasProPlus = false,
 }: {
+  /* Pro Plus (texts): groomers' cells get their clients' replies. */
+  hasProPlus?: boolean;
   siteId: string;
   editToken: string;
   onSeatsChange: (seats: number) => void; // after buying / dropping seats
@@ -383,6 +388,27 @@ export default function TeamSettings({
                   </label>
                 </div>
 
+                {hasProPlus && (
+                  <label className="block text-sm font-medium text-gray-700">
+                    Cell for their clients&apos; text replies <span className="font-normal text-gray-500">(private)</span>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={m.cell ?? ""}
+                      placeholder="604 555 0100"
+                      maxLength={20}
+                      onChange={(e) => setMember(m.id, { cell: e.target.value || undefined })}
+                      className="mt-1 w-full rounded-xl border p-2.5"
+                    />
+                    <span className="mt-1 block text-xs font-normal text-gray-500">
+                      🔒 Never on your website. When one of their clients answers a text, it&apos;s forwarded here.{" "}
+                      {team.groomerReplies
+                        ? "They can answer by replying."
+                        : "They can't answer by replying: they call or text the client from their own phone (the forwarded text says so)."}
+                    </span>
+                  </label>
+                )}
+
                 <div className="rounded-xl bg-gray-50 p-3">
                   <p className="text-sm font-medium text-gray-700">Their private &ldquo;My day&rdquo; page</p>
                   <p className="mt-1 text-xs text-gray-600">
@@ -473,6 +499,16 @@ export default function TeamSettings({
             </span>
           </span>
         </label>
+      )}
+
+      {hasProPlus && visible.length > 0 && (
+        <GroomerReplies
+          siteId={siteId}
+          editToken={editToken}
+          team={team}
+          paidSeats={paid ? seats : 0}
+          onChange={(patch) => onChange({ ...team, ...patch })}
+        />
       )}
 
       {visible.length > 0 && (
@@ -841,5 +877,92 @@ function HoursEditor({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/*
+ * Pro Plus: clients' text replies go to their groomer's cell. Receive-only
+ * ($5 a groomer) or groomers can also answer by replying ($8 a groomer).
+ * The switch changes the seat price in Stripe and saves the setting at once
+ * (/api/billing/staff { groomerReplies }).
+ */
+function GroomerReplies({
+  siteId,
+  editToken,
+  team,
+  paidSeats,
+  onChange,
+}: {
+  siteId: string;
+  editToken: string;
+  team: StaffConfig;
+  paidSeats: number;
+  onChange: (patch: Partial<StaffConfig>) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const on = team.groomerReplies === true;
+
+  async function choose(next: boolean) {
+    if (next === on) return;
+    const diff = Math.abs(STAFF_REPLY_PRICE - STAFF_PRICE) * paidSeats;
+    if (paidSeats > 0 && !window.confirm(next
+      ? `Groomers can reply: seats go from ${staffPriceText()} to ${staffReplyPriceText()} a month (+$${diff.toFixed(2)}/month for ${paidSeats} seat${paidSeats === 1 ? "" : "s"}, prorated). Continue?`
+      : `Back to receive-only: seats go from ${staffReplyPriceText()} to ${staffPriceText()} a month (-$${diff.toFixed(2)}/month). Continue?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/billing/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-edit-token": editToken },
+        body: JSON.stringify({ siteId, groomerReplies: next }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "Couldn't change it.");
+      onChange({ groomerReplies: next || undefined });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't change it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const option = (value: boolean, title: string, text: string) => (
+    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${on === value ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}>
+      <input type="radio" name="groomer-replies" className="mt-1" checked={on === value} disabled={busy} onChange={() => choose(value)} />
+      <span>
+        <span className="font-medium text-gray-900">{title}</span>
+        <span className="block text-xs text-gray-600">{text}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <div className="space-y-2 rounded-2xl border bg-white p-4">
+      <p className="font-medium text-gray-900">💬 Clients&apos; text replies</p>
+      <p className="text-sm text-gray-600">
+        Clients get every text from your business number. When they answer, it goes to the groomer they&apos;re booked with (add each
+        groomer&apos;s cell above). No cell, or no groomer: it comes to you.
+      </p>
+      {option(
+        false,
+        `Forward to the groomer: ${staffPriceText()} a groomer`,
+        "The groomer sees the reply on their phone. The forwarded text tells them replying won't reach the client: they call or text the client from their own phone."
+      )}
+      {option(
+        true,
+        `Groomers can reply: ${staffReplyPriceText()} a groomer`,
+        "The groomer answers by replying, and the client gets it from your business number, in the same conversation. More texts included per groomer."
+      )}
+      {busy && <p className="text-xs text-gray-500">Saving…</p>}
+      {error && <p className="text-xs text-red-700">{error}</p>}
+      <label className="flex items-start gap-2 pt-1 text-sm">
+        <input type="checkbox" className="mt-1" checked={team.ownerCopyReplies === true} onChange={(e) => onChange({ ownerCopyReplies: e.target.checked || undefined })} />
+        <span>
+          Send me a copy of replies forwarded to my groomers
+          <span className="block text-xs text-gray-500">To your own cell (Bookings, emails and texts). 1 text each.</span>
+        </span>
+      </label>
+    </div>
   );
 }

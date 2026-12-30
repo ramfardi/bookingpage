@@ -39,6 +39,22 @@ export function toPublicConfig(config: CustomerConfig): CustomerConfig {
   // The owner's home base (mobile services) stays private too.
   if (rest.mobile) rest.mobile = publicMobile(rest.mobile);
   // "Don't show my address": the street address never leaves the server.
+  // Team: clients only need each groomer's name, colour, photo, services and
+  // hours. Their email, cell, pay and private "My day" link stay on the server.
+  if (rest.staff?.members?.length) {
+    rest.staff = {
+      ...rest.staff,
+      members: rest.staff.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        ...(m.color ? { color: m.color } : {}),
+        ...(m.photo ? { photo: m.photo } : {}),
+        ...(m.services ? { services: m.services } : {}),
+        ...(m.days ? { days: m.days } : {}),
+        ...(m.hidden ? { hidden: true } : {}),
+      })),
+    };
+  }
   // The owner's private cell (clients' text replies go there): never public.
   if (rest.messaging?.ownerCell) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
