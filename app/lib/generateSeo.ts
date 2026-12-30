@@ -2,6 +2,7 @@ import type { CustomerConfig } from "./customerConfig";
 import { clientLanguage } from "@/app/lib/i18n";
 import { seo as seoText } from "@/app/lib/i18n/text/seo";
 import { mobileEnabled } from "@/app/lib/mobileService";
+import { petsGroomed } from "@/app/lib/petKinds";
 
 /*
  * Search title, description and keywords for a customer's homepage
@@ -65,10 +66,16 @@ export function generateSeo(config: CustomerConfig) {
   const isPet = config.templateId === "pet";
   const lang = clientLanguage(config);
   const text = isPet ? seoText[lang] : null;
+  // Cats only: "Cat Grooming" (app/lib/petKinds.ts).
+  const cats = petsGroomed(config) === "cats";
   const category = text
     ? mobileEnabled(config)
-      ? text.mobileCategory
-      : text.category
+      ? cats
+        ? text.mobileCatCategory
+        : text.mobileCategory
+      : cats
+        ? text.catCategory
+        : text.category
     : categoryMap[config.templateId] || "Professional Services";
   const categoryIn = (where: string) => (text ? text.categoryIn(category, where) : `${category} in ${where}`);
 

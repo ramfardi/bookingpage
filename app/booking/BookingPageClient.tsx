@@ -24,6 +24,7 @@ import { servicePrice, currencySymbol } from "@/app/lib/servicePrice";
 import { linesTotal, parseSelection, selectionParam, shopLines } from "@/app/lib/shop";
 import { smsPlatformOn } from "@/components/pet/SmsSettings";
 import { onlineBooking, textOnly } from "@/app/lib/messaging";
+import { onlySpecies } from "@/app/lib/petKinds";
 import { noteRemoved, saveSelection, unnoteRemoved } from "@/app/lib/bookingSelection";
 import NewPetCheck from "@/components/booking/NewPetCheck";
 import GroomerPicker from "@/components/booking/GroomerPicker";
@@ -1065,16 +1066,21 @@ appointment_at: appointmentAt,
                 placeholder={bx.petName}
                 className="min-w-0 flex-1 border rounded-xl p-3"
               />
-              <select
-                name="pet_type"
-                aria-label={bx.petType}
-                defaultValue={petCheck.answers?.species ?? "dog"}
-                className="select-chevron w-28 shrink-0 border rounded-xl p-3 pe-10"
-              >
-                <option value="dog">{bx.dog}</option>
-                <option value="cat">{bx.cat}</option>
-                <option value="other">{bx.other}</option>
-              </select>
+              {/* Dogs only / cats only (app/lib/petKinds.ts): no choice, it's filled in. */}
+              {onlySpecies(customerConfig) ? (
+                <input type="hidden" name="pet_type" value={onlySpecies(customerConfig)!} />
+              ) : (
+                <select
+                  name="pet_type"
+                  aria-label={bx.petType}
+                  defaultValue={petCheck.answers?.species ?? "dog"}
+                  className="select-chevron w-28 shrink-0 border rounded-xl p-3 pe-10"
+                >
+                  <option value="dog">{bx.dog}</option>
+                  <option value="cat">{bx.cat}</option>
+                  <option value="other">{bx.other}</option>
+                </select>
+              )}
             </div>
           )}
 

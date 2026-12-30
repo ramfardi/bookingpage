@@ -251,6 +251,9 @@ sms?: {
   autoReminders?: boolean;
 };
 
+// Pet grooming: dogs only, cats only or both (app/lib/petKinds.ts). Missing = both.
+petsGroomed?: "dogs" | "cats" | "both";
+
 // Email / text for clients and the owner (app/lib/messaging.ts).
 messaging?: import("./messaging").MessagingConfig;
 

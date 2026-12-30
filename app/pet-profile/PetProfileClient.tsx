@@ -22,7 +22,7 @@ type Profile = {
   role: "owner" | "groomer";
   needsVerify: boolean;
   siteId: string;
-  business: { name: string; logoUrl: string | null; phone: string | null; language?: string };
+  business: { name: string; logoUrl: string | null; phone: string | null; language?: string; onlySpecies?: "dog" | "cat" | null };
   clientEmail?: string | null;
   pet?: SharedPet;
   groomer?: GroomerPet | null;
@@ -144,7 +144,8 @@ export default function PetProfileClient() {
     setSaved("");
     setGroomer((g) => (g ? { ...g, ...patch } : g));
   };
-  const species = pet.species === "cat" ? "cat" : "dog";
+  // Dogs only / cats only: the business's species (no choice shown).
+  const species = data.business.onlySpecies ?? (pet.species === "cat" ? "cat" : "dog");
   const vaccineNames = species === "cat" ? CAT_VACCINES : DOG_VACCINES;
   const title = pet.name.trim() || tx.yourPet;
 
@@ -201,6 +202,7 @@ export default function PetProfileClient() {
           <Field label={tx.name}>
             <input className={input} value={pet.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} placeholder={tx.namePlaceholder} />
           </Field>
+          {!data.business.onlySpecies && (
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={tx.petType}>
             {(["dog", "cat", "other"] as const).map((s) => (
               <button
@@ -213,6 +215,7 @@ export default function PetProfileClient() {
               </button>
             ))}
           </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tx.breed}>
               <input className={input} list="pp-breeds" value={pet.breed} maxLength={80} onChange={(e) => set({ breed: e.target.value })} placeholder={tx.breedPlaceholder} />

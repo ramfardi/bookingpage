@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shownEmail } from "@/app/lib/clientIdentity";
+import { onlySpecies } from "@/app/lib/petKinds";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { COMBO_SEPARATOR, serviceNames, splitCombo } from "@/app/lib/serviceCombo";
@@ -68,7 +69,7 @@ export default function OwnerBookingForm({
     clientEmail: shownEmail(existing?.clientEmail),
     clientPhone: existing?.phone ?? "",
     petName: existing?.petName ?? "",
-    petType: existing?.petType ?? "dog",
+    petType: onlySpecies(customer) ?? existing?.petType ?? "dog",
     notes: "",
     staffId: existing?.staffId ?? groomers[0]?.id ?? "",
     location: existing?.location ?? "",
@@ -280,14 +281,17 @@ export default function OwnerBookingForm({
           <span className={label}>Pet&apos;s name</span>
           <input className={field} maxLength={50} value={form.petName} onChange={(e) => set({ petName: e.target.value })} />
         </div>
-        <div>
-          <span className={label}>Pet</span>
-          <select className={field} value={form.petType} onChange={(e) => set({ petType: e.target.value })}>
-            <option value="dog">Dog</option>
-            <option value="cat">Cat</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
+        {/* Dogs only / cats only: no choice (app/lib/petKinds.ts). */}
+        {!onlySpecies(customer) && (
+          <div>
+            <span className={label}>Pet</span>
+            <select className={field} value={onlySpecies(customer) ?? form.petType} disabled={Boolean(onlySpecies(customer))} onChange={(e) => set({ petType: e.target.value })}>
+              <option value="dog">Dog</option>
+              <option value="cat">Cat</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          )}
         {homeVisit && (
           <div className="sm:col-span-2">
             <span className={label}>Client&apos;s address (optional, for your route and drive time)</span>

@@ -9,6 +9,8 @@ import type { ClientLanguage } from "../languages";
 type SeoText = {
   category: string; // "Dog Grooming" in English: what people search for
   mobileCategory: string; // the groomer travels to clients: "Mobile Dog Grooming"
+  catCategory: string; // cats only (app/lib/petKinds.ts): "Cat Grooming"
+  mobileCatCategory: string;
   categoryIn: (category: string, location: string) => string;
   homeDescription: (business: string, services: string, location: string) => string;
   aboutTitle: (business: string) => string;
@@ -27,6 +29,8 @@ type SeoText = {
 const en: SeoText = {
   category: "Dog Grooming",
   mobileCategory: "Mobile Dog Grooming",
+  catCategory: "Cat Grooming",
+  mobileCatCategory: "Mobile Cat Grooming",
   categoryIn: (c, l) => `${c} in ${l}`,
   homeDescription: (b, s, l) => `${b} offers ${s || "dog and cat grooming"}${l ? ` in ${l}` : ""}. Book online today.`,
   aboutTitle: (b) => `About ${b}`,
@@ -51,6 +55,8 @@ export const seo: Record<ClientLanguage, SeoText> = {
   es: {
     category: "Peluquería canina",
     mobileCategory: "Peluquería canina a domicilio",
+    catCategory: "Peluquería felina",
+    mobileCatCategory: "Peluquería felina a domicilio",
     categoryIn: (c, l) => `${c} en ${l}`,
     homeDescription: (b, s, l) => `${b} ofrece ${s || "grooming"}${l ? ` en ${l}` : ""}. Reserva tu cita en línea hoy.`,
     aboutTitle: (b) => `Sobre ${b}`,
@@ -70,6 +76,8 @@ export const seo: Record<ClientLanguage, SeoText> = {
   pt: {
     category: "Banho e tosa",
     mobileCategory: "Banho e tosa a domicílio",
+    catCategory: "Banho e tosa para gatos",
+    mobileCatCategory: "Banho e tosa para gatos a domicílio",
     categoryIn: (c, l) => `${c} em ${l}`,
     homeDescription: (b, s, l) => `${b} oferece ${s || "banho e tosa"}${l ? ` em ${l}` : ""}. Agende on-line hoje mesmo.`,
     aboutTitle: (b) => `Sobre ${b}`,
@@ -89,6 +97,8 @@ export const seo: Record<ClientLanguage, SeoText> = {
   de: {
     category: "Hundesalon",
     mobileCategory: "Mobile Hundepflege",
+    catCategory: "Katzenpflege",
+    mobileCatCategory: "Mobile Katzenpflege",
     categoryIn: (c, l) => `${c} in ${l}`,
     homeDescription: (b, s, l) => `${b} bietet ${s || "Hundepflege"}${l ? ` in ${l}` : ""}. Jetzt online Termin buchen.`,
     aboutTitle: (b) => `Über ${b}`,
@@ -108,6 +118,8 @@ export const seo: Record<ClientLanguage, SeoText> = {
   fr: {
     category: "Toilettage",
     mobileCategory: "Toilettage à domicile",
+    catCategory: "Toilettage pour chats",
+    mobileCatCategory: "Toilettage pour chats à domicile",
     categoryIn: (c, l) => `${c} à ${l}`,
     homeDescription: (b, s, l) => `${b} offre ${s || "le toilettage"}${l ? ` à ${l}` : ""}. Réservez en ligne dès aujourd’hui.`,
     aboutTitle: (b) => `À propos de ${b}`,
@@ -127,6 +139,8 @@ export const seo: Record<ClientLanguage, SeoText> = {
   ar: {
     category: "تجميل الحيوانات الأليفة",
     mobileCategory: "تجميل الحيوانات الأليفة المتنقل",
+    catCategory: "تجميل القطط",
+    mobileCatCategory: "تجميل القطط المتنقل",
     categoryIn: (c, l) => `${c} في ${l}`,
     homeDescription: (b, s, l) => `يقدم ${b} ${s ? `خدمات ${s}` : "تجميل الكلاب والقطط"}${l ? ` في ${l}` : ""}. احجز موعدك عبر الإنترنت اليوم.`,
     aboutTitle: (b) => `عن ${b}`,

@@ -1,5 +1,7 @@
 "use client";
 
+import type { PetsGroomed } from "@/app/lib/petKinds";
+
 import { useState } from "react";
 import {
   CAT_BREEDS, COATS, DOG_BREEDS, QUESTIONS, SPECIES, WEIGHTS,
@@ -89,9 +91,11 @@ const limitsCount = (r: ServiceRule | null) =>
   !r ? 0 :
   [r.species?.length, r.weights?.length, r.coats?.length, r.breedsBlocked?.length, r.matted === false, r.young === false, r.senior === false, r.aggressive === false, r.anxious === false].filter(Boolean).length;
 
-export default function ServiceRulesSettings({ rules, services, onChange }: Props) {
+export default function ServiceRulesSettings({ rules, services, onChange, petsGroomed }: Props & { petsGroomed?: PetsGroomed }) {
   const cfg: ServiceRulesConfig = rules ?? { enabled: false };
   const asked = new Set(askedQuestions(cfg));
+  // Dogs only / cats only: no dog / cat rule (app/lib/petKinds.ts).
+  if (petsGroomed === "dogs" || petsGroomed === "cats") asked.delete("species");
   const [breedPick, setBreedPick] = useState<Record<string, string>>({});
 
   const setRule = (service: string, patch: Partial<ServiceRule>) => {

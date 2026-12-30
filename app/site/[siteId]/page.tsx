@@ -45,6 +45,8 @@ import { staffOffered } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import EarningsPanel from "@/components/pet/EarningsPanel";
+import PetsGroomedSetting from "@/components/pet/PetsGroomedSetting";
+import { onlySpecies } from "@/app/lib/petKinds";
 import TextsPanel from "@/components/pet/TextsPanel";
 import { MessagingProvider } from "@/components/pet/MessagingContext";
 import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, langDir, type ClientLanguage } from "@/app/lib/i18n";
@@ -787,6 +789,7 @@ const galleryImages = (
         <ClientsPanel
           siteId={siteId}
           editToken={editToken}
+          onlySpecies={onlySpecies(customer)}
           timeZone={customer.timeZone?.trim() || undefined}
           depositEnabled={Boolean(activeDeposit(customer))}
           initialEmail={clientsEmail}
@@ -1871,6 +1874,9 @@ const galleryImages = (
   <section className="mb-8">
     <EditorBlock id="booking" keywords={BLOCK_KEYWORDS.booking} shown={shown("booking", "booking")}>
     <h3 className="font-medium mb-3">Booking &amp; payments</h3>
+    <div className="mb-6">
+      <PetsGroomedSetting value={customer.petsGroomed} onChange={(petsGroomed) => setCustomer({ ...customer, petsGroomed })} />
+    </div>
     <div className="mb-6 rounded-2xl border bg-white p-4">
       <PayMethodsPicker payments={customer.payments} onChange={(payments) => setCustomer({ ...customer, payments })} />
     </div>
@@ -2026,6 +2032,7 @@ const galleryImages = (
     {/* -------- SERVICE RULES (new-pet questions, who can book what) -------- */}
     <ServiceRulesSettings
       rules={customer.serviceRules}
+      petsGroomed={customer.petsGroomed}
       services={serviceNames(customer)}
       onChange={(serviceRules) => setCustomer({ ...customer, serviceRules })}
     />
@@ -3390,7 +3397,7 @@ const BLOCK_KEYWORDS = {
   hero: "hero header headline title banner background cover image photo picture subheader subtitle animation animate typing top of page",
   services: "services prices pricing price list menu packages package duration time length description photo picture sale discount percent off",
   quote: "instant quote ask the groomer question message enquiry inquiry",
-  booking: "how you get paid payment methods cash card machine reader terminal e-transfer etransfer interac paypal payment link my day morning email offline no signal today daily schedule phone pin dead zone booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
+  booking: "dogs cats dog cat pets which pets dogs only cats only how you get paid payment methods cash card machine reader terminal e-transfer etransfer interac paypal payment link my day morning email offline no signal today daily schedule phone pin dead zone booking rebook reminder price estimate quote calculator deposit agreement policy terms waiver text sms reminders payments pay stripe invoice tips taxes tax card",
   mobile: "mobile van location address base home where travel fee distance km miles zones area service area map radius drive driving route optimize optimise neighbourhood neighborhood",
   shop: "shop store products sell retail accessories shampoo bandana treats items buy",
   about: "about bio story description highlights owner groomer photo picture team homepage about us",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, createContext, useContext } from "react";
 import OwnerVerify from "./OwnerVerify";
 import ReportCardForm from "./ReportCardForm";
 import TextButtons from "./TextButtons";
@@ -112,6 +112,9 @@ type ClientDetail = {
 };
 
 /* Small coloured tag chips. */
+/* Dogs only / cats only (app/lib/petKinds.ts): the one species, for the nested forms; null = both. */
+const OnlySpecies = createContext<"dog" | "cat" | null>(null);
+
 function Tags({ tags, small = false }: { tags?: ClientTag[]; small?: boolean }) {
   const list = TAG_ORDER.filter((t) => tags?.includes(t));
   if (!list.length) return null;
@@ -196,7 +199,9 @@ export default function ClientsPanel({
   businessName = "Your groomer",
   currency = "$",
   onClose,
+  onlySpecies = null,
 }: {
+  onlySpecies?: "dog" | "cat" | null;
   siteId: string;
   editToken: string;
   timeZone?: string;
@@ -291,6 +296,7 @@ export default function ClientsPanel({
   }, [clients]);
 
   return (
+    <OnlySpecies.Provider value={onlySpecies}>
     <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Clients">
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
         <div className="flex items-center gap-3">
@@ -442,6 +448,7 @@ export default function ClientsPanel({
         </div>
       </div>
     </div>
+    </OnlySpecies.Provider>
   );
 }
 
@@ -714,6 +721,7 @@ function ClientProfile({
 ===================================================== */
 
 function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void; onAdded: (email: string) => void }) {
+  const only = useContext(OnlySpecies);
   const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "", petName: "", petSpecies: "", petBreed: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -732,7 +740,7 @@ function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void;
         email: form.email,
         phone: form.phone,
         notes: form.notes,
-        pet: form.petName.trim() ? { name: form.petName, species: form.petSpecies || null, breed: form.petBreed } : null,
+        pet: form.petName.trim() ? { name: form.petName, species: only ?? (form.petSpecies || null), breed: form.petBreed } : null,
       });
       onAdded(res.email);
     } catch (e) {
@@ -766,15 +774,17 @@ function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void;
           <input className={input} value={form.petName} onChange={set("petName")} placeholder="Bella" />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className={label}>Type</label>
-            <select className={input} value={form.petSpecies} onChange={set("petSpecies")}>
-              <option value="">Not set</option>
-              <option value="dog">Dog</option>
-              <option value="cat">Cat</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
+          {!only && (
+            <div>
+              <label className={label}>Type</label>
+              <select className={input} value={form.petSpecies} onChange={set("petSpecies")}>
+                <option value="">Not set</option>
+                <option value="dog">Dog</option>
+                <option value="cat">Cat</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          )}
           <div>
             <label className={label}>Breed</label>
             <input className={input} value={form.petBreed} onChange={set("petBreed")} placeholder="Goldendoodle" />
@@ -820,6 +830,7 @@ function PetCard({
   const [editing, setEditing] = useState(startEditing);
   // Vaccination records (an older single date shows as one record).
   const [form, setForm] = useState<Pet>({ ...pet, vaccines: petVaccines(pet) });
+  const only = useContext(OnlySpecies);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -835,7 +846,7 @@ function PetCard({
     try {
       // Keep only complete records (name + date).
       const vaccines = (form.vaccines ?? []).filter((v) => v.name.trim() && v.expires);
-      await api("POST", "", { action: "savePet", email, pet: { ...form, vaccines } });
+      await api("POST", "", { action: "savePet", email, pet: { ...form, species: only ?? form.species, vaccines } });
       setEditing(false);
       onChanged();
     } catch (e) {
@@ -934,19 +945,21 @@ function PetCard({
     <div className="rounded-xl border-2 border-teal-600 bg-white p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {field("name", "Name *", "Bella")}
-        <div>
-          <label className={label}>Type</label>
-          <select
-            className={input}
-            value={form.species ?? ""}
-            onChange={(e) => setForm({ ...form, species: e.target.value || null })}
-          >
-            <option value="">Not set</option>
-            <option value="dog">Dog</option>
-            <option value="cat">Cat</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
+        {!only && (
+          <div>
+            <label className={label}>Type</label>
+            <select
+              className={input}
+              value={form.species ?? ""}
+              onChange={(e) => setForm({ ...form, species: e.target.value || null })}
+            >
+              <option value="">Not set</option>
+              <option value="dog">Dog</option>
+              <option value="cat">Cat</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        )}
         {field("breed", "Breed", "Goldendoodle")}
         {field("size", "Size", "Medium (21–50 lb)")}
         {field("coat", "Coat", "Curly, mats behind ears")}
@@ -983,7 +996,7 @@ function PetCard({
               </div>
             ))}
             <div className="flex flex-wrap gap-1.5">
-              {(form.species === "cat" ? CAT_VACCINES : DOG_VACCINES)
+              {((only ?? form.species) === "cat" ? CAT_VACCINES : DOG_VACCINES)
                 .filter((n) => !(form.vaccines ?? []).some((v) => v.name === n))
                 .map((n) => (
                   <button

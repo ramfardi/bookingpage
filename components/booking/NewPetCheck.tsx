@@ -1,5 +1,7 @@
 "use client";
 
+import { onlySpecies } from "@/app/lib/petKinds";
+
 import { useState, type ReactNode } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
@@ -61,8 +63,11 @@ export default function NewPetCheck({
   const label = (map: Record<string, string>, id: string, fallback: string) => map[id] ?? fallback;
   const cfg = customer.serviceRules;
   const asked = new Set(askedQuestions(cfg));
+  // Dogs only / cats only (app/lib/petKinds.ts): never ask, it's known.
+  const only = onlySpecies(customer);
+  if (only) asked.delete("species");
   const [step, setStep] = useState<"ask" | "form" | "blocked">("ask");
-  const [a, setA] = useState<IntakeAnswers>({ species: asked.has("species") ? undefined : "dog", matted: false, aggressive: false, anxious: false });
+  const [a, setA] = useState<IntakeAnswers>({ species: only ?? (asked.has("species") ? undefined : "dog"), matted: false, aggressive: false, anxious: false });
   const set = (patch: Partial<IntakeAnswers>) => setA((x) => ({ ...x, ...patch }));
   const cat = a.species === "cat";
   const complete = answersComplete(cfg, a);

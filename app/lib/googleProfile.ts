@@ -1,5 +1,6 @@
 import type { CustomerConfig, ScheduleDay } from "./customerConfig";
 import { mobileEnabled } from "./mobileService";
+import { petsGroomed } from "./petKinds";
 
 /*
  * Marketing → Google profile (pet grooming, Pro): ready-to-paste text for
@@ -107,8 +108,11 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
     : [];
 
   const names = services.map((s) => s.name);
-  const cats = names.some((n) => /\bcats?\b/i.test(n));
-  const what = cats ? "dog and cat grooming" : "dog grooming";
+  // Dogs only / cats only / both (app/lib/petKinds.ts); "both" without a cat service reads "dog grooming".
+  const kinds = petsGroomed(customer);
+  const cats = kinds === "cats" || (kinds === "both" && names.some((n) => /\bcats?\b/i.test(n)));
+  const dogs = kinds !== "cats";
+  const what = dogs && cats ? "dog and cat grooming" : cats ? "cat grooming" : "dog grooming";
 
   // Description: who, where, how, what, why. No links (Google removes them).
   const about = clean(customer.about?.description);
@@ -199,7 +203,7 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
     categories: {
       primary: "Pet groomer",
       extra: [
-        "Dog groomer",
+        ...(dogs ? ["Dog groomer"] : []),
         ...(cats ? ["Cat groomer"] : []),
         ...(mobile ? ["Mobile pet grooming"] : []),
         ...(products.length ? ["Pet supply store (only if clients can buy from you in person)"] : []),

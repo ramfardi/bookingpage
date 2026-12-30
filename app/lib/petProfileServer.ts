@@ -1,4 +1,5 @@
 import "server-only";
+import { onlySpecies } from "@/app/lib/petKinds";
 
 import { SafeResend as Resend } from "@/app/lib/safeResend";
 import { getSupabase } from "@/app/lib/supabase";
@@ -155,6 +156,8 @@ export async function getPetProfile(token: string | null | undefined) {
     phone: r.customer.contact?.phone?.trim() || null,
     // The pet's owner sees the profile in the site's client language.
     language: clientLanguage(r.customer),
+    // Dogs only / cats only (app/lib/petKinds.ts): no dog / cat choice on the profile.
+    onlySpecies: onlySpecies(r.customer),
   };
   if (r.ref.groomer && !(await ownerCanAccess(r.ref.siteId))) {
     return { role: "groomer" as const, needsVerify: true, siteId: r.ref.siteId, business };

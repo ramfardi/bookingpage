@@ -20,6 +20,8 @@ import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
 import MessagingSettings from "@/components/pet/MessagingSettings";
+import PetsGroomedSetting from "@/components/pet/PetsGroomedSetting";
+import { isCatService, isDogService, type PetsGroomed } from "@/app/lib/petKinds";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
 import SiteReady from "@/components/setup/SiteReady";
 import { trackSignupConversion } from "@/components/GoogleAdsTag";
@@ -443,6 +445,8 @@ const [petQuote, setPetQuote] =
 
   // Email / text for clients and the owner (pet grooming, app/lib/messaging.ts).
   const [messaging, setMessaging] = useState<NonNullable<CustomerConfig["messaging"]>>({});
+  // Dogs only / cats only / both (app/lib/petKinds.ts).
+  const [petsGroomed, setPetsGroomed] = useState<PetsGroomed>("both");
   const [sms, setSms] = useState<CustomerConfig["sms"]>(undefined);
 
   // Team (pet grooming, app/lib/staff.ts): names of the groomers who work
@@ -468,7 +472,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames, messaging, sms,
+    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames, messaging, sms, petsGroomed,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -502,6 +506,7 @@ const [petQuote, setPetQuote] =
     if (d.agreement) setAgreement(d.agreement);
     if (d.mobile) setMobile(d.mobile);
     if (d.messaging && typeof d.messaging === "object") setMessaging(d.messaging);
+    if (d.petsGroomed === "dogs" || d.petsGroomed === "cats" || d.petsGroomed === "both") setPetsGroomed(d.petsGroomed);
     if (d.sms && typeof d.sms === "object") setSms(d.sms);
     if (Array.isArray(d.teamNames)) setTeamNames(d.teamNames.filter((n: unknown) => typeof n === "string").slice(0, TRIAL_STAFF_SEATS));
     // Restored texts are already in this language: no swap.
@@ -1244,7 +1249,7 @@ heroImage,
       : {}),
     deposit,
     // How clients and the owner hear about bookings (texts start once on Pro Plus).
-    ...(templateId === "pet" ? { messaging, ...(sms ? { sms } : {}) } : {}),
+    ...(templateId === "pet" ? { messaging, ...(sms ? { sms } : {}), petsGroomed } : {}),
     ...(templateId === "pet" && agreement.enabled ? { agreement } : {}),
     // How the groomer gets paid: only online methods give clients a Pay link.
     ...(templateId === "pet" && cleanMethods(payments.methods)?.length
@@ -2576,6 +2581,16 @@ if (createdSiteId && createdSubdomain) {
 			  onChange={(next) => setDeposit(next as typeof deposit)}
 			/>
 			<AgreementSettings agreement={agreement} onChange={setAgreement} />
+			<PetsGroomedSetting
+			  value={petsGroomed}
+			  onChange={(next) => {
+			    setPetsGroomed(next);
+			    // One kind: switch off the other kind's services (they can switch them back on).
+			    if (next !== "both") {
+			      setServices((list) => list.map((s) => ((next === "dogs" ? isCatService(s.name) : isDogService(s.name)) ? { ...s, enabled: false } : s)));
+			    }
+			  }}
+			/>
 			<MessagingSettings
 			  messaging={messaging}
 			  sms={sms}
