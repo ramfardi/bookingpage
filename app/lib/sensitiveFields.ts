@@ -22,7 +22,8 @@ const FIELDS: { label: string; get: (c: Cfg) => string }[] = [
   { label: "reply-to email", get: (c) => text(c.email?.replyTo) },
   { label: "second email for your website links", get: (c) => text(c.email?.onboardingCc) },
   { label: "your private cell for client texts", get: (c) => digits(c.messaging?.ownerCell) },
-  { label: "business phone number", get: (c) => digits(c.contact?.phone) },
+  // Business phone: off for now (owner setting up sites for clients). To protect it again, uncomment:
+  // { label: "business phone number", get: (c) => digits(c.contact?.phone) },
   { label: "business email", get: (c) => text(c.contact?.email) },
   { label: "deposit payment link", get: (c) => text(c.deposit?.stripePaymentLink) },
   { label: "invoice payment link", get: (c) => text(c.payments?.invoiceLink) },
