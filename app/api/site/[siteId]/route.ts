@@ -126,6 +126,9 @@ export async function PUT(
   };
   // Plan details are computed from Stripe, never stored with the site.
   delete data.entitlements;
+  // "Treat as Canada" is set only on /admin/plans: keep what's stored.
+  if ((site.data as CustomerConfig).canadaOverride === true) data.canadaOverride = true;
+  else delete data.canadaOverride;
   // Team (app/lib/staff.ts): only clean values. Who can be booked is
   // limited by the plan's seats when booking, not here.
   if (data.staff !== undefined) {

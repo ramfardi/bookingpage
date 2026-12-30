@@ -73,6 +73,10 @@ export type ScheduleConfig = {
 
 export type CustomerConfig = {
 
+  // Set only by SimpleBookMe on /admin/plans: treat as a Canadian business
+  // for Pro Plus and texts (app/lib/canada.ts). The editor keeps the stored value.
+  canadaOverride?: boolean;
+
   templateId: "hairsalon" | "cleaning" |"beauty" | "fitness" | "home" |"accounting" | "pet" | "auto" | "photo";
 
   // Industry landing page the site was created from (/setup?industry=...),

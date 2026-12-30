@@ -39,16 +39,43 @@ const PROVINCES = new Set([
   "saskatchewan", "yukon",
 ]);
 
+/* Typed by hand at setup: "B.C.", "Canada.", "Vancouver, BC", "british columbia canada"... */
+const norm = (v: unknown) =>
+  (typeof v === "string" ? v : "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\./g, "")
+    .replace(/[^a-z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const isCanadaWord = (s: string) => s === "ca" || s === "can" || s === "cda" || /\bcanad/.test(s) || /\bcanda\b/.test(s);
+const hasProvince = (s: string) =>
+  PROVINCES.has(s) || s.split(" ").some((w) => PROVINCES.has(w)) || [...PROVINCES].some((p) => p.includes(" ") && s.includes(p));
+/* Clearly another country (so a stray province-like word doesn't count). */
+const OTHER_COUNTRY = /\b(usa|us|united states|america|uk|united kingdom|england|uae|emirates|mexico|australia|india|france|germany|saudi|qatar|kuwait|egypt)\b/;
+
 /*
- * The business is in Canada: its country says so; else its province; else
- * its time zone. A country or province set to anything else means no.
+ * The business is in Canada: its country, province or time zone says so.
+ * Forgiving about how they were typed; only a clearly different country
+ * means no.
  */
-export function businessInCanada(c: Pick<CustomerConfig, "contact" | "timeZone"> | null | undefined): boolean {
-  const country = c?.contact?.country?.trim().toLowerCase();
-  if (country) return country === "canada" || country === "ca";
-  const province = c?.contact?.province?.trim().toLowerCase();
-  if (province) return PROVINCES.has(province);
+export function businessInCanada(c: Pick<CustomerConfig, "contact" | "timeZone" | "canadaOverride"> | null | undefined): boolean {
+  // Turned on by hand by SimpleBookMe (/admin/plans).
+  if (c?.canadaOverride === true) return true;
+  const country = norm(c?.contact?.country);
+  const province = norm(c?.contact?.province);
+  if (country && isCanadaWord(country)) return true;
+  if (country && OTHER_COUNTRY.test(country)) return false;
+  // (Not "CA" alone here: as a province/state that is California.)
+  if (province && (hasProvince(province) || /canad/.test(province))) return true;
+  if (province && OTHER_COUNTRY.test(province)) return false;
   return CA_TIME_ZONES.has(c?.timeZone?.trim() ?? "");
+}
+
+/* Why businessInCanada said yes or no (for /admin/plans). */
+export function canadaCheckDetails(c: Pick<CustomerConfig, "contact" | "timeZone"> | null | undefined): string {
+  return `country "${c?.contact?.country ?? ""}", province "${c?.contact?.province ?? ""}", time zone "${c?.timeZone ?? ""}"`;
 }
 
 /* A Canadian number (+1 and a Canadian area code). */

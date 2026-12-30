@@ -5,7 +5,7 @@ import { adminKeyOk } from "@/app/lib/adminKey";
 import { getSupabase } from "@/app/lib/supabase";
 import { computeEntitlements, type SubscriptionRow } from "@/app/lib/petPlans";
 import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
-import { businessInCanada } from "@/app/lib/canada";
+import { businessInCanada, canadaCheckDetails } from "@/app/lib/canada";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
@@ -172,12 +172,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
             )}
           </ul>
 
-          {!inCanada ? (
-            <p className="rounded-xl bg-red-50 p-3 text-red-800">
-              Not in Canada, so Pro Plus can&apos;t be turned on. If they are in Canada, they set their country or province (Contact tab) or
-              a Canadian time zone (Schedule tab) and save.
+          {!inCanada && (
+            <p className="rounded-xl bg-amber-50 p-3 text-amber-900">
+              Their settings don&apos;t say Canada ({canadaCheckDetails(site.data)}). Turning on Pro Plus here also marks the site as in Canada, so
+              texts work. Texts still only go to Canadian mobile numbers.
             </p>
-          ) : (
+          )}
+          {site.data.canadaOverride && <p className="text-xs text-gray-500">Marked as in Canada by you.</p>}
           <form method="post" action="/api/admin/plans" className="space-y-3 rounded-xl bg-gray-50 p-3">
             <input type="hidden" name="key" value={key} />
             <input type="hidden" name="sub" value={sub} />
@@ -200,7 +201,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
             </fieldset>
             <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">{granted ? "Save" : "Turn on Pro Plus"}</button>
           </form>
-          )}
 
           {granted && (
             <form method="post" action="/api/admin/plans">

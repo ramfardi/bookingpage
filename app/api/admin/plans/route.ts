@@ -48,8 +48,16 @@ export async function POST(request: Request) {
 
   try {
     if (action === "grant") {
-      // Pro Plus is Canada only (app/lib/canada.ts).
-      if (!businessInCanada(site.data as CustomerConfig)) return back("Not in Canada: Pro Plus is Canada only. Set their country/province or Canadian time zone first.");
+      // Pro Plus is Canada only (app/lib/canada.ts): turning it on by hand also marks the site "treat as Canada".
+      const markCanada = !businessInCanada(site.data as CustomerConfig);
+      if (markCanada) {
+        const { error: markError } = await db
+          .from("sites")
+          .update({ data: { ...(site.data as CustomerConfig), canadaOverride: true } })
+          .eq("site_id", siteId);
+        if (markError) return back(markError.message);
+        (site.data as CustomerConfig).canadaOverride = true;
+      }
       const until = String(form?.get("until") ?? "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return back("Choose an end date.");
       const untilIso = new Date(`${until}T23:59:59Z`).toISOString();
@@ -61,7 +69,7 @@ export async function POST(request: Request) {
       // Request handled (columns from supabase/proplus_requests.sql; ignored if not there).
       await db.from("site_subscriptions").update({ proplus_requested_at: null, proplus_requested_team: null }).eq("site_id", siteId);
       await setReplies(String(form?.get("team") ?? "forward") === "reply");
-      return back(`Pro Plus on until ${until}.`);
+      return back(`Pro Plus on until ${until}.${markCanada ? " Site marked as in Canada (its country/province didn't say so)." : ""}`);
     }
     // Switch only the team's reply mode: $5 seats (forwarded) <-> $8 seats (groomers can reply).
     if (action === "team") {
