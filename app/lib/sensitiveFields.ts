@@ -21,7 +21,8 @@ const FIELDS: { label: string; get: (c: Cfg) => string }[] = [
   { label: "booking notification email", get: (c) => text(c.email?.bookingNotifications) },
   { label: "reply-to email", get: (c) => text(c.email?.replyTo) },
   { label: "second email for your website links", get: (c) => text(c.email?.onboardingCc) },
-  { label: "your private cell for client texts", get: (c) => digits(c.messaging?.ownerCell) },
+  // Private cell: off for now (owner setting up sites for clients). To protect it again, uncomment:
+  // { label: "your private cell for client texts", get: (c) => digits(c.messaging?.ownerCell) },
   // Business phone: off for now (owner setting up sites for clients). To protect it again, uncomment:
   // { label: "business phone number", get: (c) => digits(c.contact?.phone) },
   { label: "business email", get: (c) => text(c.contact?.email) },
@@ -39,6 +40,9 @@ export function changedSensitiveFields(before: CustomerConfig, after: CustomerCo
   const changed = FIELDS.filter((f) => f.get(b) !== f.get(a)).map((f) => f.label);
 
   // Groomers: their cell (client texts) and My day email (the day's clients).
+  // Off for now (owner setting up sites for clients). To protect them again, set to true.
+  const CHECK_GROOMERS = false;
+  if (!CHECK_GROOMERS) return changed;
   const old = new Map((b.staff?.members ?? []).map((m) => [m.id, m]));
   for (const m of a.staff?.members ?? []) {
     const was = old.get(m.id);
