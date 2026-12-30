@@ -159,7 +159,10 @@ export default function TeamSettings({
       setBusy(false);
     }
   }
-  const money = (n: number) => `$${(n * STAFF_PRICE).toFixed(2).replace(/\.00$/, "")}`;
+  // $8 seats on Pro Plus with "groomers can reply", else $5.
+  const replySeats = plan?.plan === "proplus" && team.groomerReplies === true;
+  const seatPrice = replySeats ? STAFF_REPLY_PRICE : STAFF_PRICE;
+  const money = (n: number) => `$${(n * seatPrice).toFixed(2).replace(/\.00$/, "")}`;
 
   const set = (patch: Partial<StaffConfig>) => onChange({ ...team, ...patch });
   const setMember = (id: string, patch: Partial<StaffMember>) =>
@@ -203,7 +206,7 @@ export default function TeamSettings({
           {visible.length > seats && " Groomers past your seats are saved but can't be booked yet."}
           {plan?.source === "trial" &&
             ` Free during your free start (up to ${TRIAL_STAFF_SEATS}). On Pro, each groomer is ${staffPriceText()}/month.`}
-          {paid && ` You pay ${staffPriceText()}/month per groomer.`}
+          {paid && ` You pay ${replySeats ? staffReplyPriceText() : staffPriceText()}/month per groomer.`}
         </p>
         {paid && visible.length > seats && (
           <button

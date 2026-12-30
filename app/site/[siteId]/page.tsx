@@ -41,7 +41,7 @@ import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import TeamSettings from "@/components/pet/TeamSettings";
 import AccountSettings from "@/components/AccountSettings";
-import { staffOffered } from "@/app/lib/staff";
+import { staffOffered, visibleMembers } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import EarningsPanel from "@/components/pet/EarningsPanel";
@@ -120,6 +120,9 @@ export default function SitePage({
 
 	/* ---------------- TABS, SEARCH, SAVE STATE ---------------- */
 	const [tab, setTabState] = useState<EditorTab>("branding");
+	// Phones: the section list ("Edit your website") or one section full screen.
+	const [mobileSection, setMobileSection] = useState(false);
+	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [matches, setMatches] = useState<Set<string> | null>(null);
 	const [toast, setToast] = useState<Toast | null>(null);
@@ -139,6 +142,7 @@ export default function SitePage({
 	  (next: EditorTab) => {
 	    setTabState(next);
 	    setQuery("");
+	    setMobileSection(true);
 	    if (next === "schedule") setScheduleOpen(true);
 	    editorRef.current?.scrollTo({ top: 0 });
 	    try {
@@ -843,6 +847,12 @@ const galleryImages = (
           siteId={siteId}
           editToken={editToken}
           inCanada={businessInCanada(customer)}
+          groomers={visibleMembers(customer).length}
+          groomerReplies={customer.staff?.groomerReplies === true}
+          onOpenTeam={() => {
+            setBillingOpen(false);
+            setTab("team");
+          }}
           onClose={() => {
             setBillingOpen(false);
             setBillingRefresh((n) => n + 1);
@@ -892,13 +902,53 @@ const galleryImages = (
       {isEditor && (
         <aside
           ref={editorRef}
-          className={`w-full md:w-[42rem] border-r bg-gray-50 px-4 pb-0 md:px-6 overflow-y-auto shrink-0 ${
-            mobilePreview ? "hidden md:block" : ""
-          }`}
+          className={`flex flex-col [&>*]:shrink-0 w-full md:w-[42rem] border-r bg-gray-50 px-4 pb-0 md:px-6 overflow-y-auto shrink-0 ${
+            mobilePreview ? "hidden md:flex" : ""
+          } ${!mobileSection && !matches ? "editor-mobile-home" : ""}`}
         >
-		<div className="sticky top-0 z-20 -mx-4 md:-mx-6 border-b border-gray-200 bg-gray-50/95 px-4 md:px-6 pt-4 pb-3 mb-5 backdrop-blur">
+		{/* Phones, editing one section: back to the list, its name, preview, save */}
+		{mobileSection && (
+		  <div className="md:hidden sticky top-0 z-20 -mx-4 mb-4 flex items-center gap-2 border-b border-gray-200 bg-white/95 px-3 py-2.5 backdrop-blur">
+		    <button
+		      type="button"
+		      onClick={() => {
+		        setMobileSection(false);
+		        setMobileMenuOpen(true);
+		        setQuery("");
+		        editorRef.current?.scrollTo({ top: 0 });
+		      }}
+		      className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800"
+		    >
+		      ← Sections
+		    </button>
+		    <p className="min-w-0 flex-1 truncate text-center font-semibold">
+		      {(() => {
+		        const t = EDITOR_TABS.find((x) => x.id === tab);
+		        return t ? `${t.icon} ${t.label}` : "";
+		      })()}
+		    </p>
+		    <button
+		      type="button"
+		      onClick={() => setMobilePreview(true)}
+		      aria-label="Preview"
+		      className="shrink-0 rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm"
+		    >
+		      👁
+		    </button>
+		    <button
+		      type="button"
+		      onClick={saveChanges}
+		      disabled={saving}
+		      className="relative shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+		    >
+		      {saving ? "Saving…" : dirty ? "Save" : "Saved ✓"}
+		      {dirty && !saving && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white" aria-label="Unsaved changes" />}
+		    </button>
+		  </div>
+		)}
+		<div className={`sticky top-0 z-20 -mx-4 md:-mx-6 border-b border-gray-200 bg-gray-50/95 px-4 md:px-6 pt-4 pb-3 mb-5 backdrop-blur ${mobileSection ? "hidden md:block" : ""}`}>
 		<div className="flex flex-wrap items-center justify-between gap-2">
-		  <h2 className="text-lg font-semibold">
+		  <h2 className="hidden md:block text-lg font-semibold">
 			Edit your website
 		  </h2>
 
@@ -1045,6 +1095,8 @@ const galleryImages = (
 			)}
 			</div>
 
+		{/* Computers: search and tabs here. Phones: inside "Edit your website" below. */}
+		<div className="hidden md:block">
 		{/* Search every setting */}
 		<div className="relative mt-3">
 		  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
@@ -1100,6 +1152,70 @@ const galleryImages = (
 		  </p>
 		)}
 		</div>
+		</div>
+
+		{/* Phones: "Edit your website" opens search + the list of sections; a section opens full screen */}
+		{!mobileSection && (
+		  <div className="md:hidden mb-5">
+		    <button
+		      type="button"
+		      onClick={() => setMobileMenuOpen((o) => !o)}
+		      aria-expanded={mobileMenuOpen}
+		      className="flex w-full items-center justify-between rounded-2xl border border-indigo-200 bg-white px-4 py-3.5 text-left text-base font-semibold text-gray-900 shadow-sm"
+		    >
+		      <span>✏️ Edit your website</span>
+		      <span aria-hidden="true" className="text-gray-500">{mobileMenuOpen ? "▴" : "▾"}</span>
+		    </button>
+		    {mobileMenuOpen && (
+		      <div className="mt-2 rounded-2xl border bg-white p-3">
+		        <div className="relative">
+		          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+		          <input
+		            type="search"
+		            value={query}
+		            onChange={(e) => setQuery(e.target.value)}
+		            placeholder='Search, e.g. "logo", "deposit"'
+		            aria-label="Search settings"
+		            className="w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-9 pr-9 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+		          />
+		          {query && (
+		            <button
+		              type="button"
+		              onClick={() => setQuery("")}
+		              aria-label="Clear search"
+		              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 text-lg leading-none text-gray-400"
+		            >
+		              ×
+		            </button>
+		          )}
+		        </div>
+		        {matches ? (
+		          <p className="mt-2 text-xs text-gray-500">
+		            {matches.size
+		              ? `${matches.size} matching section${matches.size === 1 ? "" : "s"} below.`
+		              : `No settings match “${query.trim()}”. Try another word.`}
+		          </p>
+		        ) : (
+		          <ul className="mt-2 divide-y">
+		            {EDITOR_TABS.filter((t) => (!t.pet || customer.templateId === "pet") && (!t.staff || staffOffered())).map((t) => (
+		              <li key={t.id}>
+		                <button
+		                  type="button"
+		                  onClick={() => setTab(t.id)}
+		                  className="flex w-full items-center gap-3 px-1 py-3 text-left text-base text-gray-900 active:bg-gray-50"
+		                >
+		                  <span aria-hidden="true" className="w-7 text-center text-lg">{t.icon}</span>
+		                  <span className="flex-1 font-medium">{t.label}</span>
+		                  <span aria-hidden="true" className="text-gray-400">›</span>
+		                </button>
+		              </li>
+		            ))}
+		          </ul>
+		        )}
+		      </div>
+		    )}
+		  </div>
+		)}
 
 {customer.templateId === "pet" && siteId && editToken && (
   <PlanBanner
@@ -3297,7 +3413,7 @@ const galleryImages = (
 </EditorBlock>
 
           {/* Save bar: always in reach, says if something isn't saved yet */}
-          <div className="sticky bottom-0 z-20 -mx-4 md:-mx-6 mt-4 border-t border-gray-200 bg-white/95 px-4 md:px-6 py-3 backdrop-blur">
+          <div className="editor-savebar sticky bottom-0 z-20 -mx-4 md:-mx-6 mt-auto border-t border-gray-200 bg-white/95 px-4 md:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
             <div className="flex items-center justify-between gap-3">
               <p className={`text-sm ${dirty ? "font-medium text-amber-700" : "text-gray-500"}`}>
                 {dirty ? "● You have unsaved changes" : "✓ All changes saved"}

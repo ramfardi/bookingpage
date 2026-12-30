@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
 import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice, proPlusOffered, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
-import { staffOffered, staffPriceText } from "@/app/lib/staff";
+import { STAFF_PRICE, STAFF_REPLY_PRICE, TRIAL_STAFF_SEATS, staffOffered, staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
 
 /*
  * Subscription in the website editor (pet grooming), two tabs: Plans and
@@ -29,11 +29,17 @@ export default function BillingPanel({
   editToken,
   onClose,
   inCanada = false,
+  groomers = 0,
+  groomerReplies = false,
+  onOpenTeam,
 }: {
   siteId: string;
   editToken: string;
   onClose: () => void;
   inCanada?: boolean; // Pro Plus is Canada only (app/lib/canada.ts)
+  groomers?: number; // groomers on the Team tab (owner not counted)
+  groomerReplies?: boolean; // Pro Plus seats at $8 (groomers can reply) instead of $5
+  onOpenTeam?: () => void; // close and open the Team tab (seats are changed there)
 }) {
   const [ent, setEnt] = useState<Entitlements | null>(null);
   const [error, setError] = useState("");
@@ -119,6 +125,11 @@ export default function BillingPanel({
   }
 
   const subscribed = ent?.source === "subscription";
+  // Groomer seat price: $8 on Pro Plus with "groomers can reply", else $5.
+  const replySeats = groomerReplies && ent?.plan === "proplus";
+  const seatPrice = replySeats ? STAFF_REPLY_PRICE : STAFF_PRICE;
+  const seatText = replySeats ? staffReplyPriceText() : staffPriceText();
+  const paysSeats = subscribed && (ent?.plan === "pro" || ent?.plan === "proplus");
   const checkoutHref = (plan: PetPlanKey) =>
     `/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
 
@@ -137,7 +148,7 @@ export default function BillingPanel({
           ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
           : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime under Change or cancel.` +
             (staffOffered() && ent.staffSeats > 0
-              ? ` Team: ${ent.staffSeats} groomer${ent.staffSeats === 1 ? "" : "s"} × ${staffPriceText()}/month.`
+              ? ` Team: ${ent.staffSeats} groomer${ent.staffSeats === 1 ? "" : "s"} × ${seatText}/month.`
               : ""),
         tone: ent.cancelAtPeriodEnd ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
       };
@@ -216,6 +227,56 @@ export default function BillingPanel({
 
           {ent && tab === "manage" && (
             <div className="space-y-4">
+              {/* Groomer seats: shown here, changed on the Team tab (add a groomer -> add a seat). */}
+              {staffOffered() && (
+                <section className="rounded-2xl border bg-white p-5">
+                  <h3 className="font-semibold">👥 Groomer seats</h3>
+                  {paysSeats ? (
+                    <>
+                      <p className="mt-1 text-sm text-gray-700">
+                        You pay for <strong>{ent.staffSeats}</strong> groomer seat{ent.staffSeats === 1 ? "" : "s"} × {seatText}/month
+                        {ent.staffSeats > 0 && (
+                          <>
+                            {" "}= <strong>${(ent.staffSeats * seatPrice).toFixed(2)}/month</strong>
+                          </>
+                        )}
+                        {replySeats ? " (groomers can reply to clients' texts)" : ""}. You&apos;re not counted. {groomers} groomer
+                        {groomers === 1 ? "" : "s"} on your Team tab.
+                      </p>
+                      {groomers > ent.staffSeats && (
+                        <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+                          {groomers - ent.staffSeats} groomer{groomers - ent.staffSeats === 1 ? " has" : "s have"} no seat yet, so clients can&apos;t
+                          book them. Add the seat on the Team tab.
+                        </p>
+                      )}
+                      {groomers < ent.staffSeats && (
+                        <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+                          {ent.staffSeats - groomers} seat{ent.staffSeats - groomers === 1 ? " is" : "s are"} unused. Remove {ent.staffSeats - groomers === 1 ? "it" : "them"} on
+                          the Team tab to save ${((ent.staffSeats - groomers) * seatPrice).toFixed(2)}/month.
+                        </p>
+                      )}
+                    </>
+                  ) : ent.source === "trial" ? (
+                    <p className="mt-1 text-sm text-gray-700">
+                      Up to {TRIAL_STAFF_SEATS} groomers are free during your free start ({groomers} added). After it, each groomer is{" "}
+                      {staffPriceText()}/month on Pro and Pro Plus, added to your plan when you choose it.
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-gray-700">
+                      Groomer seats come with Pro and Pro Plus ({staffPriceText()}/month each). Basic is just you.
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-gray-500">
+                    How it works: add a groomer on the Team tab, then tap &quot;Add seat&quot;. Remove a groomer, then &quot;Remove unused seat&quot;.
+                    Changes are prorated: you only pay, or get credited, for the rest of the month.
+                  </p>
+                  {onOpenTeam && (
+                    <button type="button" onClick={onOpenTeam} className={`mt-3 ${secondary}`}>
+                      Open Team tab
+                    </button>
+                  )}
+                </section>
+              )}
               {subscribed ? (
                 <>
                   <section className="rounded-2xl border bg-white p-5">
@@ -238,7 +299,6 @@ export default function BillingPanel({
                           </button>
                         ))}
                     </div>
-                    <p className="mt-2 text-xs text-gray-500">Groomer seats are changed on the Team tab.</p>
                   </section>
 
                   <section className="rounded-2xl border bg-white p-5">

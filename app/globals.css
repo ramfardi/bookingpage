@@ -98,6 +98,15 @@ select.select-chevron:not([multiple]):not([size]) {
   main:has(.editor-phone-editing) {
     padding-top: 0;
   }
+  /* The top bar is hidden while editing, so the editor takes the full
+     height: the save bar sits at the very bottom, not 4rem above it. */
+  .editor-phone-editing {
+    height: 100dvh !important;
+  }
+  /* "Edit your website" list screen: sections open one at a time, full screen. */
+  .editor-mobile-home [data-block] {
+    display: none;
+  }
   .editor-phone-editing .editor-toolbar {
     flex-wrap: nowrap;
     width: 100%;

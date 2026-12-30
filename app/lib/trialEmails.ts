@@ -28,7 +28,9 @@ type Reason = "time" | "bookings";
 
 export function trialEmail(
   kind: Kind,
-  info: { business: string; siteId: string; trialEndsAt: string; reason?: Reason; bookingsUsed?: number | null; groomers?: number }
+  info: { business: string; siteId: string; trialEndsAt: string; reason?: Reason; bookingsUsed?: number | null; groomers?: number;
+    // What they use during the free start, for "Keep your features for $X": Pro Plus given by hand, groomers who can reply ($8 seats).
+    usesProPlus?: boolean; groomerReplies?: boolean }
 ) {
   const basic = PET_PLANS.basic;
   const pro = PET_PLANS.pro;
@@ -75,9 +77,32 @@ export function trialEmail(
     );
   }
 
-  // Keep your features: every plan, with the team priced in.
-  e.subheading("Keep your features: choose a plan");
   const team = groomers ? ` + ${groomers} groomer${groomers === 1 ? "" : "s"}` : "";
+  // Keep your features: exactly what they use now (plan + groomers x their seat type).
+  const keepPlus = offerPlus && info.usesProPlus === true;
+  const keepPlan = keepPlus ? plus : pro;
+  const keepReply = keepPlus && info.groomerReplies === true;
+  const keepSeat = keepReply ? STAFF_REPLY_PRICE : STAFF_PRICE;
+  const keepTotal = total(keepPlan.monthlyPrice, keepSeat);
+  const seatWord = keepReply ? "can reply to clients' texts" : keepPlus ? "replies forwarded to them" : "";
+  e.callout(
+    bold(
+      groomers
+        ? `That's **${keepPlan.name}** (${formatPlanPrice(keepPlan)}) + **${groomers} groomer${groomers === 1 ? "" : "s"} × $${keepSeat}**${seatWord ? ` (${seatWord})` : ""}: everything you use today, nothing changes for you or your clients.`
+        : `That's **${keepPlan.name}**: everything you use today, nothing changes for you or your clients.`
+    ),
+    "success",
+    `Keep your features for ${keepTotal}/month`
+  );
+  e.buttons([
+    {
+      label: `Keep my features · ${keepPlan.name}${team} · ${keepTotal}/mo`,
+      href: planCheckoutUrl(info.siteId, keepPlus ? "proplus" : "pro", keepPlus && groomers ? (keepReply ? "reply" : "forward") : undefined),
+    },
+  ]);
+
+  // Or any other plan, with the team priced in.
+  e.subheading("Or choose another plan");
   e.buttons([
     ...(offerPlus && groomers
       ? [
@@ -118,7 +143,7 @@ export function trialEmail(
       ? reason === "bookings"
         ? `${left} free booking${left === 1 ? "" : "s"} left – ${info.business}`
         : `Your free SimpleBookMe period ends ${endText} – ${info.business}`
-      : `Keep your features – online booking is paused for ${info.business}`;
+      : `Keep your features for ${keepTotal}/month – online booking is paused for ${info.business}`;
 
   return {
     subject,
@@ -200,6 +225,8 @@ export async function sendTrialEmails(now = Date.now()) {
       const column = kind === "ending" ? "trial_reminder_sent_at" : "trial_ended_email_sent_at";
 
       if (customer && to && customer.templateId === "pet") {
+        // Pro Plus given by hand during the free start (supabase/proplus_grants.sql; skipped if not there).
+        const { data: grant } = await supabase.from("site_subscriptions").select("proplus_until").eq("site_id", row.site_id).maybeSingle();
         const email = trialEmail(kind, {
           business: customer.businessName?.trim() || "your business",
           siteId: row.site_id,
@@ -207,6 +234,8 @@ export async function sendTrialEmails(now = Date.now()) {
           reason,
           bookingsUsed: used,
           groomers: (customer.staff?.members ?? []).filter((m) => !m.hidden).length,
+          usesProPlus: Boolean((grant as { proplus_until?: string | null } | null)?.proplus_until),
+          groomerReplies: customer.staff?.groomerReplies === true,
         });
         const { error } = await resend.emails.send(
           {
