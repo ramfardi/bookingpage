@@ -44,6 +44,7 @@ import AccountSettings from "@/components/AccountSettings";
 import { staffOffered } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
+import EarningsPanel from "@/components/pet/EarningsPanel";
 import TextsPanel from "@/components/pet/TextsPanel";
 import { MessagingProvider } from "@/components/pet/MessagingContext";
 import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, langDir, type ClientLanguage } from "@/app/lib/i18n";
@@ -78,6 +79,7 @@ export default function SitePage({
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   // "📅 Book client": Upcoming opened on the booking form (also from the ?book=1 home-screen shortcut).
   const [bookMode, setBookMode] = useState(false);
+  const [earningsOpen, setEarningsOpen] = useState(false); // 💰 Earnings (Pro)
   const [billingOpen, setBillingOpen] = useState(false);
   // Phones: the editor and the live preview take turns on screen.
   const [mobilePreview, setMobilePreview] = useState(false);
@@ -594,6 +596,12 @@ async function saveChanges() {
   if (!siteId || !customer) {
     return;
   }
+
+  // The business name appears everywhere: never save it empty.
+  if (!customer.businessName?.trim()) {
+    alert("Please add your business name (Branding) before saving.");
+    return;
+  }
   
   const cleanedTimeZone = customer.timeZone?.trim() ?? "";
 
@@ -823,6 +831,10 @@ const galleryImages = (
         />
       )}
 
+      {earningsOpen && siteId && editToken && (
+        <EarningsPanel siteId={siteId} editToken={editToken} onClose={() => setEarningsOpen(false)} />
+      )}
+
       {billingOpen && siteId && editToken && (
         <BillingPanel
           siteId={siteId}
@@ -967,6 +979,18 @@ const galleryImages = (
 			  </button>
 			)}
 
+			{/* Pet grooming: earnings per week / month / year, with amounts added by hand (Pro) */}
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => (hasPro ? setEarningsOpen(true) : setBillingOpen(true))}
+				title={hasPro ? "What you earned per week, month or year" : "Pro feature"}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				💰 Earnings{hasPro ? "" : " 🔒"}
+			  </button>
+			)}
+
 			{/* Pet grooming: client profiles and visit history (Pro) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
@@ -1089,6 +1113,25 @@ const galleryImages = (
   <p className="text-sm text-gray-500 mb-4">
     Upload your business logo and add a service area such as “Serving North Vancouver”.
   </p>
+
+  {/* Business name (every plan): website, booking page, emails, texts, Google. The web address stays. */}
+  <div className="mb-5">
+    <label className="block text-sm font-medium text-gray-800 mb-1" htmlFor="business-name">
+      Business name
+    </label>
+    <input
+      id="business-name"
+      className="w-full border rounded-md p-2"
+      maxLength={80}
+      value={customer.businessName ?? ""}
+      placeholder="e.g. Seawall Suds Mobile Grooming"
+      onChange={(e) => setCustomer({ ...customer, businessName: e.target.value })}
+    />
+    <p className="mt-1 text-xs text-gray-500">
+      Shown on your website, booking page, emails, texts and in Google. Your web address ({customer.subdomain}.simplebookme.com) stays the same.
+    </p>
+    {!customer.businessName?.trim() && <p className="mt-1 text-xs text-red-600">Add your business name.</p>}
+  </div>
 
   {/* Pet grooming: the language clients see (website, booking page, client emails). */}
   {customer.templateId === "pet" && (

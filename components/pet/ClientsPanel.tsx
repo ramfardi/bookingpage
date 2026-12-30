@@ -275,8 +275,12 @@ export default function ClientsPanel({
     if (!clients) return [];
     const tagged = tagFilter ? clients.filter((c) => c.tags?.includes(tagFilter)) : clients;
     if (!q) return tagged;
-    return tagged.filter((c) =>
-      [c.name, c.email, c.phone, ...c.pets].some((v) => v?.toLowerCase().includes(q))
+    // Phone numbers by digits: "604 555", "(604) 555-0100" and "+1 604..." all match.
+    const digits = q.replace(/\D/g, "");
+    return tagged.filter(
+      (c) =>
+        [c.name, c.email, ...c.pets].some((v) => v?.toLowerCase().includes(q)) ||
+        (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))
     );
   }, [clients, query, tagFilter]);
 
