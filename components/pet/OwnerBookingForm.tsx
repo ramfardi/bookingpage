@@ -4,7 +4,9 @@ import { useRef, useState } from "react";
 import { shownEmail } from "@/app/lib/clientIdentity";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { serviceNames } from "@/app/lib/serviceCombo";
+import { COMBO_SEPARATOR, serviceNames, splitCombo } from "@/app/lib/serviceCombo";
+import { DURATION_OPTIONS, formatDuration, getServiceDuration } from "@/app/lib/bookingSlots";
+import { servicePrice } from "@/app/lib/servicePrice";
 import { isMobileService, mobileEnabled } from "@/app/lib/mobileService";
 import { emailsToClients, textOn } from "@/app/lib/messaging";
 
@@ -53,11 +55,10 @@ export default function OwnerBookingForm({
   onDone: (message: string) => void;
   onCancel: () => void;
 }) {
-  // Edit: keep the appointment's own service (e.g. several booked together) in the list.
+  // The price list; services the appointment has that aren't on it (custom ones) show as picked chips.
   const listed = serviceNames(customer);
-  const services = existing?.service && !listed.includes(existing.service) ? [existing.service, ...listed] : listed;
   const start = {
-    service: existing?.service ?? services[0] ?? "",
+    service: existing?.service ?? "",
     date: existing?.date ?? todayLocal(),
     time: existing?.time ?? "10:00",
     clientName: existing?.clientName ?? "",
@@ -148,14 +149,8 @@ export default function OwnerBookingForm({
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <span className={label}>Service</span>
-          <select className={field} value={form.service} onChange={(e) => set({ service: e.target.value })}>
-            {services.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+          <span className={label}>Services (tap to add or remove; several can be booked together)</span>
+          <ServicePicker customer={customer} services={listed} value={form.service} onChange={(service) => set({ service })} />
         </div>
         {groomers.length > 1 && (
           <div className="sm:col-span-2">
@@ -242,6 +237,114 @@ export default function OwnerBookingForm({
           Cancel
         </button>
       </div>
+    </div>
+  );
+}
+
+/*
+ * Tap to pick one or several services from the price list, or add a custom
+ * one right here ("Teeth cleaning", 30 min). The value is the services
+ * joined with " + " (app/lib/serviceCombo.ts); a custom one keeps its time
+ * in its name, "Teeth cleaning (30 min)" (bookingSlots customDuration).
+ */
+function ServicePicker({
+  customer,
+  services,
+  value,
+  onChange,
+}: {
+  customer: CustomerConfig;
+  services: string[];
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const picked = value ? splitCombo(customer, value) : [];
+  const [custom, setCustom] = useState("");
+  const [minutes, setMinutes] = useState(30);
+  const isPicked = (name: string) => picked.some((p) => p.toLowerCase() === name.toLowerCase());
+  const setPicked = (list: string[]) => onChange(list.join(COMBO_SEPARATOR));
+  const toggle = (name: string) => setPicked(isPicked(name) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
+
+  function addCustom() {
+    // " + " joins services, so it can't be inside a name.
+    const name = custom.replace(/\s*\+\s*/g, " & ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!name) return;
+    const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}` : `${minutes} min`;
+    setPicked([...picked, `${name} (${time})`]);
+    setCustom("");
+  }
+
+  const custom_ = picked.filter((p) => !services.some((s) => s.toLowerCase() === p.toLowerCase()));
+  const price = value ? servicePrice(customer, value) : null;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {services.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={isPicked(name)}
+            onClick={() => toggle(name)}
+            className={`rounded-full border px-3 py-1.5 text-sm ${
+              isPicked(name) ? "border-indigo-600 bg-indigo-600 font-semibold text-white" : "border-gray-300 bg-white text-gray-700 hover:border-indigo-400"
+            }`}
+          >
+            {isPicked(name) ? "✓ " : ""}
+            {name}
+          </button>
+        ))}
+        {custom_.map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => toggle(name)}
+            className="rounded-full border border-teal-600 bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white"
+            title="Tap to remove"
+          >
+            ✓ {name} ✕
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          className="min-w-0 flex-1 rounded-lg border border-gray-300 p-2 text-sm focus:border-indigo-600 focus:outline-none"
+          placeholder="Or type a custom service, e.g. Teeth cleaning"
+          value={custom}
+          maxLength={80}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addCustom();
+            }
+          }}
+        />
+        <select
+          className="rounded-lg border border-gray-300 p-2 text-sm"
+          value={minutes}
+          aria-label="How long it takes"
+          onChange={(e) => setMinutes(Number(e.target.value))}
+        >
+          {DURATION_OPTIONS.filter((m) => m <= 240).map((m) => (
+            <option key={m} value={m}>
+              {formatDuration(m)}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={addCustom} disabled={!custom.trim()} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50">
+          + Add
+        </button>
+      </div>
+      {value ? (
+        <p className="text-xs text-gray-600">
+          Takes about <strong>{formatDuration(getServiceDuration(customer, value))}</strong>
+          {price?.text ? <> · {price.text}</> : null}
+          {custom_.length ? " · custom services have no price on the invoice until you add one" : ""}
+        </p>
+      ) : (
+        <p className="text-xs text-amber-700">Pick at least one service.</p>
+      )}
     </div>
   );
 }

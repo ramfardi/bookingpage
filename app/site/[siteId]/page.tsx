@@ -76,6 +76,8 @@ export default function SitePage({
   const [routeOpen, setRouteOpen] = useState(false);
   const [routeOptimizing, setRouteOptimizing] = useState(false); // opened from "Optimize my route"
   const [upcomingOpen, setUpcomingOpen] = useState(false);
+  // "📅 Book client": Upcoming opened on the booking form (also from the ?book=1 home-screen shortcut).
+  const [bookMode, setBookMode] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   // Phones: the editor and the live preview take turns on screen.
   const [mobilePreview, setMobilePreview] = useState(false);
@@ -307,6 +309,18 @@ useEffect(() => {
     // Not an edit by the owner: take a new "saved" snapshot.
     setSavedSnapshot(null);
   }, [customer]);
+
+  /* Home-screen shortcut (?book=1): open straight on "📅 Book a client". Once. */
+  const bookShortcutDone = useRef(false);
+  useEffect(() => {
+    if (bookShortcutDone.current || !customer || !editToken || customer.templateId !== "pet") return;
+    if (new URLSearchParams(window.location.search).get("book") !== "1") return;
+    bookShortcutDone.current = true;
+    const pro = !customer.entitlements || customer.entitlements.tier === "pro";
+    if (!pro) return;
+    setBookMode(true);
+    setUpcomingOpen(true);
+  }, [customer, editToken]);
 
   if (locked && siteId) {
     return <EditLinkExpired siteId={siteId} />;
@@ -828,6 +842,7 @@ const galleryImages = (
           rebookWeeks={customer.rebookReminder?.weeks ?? 6}
           businessName={customer.businessName}
           customer={customer}
+          bookMode={bookMode}
           onClose={() => setUpcomingOpen(false)}
           onOpenClient={(email) => {
             setUpcomingOpen(false);
@@ -921,10 +936,30 @@ const galleryImages = (
 			)}
 
 			{/* Pet grooming: confirmed appointments still to come, with totals (Pro) */}
+			{/* Book a client yourself (phone / walk-in / text clients) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
 				type="button"
-				onClick={() => (hasPro ? setUpcomingOpen(true) : setBillingOpen(true))}
+				onClick={() => {
+				  if (!hasPro) return setBillingOpen(true);
+				  setBookMode(true);
+				  setUpcomingOpen(true);
+				}}
+				title={hasPro ? "Book an appointment for a client" : "Pro feature"}
+				className="bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm hover:bg-indigo-700"
+			  >
+				📅 Book client{hasPro ? "" : " 🔒"}
+			  </button>
+			)}
+
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => {
+				  if (!hasPro) return setBillingOpen(true);
+				  setBookMode(false);
+				  setUpcomingOpen(true);
+				}}
 				title={hasPro ? undefined : "Pro feature"}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >

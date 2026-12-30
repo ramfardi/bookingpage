@@ -75,7 +75,18 @@ function singleDuration(
   if (fromItem) return fromItem;
 
   const row = config.pricing?.rows?.find((r) => sameName(r.name, service));
-  return cleanDuration(row?.durationMinutes) ?? DEFAULT_DURATION_MINUTES;
+  const fromRow = cleanDuration(row?.durationMinutes);
+  if (fromRow) return fromRow;
+
+  // A custom service the owner typed when booking: "Teeth cleaning (30 min)", "Spa (1 h 30 min)".
+  return customDuration(service) ?? DEFAULT_DURATION_MINUTES;
+}
+
+/* Minutes written at the end of a custom service name, or null. */
+export function customDuration(service: string): number | null {
+  const m = /\((?:(\d{1,2})\s*h)?\s*(?:(\d{1,3})\s*min)?\)\s*$/i.exec(service.trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  return cleanDuration(Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) ?? null;
 }
 
 /* Builds the name -> minutes map saved on the site. */

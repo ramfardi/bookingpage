@@ -110,8 +110,11 @@ export default function UpcomingPanel({
   rebookWeeks = 6,
   businessName = "Your groomer",
   customer,
+  bookMode = false,
 }: {
   customer?: CustomerConfig; // + New appointment (services, team, messages)
+  /* "📅 Book client" (editor toolbar / home-screen shortcut): opens on the form. */
+  bookMode?: boolean;
   rebookWeeks?: number;
   businessName?: string;
   siteId: string;
@@ -171,7 +174,8 @@ export default function UpcomingPanel({
   const [view, setView] = useState<"list" | "day" | "week" | "month">("list");
   const [reloadKey, setReloadKey] = useState(0);
   // + New appointment (the owner books a client themselves).
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(bookMode);
+  const [formKey, setFormKey] = useState(0); // a fresh form after each booking (book mode)
   const [editing, setEditing] = useState<string | null>(null); // the appointment being changed
   const [notice, setNotice] = useState("");
   const [moving, setMoving] = useState<string | null>(null);
@@ -220,7 +224,7 @@ export default function UpcomingPanel({
   return (
     <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Upcoming appointments">
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">Upcoming appointments</h2>
+        <h2 className="text-lg font-semibold">{bookMode ? "📅 Book a client" : "Upcoming appointments"}</h2>
         <div className="flex items-center gap-2">
           {!needsVerify && (
             <button type="button" onClick={refresh} className={secondary}>
@@ -269,17 +273,22 @@ export default function UpcomingPanel({
                 </p>
               )}
 
+              {bookMode && <PhoneShortcut />}
+
               {data && customer && (
                 <div className="mb-4">
                   {adding ? (
                     <OwnerBookingForm
+                      key={formKey}
                       siteId={siteId}
                       editToken={editToken}
                       customer={customer}
                       groomers={groomers.length ? groomers : [{ id: "owner", name: businessName }]}
-                      onCancel={() => setAdding(false)}
+                      onCancel={() => (bookMode ? onClose() : setAdding(false))}
                       onDone={(message) => {
-                        setAdding(false);
+                        // Book mode: straight to a fresh form for the next client.
+                        if (bookMode) setFormKey((k) => k + 1);
+                        else setAdding(false);
                         setNotice(message);
                         refresh();
                       }}
@@ -593,5 +602,47 @@ export default function UpcomingPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+/*
+ * Book mode: put the booking screen on the phone's home screen. It's this
+ * editor link with ?book=1 (the private edit link + the emailed code, as
+ * always), which opens straight on the booking form.
+ */
+function PhoneShortcut() {
+  const [copied, setCopied] = useState(false);
+  const link = (() => {
+    if (typeof window === "undefined") return "";
+    const u = new URL(window.location.href);
+    u.searchParams.set("book", "1");
+    return u.toString();
+  })();
+  return (
+    <details className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+      <summary className="cursor-pointer font-semibold">📱 Put this booking screen on your phone</summary>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>Open this link on your phone (copy it, or email it to yourself).</li>
+        <li>
+          <strong>iPhone:</strong> tap Share → <em>Add to Home Screen</em>. <strong>Android:</strong> tap ⋮ → <em>Add to Home screen</em>.
+        </li>
+        <li>One tap on the new icon opens this screen, ready to book.</li>
+      </ol>
+      <div className="mt-2 flex gap-2">
+        <input readOnly value={link} className="min-w-0 flex-1 rounded-lg border border-indigo-200 bg-white p-2 text-xs" onFocus={(e) => e.target.select()} />
+        <button
+          type="button"
+          onClick={async () => {
+            await navigator.clipboard.writeText(link).catch(() => {});
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white"
+        >
+          {copied ? "✓ Copied" : "Copy link"}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-indigo-800">It&apos;s your private edit link: keep it to yourself. Anyone with it still needs the code we email you.</p>
+    </details>
   );
 }
