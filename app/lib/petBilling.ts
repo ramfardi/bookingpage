@@ -110,6 +110,19 @@ export async function syncSubscription(
   // staff_seats not added yet (supabase/staff.sql).
   if (error && /staff_seats/.test(error.message)) ({ error } = await save(row));
   if (error) throw new Error(`site_subscriptions: ${error.message}`);
+
+  // "Groomers can reply" follows the seat price actually paid ($8 vs $5).
+  if (staffItem) {
+    const paysReplies = Boolean(staffReplyPriceId()) && staffItem.price?.id === staffReplyPriceId();
+    const { data: siteRow } = await supabase.from("sites").select("data").eq("site_id", siteId).maybeSingle();
+    const data = siteRow?.data as { staff?: { members?: unknown[]; groomerReplies?: boolean } } | undefined;
+    if (data && (data.staff?.groomerReplies === true) !== paysReplies) {
+      const staff = { members: [], ...(data.staff ?? {}) } as { members: unknown[]; groomerReplies?: boolean };
+      if (paysReplies) staff.groomerReplies = true;
+      else delete staff.groomerReplies;
+      await supabase.from("sites").update({ data: { ...data, staff } }).eq("site_id", siteId);
+    }
+  }
   return siteId;
 }
 

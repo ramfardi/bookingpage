@@ -29,6 +29,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const siteId = (url.searchParams.get("site") ?? "").trim().slice(0, 100);
   const plan = url.searchParams.get("plan");
+  // Pro Plus team seats: "reply" ($8, groomers can reply) or "forward" ($5). Missing: the site's current setting.
+  const teamParam = url.searchParams.get("team");
 
   if (!siteId || !isPetPlanKey(plan)) return done("invalid");
 
@@ -63,7 +65,8 @@ export async function GET(request: Request) {
 
   // Team (app/lib/staff.ts): Pro / Pro Plus pays for the groomers already on the Team tab.
   // Pro Plus with "Groomers can reply": the $8 seat price.
-  const staffPrice = (plan === "proplus" && (site.data as CustomerConfig).staff?.groomerReplies === true ? staffReplyPriceId() : null) ?? staffPriceId();
+  const wantsReplies = plan === "proplus" && (teamParam ? teamParam === "reply" : (site.data as CustomerConfig).staff?.groomerReplies === true);
+  const staffPrice = (wantsReplies ? staffReplyPriceId() : null) ?? staffPriceId();
   const groomers = Math.min(MAX_STAFF, visibleMembers(site.data as CustomerConfig).length);
   const staffLine = plan !== "basic" && staffOffered() && staffPrice && groomers > 0 ? [{ price: staffPrice, quantity: groomers }] : [];
 

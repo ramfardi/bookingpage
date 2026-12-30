@@ -176,7 +176,7 @@ async function forwardToOwner(siteId: string, from: string, body: string) {
       groomerCell,
       canReply
         ? `(Reply here to answer ${name ?? "them"}.)`
-        : `(Replying here won't reach ${name ?? "the client"}. To change anything, call or text them at ${formatPhone(from) || from}.)`
+        : `(You can't reply here. Call or text ${name ?? "them"} at ${formatPhone(from) || from}.)`
     );
     if (customer.staff?.ownerCopyReplies && owner && owner !== groomerCell && owner !== sender) {
       await send(owner, `(Sent to ${groomer!.name}. Reply here to answer ${name ?? "them"}.)`);
@@ -258,7 +258,7 @@ export async function ownerReply(from: string, body: string): Promise<boolean> {
     await sendSiteText({
       siteId,
       to: from,
-      body: `Your reply wasn't sent: replies to this number don't reach clients. Please call or text ${name} directly at ${formatPhone(client) || client}.`,
+      body: `Not sent: replies here don't reach clients. Call or text ${name} at ${formatPhone(client) || client}.`,
       kind: "forward",
       toOwner: true,
     }).catch(() => {});

@@ -4,7 +4,8 @@ import { SafeResend as Resend } from "@/app/lib/safeResend";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
-import { ACTIVE_STATUSES, BASIC_FEATURES, FREE_BOOKINGS, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, formatPlanPrice } from "@/app/lib/petPlans";
+import { ACTIVE_STATUSES, BASIC_FEATURES, FREE_BOOKINGS, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, PRO_PLUS_FEATURES, formatPlanPrice, proPlusOffered } from "@/app/lib/petPlans";
+import { STAFF_PRICE, STAFF_REPLY_PRICE, staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
 import { countFreeBookings } from "@/app/lib/plan";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join } from "@/app/lib/email/template";
 import { planCheckoutUrl } from "@/app/lib/email/onboardingEmail";
@@ -27,10 +28,15 @@ type Reason = "time" | "bookings";
 
 export function trialEmail(
   kind: Kind,
-  info: { business: string; siteId: string; trialEndsAt: string; reason?: Reason; bookingsUsed?: number | null }
+  info: { business: string; siteId: string; trialEndsAt: string; reason?: Reason; bookingsUsed?: number | null; groomers?: number }
 ) {
   const basic = PET_PLANS.basic;
   const pro = PET_PLANS.pro;
+  const plus = PET_PLANS.proplus;
+  const groomers = Math.max(0, Math.floor(info.groomers ?? 0));
+  const offerPlus = proPlusOffered();
+  // Monthly total with the team: plan + groomers x seat price.
+  const total = (plan: number, seat = 0) => `$${(plan + groomers * seat).toFixed(2)}`;
   const reason: Reason = info.reason ?? "time";
   const end = new Date(info.trialEndsAt);
   const endText = end.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -69,17 +75,39 @@ export function trialEmail(
     );
   }
 
+  // Keep your features: every plan, with the team priced in.
+  e.subheading("Keep your features: choose a plan");
+  const team = groomers ? ` + ${groomers} groomer${groomers === 1 ? "" : "s"}` : "";
   e.buttons([
-    { label: `Choose Pro · ${formatPlanPrice(pro)}/mo`, href: planCheckoutUrl(info.siteId, "pro") },
-    { label: `Choose Basic · ${formatPlanPrice(basic)}/mo`, href: planCheckoutUrl(info.siteId, "basic") },
+    ...(offerPlus && groomers
+      ? [
+          { label: `Pro Plus${team} · groomers can reply · ${total(plus.monthlyPrice, STAFF_REPLY_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "proplus", "reply") },
+          { label: `Pro Plus${team} · replies forwarded · ${total(plus.monthlyPrice, STAFF_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "proplus", "forward") },
+        ]
+      : offerPlus
+        ? [{ label: `Pro Plus · ${formatPlanPrice(plus)}/mo`, href: planCheckoutUrl(info.siteId, "proplus") }]
+        : []),
+    { label: `Pro${team} · ${total(pro.monthlyPrice, STAFF_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "pro") },
+    { label: `Basic · ${formatPlanPrice(basic)}/mo`, href: planCheckoutUrl(info.siteId, "basic") },
   ]);
+  if (groomers) {
+    e.small(
+      `Your team: ${groomers} groomer${groomers === 1 ? "" : "s"} besides you. Pro and Pro Plus: ${staffPriceText()}/month each${
+        offerPlus ? `, or ${staffReplyPriceText()}/month each on Pro Plus so they can answer clients' texts from their own phone` : ""
+      }. Basic has no team: your groomers' calendars pause.`
+    );
+  }
 
-  e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
-  e.steps(BASIC_FEATURES);
+  if (offerPlus) {
+    e.subheading(`Pro Plus · ${formatPlanPrice(plus)}/month: everything in Pro, plus`);
+    e.steps(PRO_PLUS_FEATURES);
+  }
   e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
   e.steps(PRO_EXTRA_FEATURES);
   e.subheading("Pro for mobile groomers: also includes");
   e.steps(PRO_MOBILE_FEATURES);
+  e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
+  e.steps(BASIC_FEATURES);
   e.small("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Billing in your editor.");
   e.paragraph(
     join("Questions? Just reply to this email or write to ", link("support@simplebookme.com", "mailto:support@simplebookme.com"), ".")
@@ -90,7 +118,7 @@ export function trialEmail(
       ? reason === "bookings"
         ? `${left} free booking${left === 1 ? "" : "s"} left – ${info.business}`
         : `Your free SimpleBookMe period ends ${endText} – ${info.business}`
-      : `Online booking is paused – choose a plan for ${info.business}`;
+      : `Keep your features – online booking is paused for ${info.business}`;
 
   return {
     subject,
@@ -178,6 +206,7 @@ export async function sendTrialEmails(now = Date.now()) {
           trialEndsAt: row.trial_ends_at,
           reason,
           bookingsUsed: used,
+          groomers: (customer.staff?.members ?? []).filter((m) => !m.hidden).length,
         });
         const { error } = await resend.emails.send(
           {

@@ -42,11 +42,11 @@ export const staffOffered = () => process.env.NEXT_PUBLIC_STAFF === "on";
 
 /* Monthly price per extra groomer. Must match the Stripe price in STRIPE_PRICE_PET_STAFF. */
 export const STAFF_PRICE = Number(process.env.NEXT_PUBLIC_STAFF_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_STAFF_PRICE) : 5;
-export const staffPriceText = () => `${STAFF_PRICE % 1 ? STAFF_PRICE.toFixed(2) : STAFF_PRICE}`;
+export const staffPriceText = () => `$${STAFF_PRICE % 1 ? STAFF_PRICE.toFixed(2) : STAFF_PRICE}`;
 
 /* Seat price when groomers can reply to clients through the business number (Pro Plus). Must match STRIPE_PRICE_PET_STAFF_REPLY. */
 export const STAFF_REPLY_PRICE = Number(process.env.NEXT_PUBLIC_STAFF_REPLY_PRICE) > 0 ? Number(process.env.NEXT_PUBLIC_STAFF_REPLY_PRICE) : 8;
-export const staffReplyPriceText = () => `${STAFF_REPLY_PRICE % 1 ? STAFF_REPLY_PRICE.toFixed(2) : STAFF_REPLY_PRICE}`;
+export const staffReplyPriceText = () => `$${STAFF_REPLY_PRICE % 1 ? STAFF_REPLY_PRICE.toFixed(2) : STAFF_REPLY_PRICE}`;
 
 export type StaffMember = {
   id: string; // permanent

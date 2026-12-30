@@ -34,6 +34,7 @@ export const PRO_PLUS_TEXTS = 300;
  */
 export const proPlusOffered = () => process.env.NEXT_PUBLIC_PRO_PLUS === "on";
 
+
 /* Plans shown on pricing pages / Billing (Pro Plus only when offered). */
 export const shownPlanKeys = (current?: PetPlanKey | null): PetPlanKey[] =>
   proPlusOffered() || current === "proplus" ? ["basic", "pro", "proplus"] : ["basic", "pro"];

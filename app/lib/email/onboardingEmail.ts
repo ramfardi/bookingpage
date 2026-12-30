@@ -24,8 +24,9 @@ import {
 const SITE = "https://simplebookme.com";
 
 /* Plan links in emails: start Stripe Checkout for this site (app/api/billing/checkout). */
-export const planCheckoutUrl = (siteId: string, plan: "basic" | "pro") =>
-  `${SITE}/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
+/* team (Pro Plus): "forward" = groomer seats at $5 (replies forwarded), "reply" = $8 (groomers can reply). */
+export const planCheckoutUrl = (siteId: string, plan: "basic" | "pro" | "proplus", team?: "forward" | "reply") =>
+  `${SITE}/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}${plan === "proplus" && team ? `&team=${team}` : ""}`;
 
 export function onboardingEmail(info: {
   customer: CustomerConfig;
