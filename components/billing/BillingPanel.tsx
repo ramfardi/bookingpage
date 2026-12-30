@@ -133,7 +133,7 @@ export default function BillingPanel({
   const checkoutHref = (plan: PetPlanKey) =>
     `/api/billing/checkout?site=${encodeURIComponent(siteId)}&plan=${plan}`;
 
-  let status: { title: string; body: string; tone: string } | null = null;
+  let status: { title: string; body: string; tone: string; badge?: string; progress?: number } | null = null;
   if (ent) {
     if (subscribed && ent.status === "past_due") {
       status = {
@@ -153,12 +153,18 @@ export default function BillingPanel({
         tone: ent.cancelAtPeriodEnd ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
       };
     } else if (ent.source === "trial") {
+      const left = ent.freeBookingsLeft;
+      const days = ent.trialDaysLeft ?? 0;
       status = {
+        badge: ent.proPlusUntil ? "Free trial · Pro Plus" : "Free trial · Pro",
         title:
-          ent.freeBookingsLeft !== null
-            ? `Free Pro · ${ent.freeBookingsUsed ?? 0} of ${FREE_BOOKINGS} free bookings used`
-            : `Free Pro · ${ent.trialDaysLeft} day${ent.trialDaysLeft === 1 ? "" : "s"} left`,
-        body: `Free until your ${FREE_BOOKINGS}th booking or ${longDate(ent.trialEndsAt)}, whichever comes first. Choose a plan anytime to keep taking bookings after that.`,
+          left !== null
+            ? `${left} free groom${left === 1 ? "" : "s"} left`
+            : `${days} day${days === 1 ? "" : "s"} left`,
+        body:
+          (left !== null ? `${ent.freeBookingsUsed ?? 0} of ${FREE_BOOKINGS} used. ` : "") +
+          `Your trial ends after your ${FREE_BOOKINGS}th groom or on ${longDate(ent.trialEndsAt)} (${days} day${days === 1 ? "" : "s"} left), whichever comes first. Choose a plan anytime to keep taking bookings after that.`,
+        progress: left !== null ? Math.min(1, (ent.freeBookingsUsed ?? 0) / FREE_BOOKINGS) : undefined,
         tone: "border-teal-300 bg-teal-50 text-teal-900",
       };
     } else {
@@ -186,9 +192,19 @@ export default function BillingPanel({
 
           {status && (
             <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${status.tone}`}>
-              <div>
+              <div className="min-w-0 flex-1">
+                {status.badge && (
+                  <span className="mb-1.5 inline-block rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
+                    {status.badge}
+                  </span>
+                )}
                 <p className="text-lg font-semibold">{status.title}</p>
-                <p className="mt-1 text-sm">{status.body}</p>
+                {status.progress !== undefined && (
+                  <div className="mt-2 h-2.5 w-full max-w-md overflow-hidden rounded-full bg-white/80 ring-1 ring-teal-200" aria-hidden="true">
+                    <div className="h-full rounded-full bg-teal-600" style={{ width: `${Math.round(status.progress * 100)}%` }} />
+                  </div>
+                )}
+                <p className="mt-2 text-sm">{status.body}</p>
               </div>
               {ent?.hasStripeCustomer && (
                 <button
