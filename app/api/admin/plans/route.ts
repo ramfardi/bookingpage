@@ -14,6 +14,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
  *   action=revoke  siteId
  *   action=team    siteId, team=forward|reply   (only the seat type)
  *   action=dismiss siteId                       (drop a Pro Plus request)
+ *   action=until   siteId, until (YYYY-MM-DD)   (only the Pro Plus end date)
  *
  * Pro Plus by hand for one site (site_subscriptions.proplus_until, see
  * supabase/proplus_grants.sql) and how its groomers handle clients' text
@@ -85,6 +86,16 @@ export async function POST(request: Request) {
       const paysPlus = subRow?.plan === "proplus" && ["active", "trialing", "past_due"].includes(String(subRow?.status));
       if (!paysPlus) await setReplies(false);
       return back("Pro Plus removed.");
+    }
+    // Change only the end date of Pro Plus given by hand (from the list).
+    if (action === "until") {
+      const until = String(form?.get("until") ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return back("Choose an end date.");
+      const untilIso = new Date(`${until}T23:59:59Z`).toISOString();
+      if (new Date(untilIso).getTime() < Date.now()) return back("That date has passed. Use Turn off Pro Plus to end it now.");
+      const { error } = await db.from("site_subscriptions").update({ proplus_until: untilIso }).eq("site_id", siteId);
+      if (error) return back(error.message);
+      return back(`Pro Plus now ends ${until}.`);
     }
     // Remove a request without switching anything on.
     if (action === "dismiss") {

@@ -4,13 +4,37 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { cleanPhone, formatPhone } from "@/app/lib/phone";
 import { textContactPhone, textOn } from "@/app/lib/messaging";
 import { sendSiteText } from "@/app/lib/sms";
+import { clientLanguage } from "@/app/lib/i18n";
 
 /*
  * The texts clients and owners get (app/lib/messaging.ts decides which):
  * confirmation, cancellation, a suggested new time, the after-visit review
- * link, and the owner's "new booking request". Short, plain English
- * (texts are Canada only for now); always say who it's from.
+ * link, and the owner's "new booking request". Short; always say who it's
+ * from. Client texts follow the site's client language for French (Quebec
+ * and other French sites); other languages stay English for now. The
+ * owner's own alert stays English (the editor is English).
  */
+
+const fr = (c: CustomerConfig) => clientLanguage(c) === "fr";
+
+/* "mar. 5 janv. à 10 h 00" in the business's time zone. */
+function whenFr(customer: CustomerConfig, startMs: number): string {
+  const tz = customer.timeZone?.trim() || "UTC";
+  const at = new Date(startMs);
+  try {
+    return `${at.toLocaleDateString("fr-CA", { timeZone: tz, weekday: "short", month: "short", day: "numeric" })} à ${at.toLocaleTimeString("fr-CA", { timeZone: tz, hour: "numeric", minute: "2-digit" })}`;
+  } catch {
+    return at.toUTCString();
+  }
+}
+/* "Toilettage complet pour Bella" / "Toilettage complet" */
+const whatFr = (pet: string | null | undefined, service: string) =>
+  pet?.trim() ? `${service.trim().slice(0, 60)} pour ${pet.trim()}` : service.trim().slice(0, 60);
+const callLineFr = (c: CustomerConfig) => {
+  const phone = textContactPhone(c);
+  if (!phone) return "";
+  return ` ou ${c.messaging?.cellInTexts ? "textez ou appelez le" : "appelez le"} ${formatPhone(phone) || phone}`;
+};
 
 const business = (c: CustomerConfig) => (c.businessName || "Your groomer").replace(/\s+/g, " ").trim().slice(0, 40);
 const what = (pet: string | null | undefined, service: string) => `${pet?.trim() ? `${pet.trim()}'s ` : "your "}${service.trim().slice(0, 60)}`;
@@ -34,19 +58,29 @@ const callLine = (c: CustomerConfig) => {
 };
 
 export const confirmedText = (c: CustomerConfig, startMs: number, pet: string | null, service: string) =>
-  `${business(c)}: ${what(pet, service)} is booked for ${whenText(c, startMs)}. Need to change it? Reply here${callLine(c)}.`;
+  fr(c)
+    ? `${business(c)} : confirmé, ${whatFr(pet, service)}, ${whenFr(c, startMs)}. Pour changer, répondez ici${callLineFr(c)}.`
+    : `${business(c)}: ${what(pet, service)} is booked for ${whenText(c, startMs)}. Need to change it? Reply here${callLine(c)}.`;
 
 export const cancelledText = (c: CustomerConfig, startMs: number, pet: string | null, service: string, reason?: string | null) =>
-  `${business(c)}: ${what(pet, service)} on ${whenText(c, startMs)} was cancelled.${reason?.trim() ? ` ${reason.trim().slice(0, 200)}` : ""} Questions? Reply here${callLine(c)}.`;
+  fr(c)
+    ? `${business(c)} : annulé, ${whatFr(pet, service)}, ${whenFr(c, startMs)}.${reason?.trim() ? ` ${reason.trim().slice(0, 200)}` : ""} Des questions ? Répondez ici${callLineFr(c)}.`
+    : `${business(c)}: ${what(pet, service)} on ${whenText(c, startMs)} was cancelled.${reason?.trim() ? ` ${reason.trim().slice(0, 200)}` : ""} Questions? Reply here${callLine(c)}.`;
 
 export const movedText = (c: CustomerConfig, startMs: number, pet: string | null, service: string) =>
-  `${business(c)}: ${what(pet, service)} has moved to ${whenText(c, startMs)}. Doesn't work for you? Reply here${callLine(c)}.`;
+  fr(c)
+    ? `${business(c)} : nouvelle heure, ${whatFr(pet, service)}, ${whenFr(c, startMs)}. Ça ne convient pas ? Répondez ici${callLineFr(c)}.`
+    : `${business(c)}: ${what(pet, service)} has moved to ${whenText(c, startMs)}. Doesn't work for you? Reply here${callLine(c)}.`;
 
 export const newTimeText = (c: CustomerConfig, startMs: number, pet: string | null, service: string, acceptUrl: string) =>
-  `${business(c)} suggests a new time for ${what(pet, service)}: ${whenText(c, startMs)}. Tap to accept or choose another: ${acceptUrl}`;
+  fr(c)
+    ? `${business(c)} propose une nouvelle heure (${whatFr(pet, service)}) : ${whenFr(c, startMs)}. Touchez pour accepter ou choisir : ${acceptUrl}`
+    : `${business(c)} suggests a new time for ${what(pet, service)}: ${whenText(c, startMs)}. Tap to accept or choose another: ${acceptUrl}`;
 
 export const reviewText = (c: CustomerConfig, link: string) =>
-  `Thanks for visiting ${business(c)}! 🐾 If you have a minute, a quick Google review helps us a lot: ${link}`;
+  fr(c)
+    ? `Merci de votre visite chez ${business(c)} ! 🐾 Si vous avez une minute, un avis Google nous aide beaucoup : ${link}`
+    : `Thanks for visiting ${business(c)}! 🐾 If you have a minute, a quick Google review helps us a lot: ${link}`;
 
 export const ownerAlertText = (
   c: CustomerConfig,

@@ -6,6 +6,7 @@ import { businessInCanada } from "@/app/lib/canada";
 import { signToken, verifyToken } from "@/app/lib/bookingTokens";
 import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage } from "@/app/lib/i18n";
 
 /*
  * "Ask for Pro Plus" (welcome email, end of setup, Billing): Pro Plus is
@@ -71,6 +72,10 @@ export async function requestProPlus(siteId: string, team: ProPlusTeam, via: str
 
   const ownerEmail = String(site?.owner_email ?? c.email?.bookingNotifications ?? "").trim();
   const groomers = (c.staff?.members ?? []).filter((m) => !m.hidden).length;
+  // French sites (from /fr/... or set in the editor): answer them in French.
+  const lang = clientLanguage(c);
+  const langName: Record<string, string> = { en: "English", fr: "French", es: "Spanish", pt: "Portuguese", de: "German", ar: "Arabic" };
+  const langTag = lang === "en" ? "" : `[${lang.toUpperCase()}] `;
   const option =
     team === "reply"
       ? `Pro Plus with $${STAFF_REPLY_PRICE} seats (groomers can reply)`
@@ -81,6 +86,7 @@ export async function requestProPlus(siteId: string, team: ProPlusTeam, via: str
   const adminUrl = `${BASE()}/admin/plans?${key ? `key=${encodeURIComponent(key)}&` : ""}sub=${encodeURIComponent(c.subdomain || siteId)}`;
   const rows: [string, string][] = [
     ["Wants", option],
+    ["Clients' language", `${langName[lang] ?? lang}${lang === "fr" ? " (French site: answer in French)" : ""}`],
     ["Business", c.businessName || "(no name)"],
     ["Website", c.subdomain ? `https://${c.subdomain}.simplebookme.com` : "(no subdomain)"],
     ["Site ID", siteId],
@@ -99,7 +105,7 @@ export async function requestProPlus(siteId: string, team: ProPlusTeam, via: str
       from: "SimpleBookMe <booking@simplebookme.com>",
       to: ADMIN_EMAIL(),
       ...(ownerEmail ? { replyTo: ownerEmail } : {}),
-      subject: `Pro Plus request: ${c.businessName || siteId} (${team === "reply" ? `$${STAFF_REPLY_PRICE} seats` : team === "forward" ? `$${STAFF_PRICE} seats` : "solo"})`,
+      subject: `${langTag}Pro Plus request: ${c.businessName || siteId} (${team === "reply" ? `$${STAFF_REPLY_PRICE} seats` : team === "forward" ? `$${STAFF_PRICE} seats` : "solo"})`,
       text: [`${c.businessName || siteId} asked for ${option}.`, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", `Switch it on: ${adminUrl}`, "", "Reply to this email to answer the groomer."].join("\n"),
       html:
         `<p><strong>${esc(c.businessName || siteId)}</strong> asked for <strong>${esc(option)}</strong>.</p>` +

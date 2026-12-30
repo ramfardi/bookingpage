@@ -3,9 +3,23 @@ import { notFound } from "next/navigation";
 
 import { adminKeyOk } from "@/app/lib/adminKey";
 import { getSupabase } from "@/app/lib/supabase";
-import { computeEntitlements, type SubscriptionRow } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, computeEntitlements, type SubscriptionRow } from "@/app/lib/petPlans";
+import { countFreeBookings } from "@/app/lib/plan";
 import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
 import { businessInCanada, canadaCheckDetails } from "@/app/lib/canada";
+import { clientLanguage } from "@/app/lib/i18n";
+
+/* The site's client language: "English" or "🇫🇷 French" etc. (answer them in their language). */
+const LANG_LABEL: Record<string, string> = { en: "English", fr: "🇫🇷 French", es: "Spanish", pt: "Portuguese", de: "German", ar: "Arabic" };
+const langBadge = (c: CustomerConfig | undefined) => {
+  if (!c) return null;
+  const l = clientLanguage(c);
+  return (
+    <span className={`ml-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ${l === "en" ? "bg-gray-100 text-gray-700" : "bg-blue-100 text-blue-800"}`}>
+      {LANG_LABEL[l] ?? l}
+    </span>
+  );
+};
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
@@ -35,7 +49,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
     site = (data as { site_id: string; data: CustomerConfig } | null) ?? null;
   }
   const { data: subRow } = site ? await db.from("site_subscriptions").select("*").eq("site_id", site.site_id).maybeSingle() : { data: null };
-  const ent = site ? computeEntitlements(subRow as SubscriptionRow | null) : null;
+  const used = site ? await countFreeBookings(site.site_id) : null;
+  const ent = site ? computeEntitlements(subRow as SubscriptionRow | null, Date.now(), used) : null;
   const groomers = site ? (site.data.staff?.members ?? []).filter((m) => !m.hidden).length : 0;
   const requested = (subRow as { proplus_requested_at?: string | null; proplus_requested_team?: string | null } | null) ?? null;
   const askedAt = requested?.proplus_requested_at ?? null;
@@ -65,6 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       business: s?.data?.businessName || "",
       groomers: (s?.data?.staff?.members ?? []).filter((m) => !m.hidden).length,
       canada: s ? businessInCanada(s.data) : false,
+      data: s?.data,
     };
   });
   const until = (subRow as { proplus_until?: string | null } | null)?.proplus_until ?? null;
@@ -72,19 +88,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   const defaultUntil = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
   // Everyone with Pro Plus given by hand right now, with their site details.
-  const { data: grantRows } = await db.from("site_subscriptions").select("site_id, proplus_until").gt("proplus_until", new Date().toISOString()).order("proplus_until");
+  const { data: grantRows } = await db.from("site_subscriptions").select("*").gt("proplus_until", new Date().toISOString()).order("proplus_until");
   const grantIds = ((grantRows ?? []) as { site_id: string }[]).map((g) => g.site_id);
   const { data: grantSites } = grantIds.length ? await db.from("sites").select("site_id, subdomain, data").in("site_id", grantIds) : { data: [] };
   const siteBy = new Map(((grantSites ?? []) as { site_id: string; subdomain: string | null; data: CustomerConfig }[]).map((s) => [s.site_id, s]));
-  const grants = ((grantRows ?? []) as { site_id: string; proplus_until: string }[]).map((g) => {
+  // Free start used per site (bookings so far, of FREE_BOOKINGS).
+  const grantUsed = await Promise.all(grantIds.map((id) => countFreeBookings(id)));
+  const grants = ((grantRows ?? []) as (SubscriptionRow & { site_id: string; proplus_until: string })[]).map((g, i) => {
     const s = siteBy.get(g.site_id);
+    const e = computeEntitlements(g, Date.now(), grantUsed[i]);
     return {
+      used: grantUsed[i],
+      trialEndsAt: g.trial_ends_at ?? null,
+      planText: e.source === "subscription" ? `paying ${e.plan}` : e.source === "trial" ? "free start" : "free start over, no plan",
       siteId: g.site_id,
       until: g.proplus_until,
       subdomain: s?.subdomain || s?.data?.subdomain || g.site_id,
       business: s?.data?.businessName || "",
       groomers: (s?.data?.staff?.members ?? []).filter((m) => !m.hidden).length,
       replies: s?.data?.staff?.groomerReplies === true,
+      data: s?.data,
     };
   });
   const post = (siteId: string, fields: Record<string, string>, label: string, cls: string) => (
@@ -119,6 +142,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
                     {r.subdomain}
                   </a>
                   {r.business ? ` · ${r.business}` : ""}
+                  {langBadge(r.data)}
                   <span className="block text-xs text-amber-900">
                     Wants Pro Plus with {teamText(r.team)} · {r.groomers} groomer{r.groomers === 1 ? "" : "s"} · asked {day(r.at)}
                     {!r.canada && " · ⚠ not in Canada"}
@@ -150,7 +174,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       {site && ent && (
         <section className="mt-6 space-y-4 rounded-2xl border p-4">
           <div>
-            <p className="text-lg font-semibold">{site.data.businessName || site.site_id}</p>
+            <p className="text-lg font-semibold">
+              {site.data.businessName || site.site_id}
+              {langBadge(site.data)}
+            </p>
             <p className="text-gray-600">
               {site.data.subdomain}.simplebookme.com · site id {site.site_id}
             </p>
@@ -158,7 +185,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
           <ul className="grid gap-1 text-gray-700 sm:grid-cols-2">
             <li>Plan: {ent.plan ?? (ent.source === "trial" ? "free start (Pro)" : ent.source)}</li>
             <li>
-              Free start: {ent.freeBookingsLeft ?? "—"} bookings left · ends {day(ent.trialEndsAt)}
+              Free start: {used !== null ? `${Math.min(used, FREE_BOOKINGS)} of ${FREE_BOOKINGS} used` : "—"} · ends {day(ent.trialEndsAt)} at the latest
             </li>
             <li>Pro Plus by hand: {granted ? `on until ${day(until)}` : "off"}</li>
             <li>
@@ -217,11 +244,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       <h2 className="mt-8 text-lg font-semibold">Pro Plus by hand right now</h2>
       {grants.length ? (
         <div className="mt-2 overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[640px] text-left">
+          <table className="w-full min-w-[820px] text-left">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
               <tr>
                 <th className="px-3 py-2">Site</th>
                 <th className="px-3 py-2">Granted</th>
+                <th className="px-3 py-2">Free start</th>
                 <th className="px-3 py-2">Until</th>
                 <th className="px-3 py-2 text-right">Change</th>
               </tr>
@@ -233,6 +261,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
                     <a className="font-semibold underline" href={`?key=${encodeURIComponent(key)}&sub=${encodeURIComponent(g.subdomain)}`}>
                       {g.subdomain}
                     </a>
+                    {langBadge(g.data)}
                     <span className="block text-xs text-gray-500">
                       {g.business ? `${g.business} · ` : ""}
                       {g.siteId}
@@ -244,7 +273,38 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
                       {g.groomers} groomer{g.groomers === 1 ? "" : "s"} besides the owner
                     </span>
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap">{day(g.until)}</td>
+                  <td className="px-3 py-2">
+                    {g.used !== null ? (
+                      <>
+                        <span className="font-semibold">
+                          {Math.min(g.used, FREE_BOOKINGS)} of {FREE_BOOKINGS}
+                        </span>{" "}
+                        used
+                        <span className="mt-1 block h-1.5 w-24 overflow-hidden rounded-full bg-gray-200">
+                          <span className="block h-full bg-teal-600" style={{ width: `${Math.min(100, (g.used / FREE_BOOKINGS) * 100)}%` }} />
+                        </span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                    <span className="block text-xs text-gray-500">
+                      {g.planText}
+                      {g.trialEndsAt ? ` · ends ${day(g.trialEndsAt)} at the latest` : ""}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <form method="post" action="/api/admin/plans" className="flex items-center gap-1">
+                      <input type="hidden" name="key" value={key} />
+                      <input type="hidden" name="sub" value={sub} />
+                      <input type="hidden" name="siteId" value={g.siteId} />
+                      <input type="hidden" name="action" value="until" />
+                      <input type="date" name="until" defaultValue={day(g.until)} className="rounded border p-1 text-xs" />
+                      <button className="rounded border px-2 py-1 text-xs font-semibold">Save</button>
+                    </form>
+                    {g.trialEndsAt && new Date(g.trialEndsAt).getTime() > Date.now() && day(g.trialEndsAt) !== day(g.until) && (
+                      <span className="mt-1 block">{post(g.siteId, { action: "until", until: day(g.trialEndsAt) }, "Match trial end", "text-xs text-indigo-700 underline")}</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap justify-end gap-2">
                       {g.replies

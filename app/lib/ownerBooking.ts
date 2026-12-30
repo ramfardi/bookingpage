@@ -24,7 +24,8 @@ import { loadGroomers } from "@/app/lib/staffServer";
 import { trackEmailUsage } from "@/app/lib/emailUsage";
 import { cancelSiteTexts, ensureSmsReminderFor, sendSiteText } from "@/app/lib/sms";
 import { sendReply, TextError } from "@/app/lib/smsInbox";
-import { movedText, scheduleReviewText } from "@/app/lib/clientTexts";
+import { clientLanguage } from "@/app/lib/i18n";
+import { confirmedText, movedText, scheduleReviewText } from "@/app/lib/clientTexts";
 import { syncRebookReminder } from "@/app/lib/rebookReminders";
 
 /*
@@ -237,6 +238,8 @@ export async function createOwnerBooking(siteId: string, customer: CustomerConfi
 
 /* "Suds: Bella's Full Groom is booked for Tue, Jan 5 at 10:00 AM. Need to change it? Reply here or call 604-555-0100." */
 export function confirmationText(customer: CustomerConfig, startMs: number, tz: string | null, pet: string, service: string): string {
+  // French sites: the French confirmation (app/lib/clientTexts.ts).
+  if (clientLanguage(customer) === "fr") return confirmedText({ ...customer, timeZone: tz || customer.timeZone }, startMs, pet || null, service);
   const business = (customer.businessName || "Your groomer").replace(/\s+/g, " ").trim().slice(0, 40);
   const at = new Date(startMs);
   const opts = tz ? { timeZone: tz } : { timeZone: "UTC" };
