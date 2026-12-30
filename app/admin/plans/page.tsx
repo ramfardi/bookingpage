@@ -5,6 +5,7 @@ import { adminKeyOk } from "@/app/lib/adminKey";
 import { getSupabase } from "@/app/lib/supabase";
 import { computeEntitlements, type SubscriptionRow } from "@/app/lib/petPlans";
 import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
+import { businessInCanada } from "@/app/lib/canada";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
@@ -36,7 +37,36 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   const { data: subRow } = site ? await db.from("site_subscriptions").select("*").eq("site_id", site.site_id).maybeSingle() : { data: null };
   const ent = site ? computeEntitlements(subRow as SubscriptionRow | null) : null;
   const groomers = site ? (site.data.staff?.members ?? []).filter((m) => !m.hidden).length : 0;
-  const replies = site?.data.staff?.groomerReplies === true;
+  const requested = (subRow as { proplus_requested_at?: string | null; proplus_requested_team?: string | null } | null) ?? null;
+  const askedAt = requested?.proplus_requested_at ?? null;
+  const askedTeam = requested?.proplus_requested_team ?? null;
+  // Pre-select what they asked for; otherwise their current setting.
+  const replies = askedAt ? askedTeam === "reply" : site?.data.staff?.groomerReplies === true;
+  const inCanada = site ? businessInCanada(site.data) : false;
+  const teamText = (t: string | null | undefined) =>
+    t === "reply" ? `groomers at $${STAFF_REPLY_PRICE} (can reply)` : t === "forward" ? `groomers at $${STAFF_PRICE} (replies forwarded)` : "just them (no groomers)";
+
+  // Pro Plus requests waiting (supabase/proplus_requests.sql; empty if not run yet).
+  const { data: reqRows } = await db
+    .from("site_subscriptions")
+    .select("site_id, proplus_requested_at, proplus_requested_team")
+    .not("proplus_requested_at", "is", null)
+    .order("proplus_requested_at", { ascending: false });
+  const reqIds = ((reqRows ?? []) as { site_id: string }[]).map((r) => r.site_id);
+  const { data: reqSites } = reqIds.length ? await db.from("sites").select("site_id, subdomain, data").in("site_id", reqIds) : { data: [] };
+  const reqSiteBy = new Map(((reqSites ?? []) as { site_id: string; subdomain: string | null; data: CustomerConfig }[]).map((s) => [s.site_id, s]));
+  const requests = ((reqRows ?? []) as { site_id: string; proplus_requested_at: string; proplus_requested_team: string | null }[]).map((r) => {
+    const s = reqSiteBy.get(r.site_id);
+    return {
+      siteId: r.site_id,
+      at: r.proplus_requested_at,
+      team: r.proplus_requested_team,
+      subdomain: s?.subdomain || s?.data?.subdomain || r.site_id,
+      business: s?.data?.businessName || "",
+      groomers: (s?.data?.staff?.members ?? []).filter((m) => !m.hidden).length,
+      canada: s ? businessInCanada(s.data) : false,
+    };
+  });
   const until = (subRow as { proplus_until?: string | null } | null)?.proplus_until ?? null;
   const granted = Boolean(until && new Date(until).getTime() > Date.now());
   const defaultUntil = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
@@ -78,6 +108,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       </p>
       {msg && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-emerald-900">{msg}</p>}
 
+      {requests.length > 0 && (
+        <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+          <h2 className="font-semibold text-amber-950">Pro Plus requests waiting ({requests.length})</h2>
+          <ul className="mt-2 divide-y divide-amber-200">
+            {requests.map((r) => (
+              <li key={r.siteId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <a className="font-semibold underline" href={`?key=${encodeURIComponent(key)}&sub=${encodeURIComponent(r.subdomain)}`}>
+                    {r.subdomain}
+                  </a>
+                  {r.business ? ` · ${r.business}` : ""}
+                  <span className="block text-xs text-amber-900">
+                    Wants Pro Plus with {teamText(r.team)} · {r.groomers} groomer{r.groomers === 1 ? "" : "s"} · asked {day(r.at)}
+                    {!r.canada && " · ⚠ not in Canada"}
+                  </span>
+                </span>
+                <span className="flex gap-2">
+                  <a
+                    href={`?key=${encodeURIComponent(key)}&sub=${encodeURIComponent(r.subdomain)}`}
+                    className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white"
+                  >
+                    Review
+                  </a>
+                  {post(r.siteId, { action: "dismiss" }, "Dismiss", "rounded-lg border border-amber-400 px-2.5 py-1 text-xs font-semibold")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <form method="get" className="mt-4 flex gap-2">
         <input type="hidden" name="key" value={key} />
         <input name="sub" defaultValue={sub} placeholder="subdomain, e.g. seawallsuds" className="min-w-0 flex-1 rounded-lg border p-2" />
@@ -104,8 +165,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
               Groomers: {groomers} · replies: {replies ? `groomers can reply ($${STAFF_REPLY_PRICE})` : `forwarded only ($${STAFF_PRICE})`}
             </li>
             <li>Country: {site.data.contact?.country || site.data.contact?.province || "—"} (texts are Canada only)</li>
+            {askedAt && (
+              <li className="font-semibold text-amber-800 sm:col-span-2">
+                Asked {day(askedAt)} for Pro Plus with {teamText(askedTeam)} (pre-selected below)
+              </li>
+            )}
           </ul>
 
+          {!inCanada ? (
+            <p className="rounded-xl bg-red-50 p-3 text-red-800">
+              Not in Canada, so Pro Plus can&apos;t be turned on. If they are in Canada, they set their country or province (Contact tab) or
+              a Canadian time zone (Schedule tab) and save.
+            </p>
+          ) : (
           <form method="post" action="/api/admin/plans" className="space-y-3 rounded-xl bg-gray-50 p-3">
             <input type="hidden" name="key" value={key} />
             <input type="hidden" name="sub" value={sub} />
@@ -128,6 +200,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
             </fieldset>
             <button className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">{granted ? "Save" : "Turn on Pro Plus"}</button>
           </form>
+          )}
 
           {granted && (
             <form method="post" action="/api/admin/plans">

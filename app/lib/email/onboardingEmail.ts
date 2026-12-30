@@ -1,5 +1,8 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, FREE_BOOKINGS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, PRO_PLUS_FEATURES, FREE_BOOKINGS, TRIAL_DAYS, formatPlanPrice, proPlusOffered } from "@/app/lib/petPlans";
+import { businessInCanada } from "@/app/lib/canada";
+import { proplusRequestUrl } from "@/app/lib/proplusRequest";
+import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
 import {
   EmailBuilder,
   SIMPLEBOOKME_THEME,
@@ -79,6 +82,25 @@ export function onboardingEmail(info: {
     e.steps(PRO_EXTRA_FEATURES);
     e.subheading("Pro for mobile groomers: also includes");
     e.steps(PRO_MOBILE_FEATURES);
+
+    // Pro Plus is Canada only (app/lib/canada.ts) and switched on by hand (/admin/plans).
+    if (proPlusOffered() && businessInCanada(customer)) {
+      const plus = PET_PLANS.proplus;
+      e.callout(
+        bold(
+          `**Pro Plus · ${formatPlanPrice(plus)}/month** adds automatic text reminders and two-way texts with your clients (businesses in Canada). Have groomers? Clients' text replies can go to the groomer they booked: **$${STAFF_PRICE}/month per groomer** (forwarded to their phone, they call or text back) or **$${STAFF_REPLY_PRICE}/month per groomer** (they reply right from their phone). Tap an option and we'll switch it on for you, free during your free start.`
+        ),
+        "info",
+        "Want text reminders? Ask for Pro Plus"
+      );
+      e.buttons([
+        { label: "Ask for Pro Plus (just me)", href: proplusRequestUrl(customer.siteId, null) },
+        { label: `Pro Plus + groomers at $${STAFF_PRICE}`, href: proplusRequestUrl(customer.siteId, "forward") },
+        { label: `Pro Plus + groomers at $${STAFF_REPLY_PRICE}`, href: proplusRequestUrl(customer.siteId, "reply") },
+      ]);
+      e.subheading(`Pro Plus · ${formatPlanPrice(plus)}/month: everything in Pro, plus`);
+      e.steps(PRO_PLUS_FEATURES);
+    }
     e.small("Mobile grooming is on for your site. Set where you drive from, your travel fee and your zone days in the editor under Pet grooming tools → Mobile services. Have a salon instead? Just untick \"I travel to clients\".");
     e.small("No plan when your free bookings run out? Your website stays online, and online booking pauses until you choose one. Optional tools such as deposits and mobile grooming are off until you turn them on in the editor.");
   }

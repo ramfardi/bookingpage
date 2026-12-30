@@ -5,12 +5,15 @@ import { NextResponse } from "next/server";
 
 import { adminKeyOk } from "@/app/lib/adminKey";
 import { getSupabase } from "@/app/lib/supabase";
+import { businessInCanada } from "@/app/lib/canada";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
  * POST /api/admin/plans (form from /admin/plans, ADMIN_REPORT_KEY):
  *   action=grant   siteId, until (YYYY-MM-DD), team=forward|reply
  *   action=revoke  siteId
  *   action=team    siteId, team=forward|reply   (only the seat type)
+ *   action=dismiss siteId                       (drop a Pro Plus request)
  *
  * Pro Plus by hand for one site (site_subscriptions.proplus_until, see
  * supabase/proplus_grants.sql) and how its groomers handle clients' text
@@ -45,6 +48,8 @@ export async function POST(request: Request) {
 
   try {
     if (action === "grant") {
+      // Pro Plus is Canada only (app/lib/canada.ts).
+      if (!businessInCanada(site.data as CustomerConfig)) return back("Not in Canada: Pro Plus is Canada only. Set their country/province or Canadian time zone first.");
       const until = String(form?.get("until") ?? "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return back("Choose an end date.");
       const untilIso = new Date(`${until}T23:59:59Z`).toISOString();
@@ -53,6 +58,8 @@ export async function POST(request: Request) {
         ? await db.from("site_subscriptions").update({ proplus_until: untilIso }).eq("site_id", siteId)
         : await db.from("site_subscriptions").insert({ site_id: siteId, proplus_until: untilIso });
       if (error) return back(/proplus_until/.test(error.message) ? "Run supabase/proplus_grants.sql first." : error.message);
+      // Request handled (columns from supabase/proplus_requests.sql; ignored if not there).
+      await db.from("site_subscriptions").update({ proplus_requested_at: null, proplus_requested_team: null }).eq("site_id", siteId);
       await setReplies(String(form?.get("team") ?? "forward") === "reply");
       return back(`Pro Plus on until ${until}.`);
     }
@@ -70,6 +77,11 @@ export async function POST(request: Request) {
       const paysPlus = subRow?.plan === "proplus" && ["active", "trialing", "past_due"].includes(String(subRow?.status));
       if (!paysPlus) await setReplies(false);
       return back("Pro Plus removed.");
+    }
+    // Remove a request without switching anything on.
+    if (action === "dismiss") {
+      await db.from("site_subscriptions").update({ proplus_requested_at: null, proplus_requested_team: null }).eq("site_id", siteId);
+      return back("Request dismissed.");
     }
     return back("Unknown action.");
   } catch (error) {

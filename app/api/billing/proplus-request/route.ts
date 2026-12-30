@@ -1,89 +1,48 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { SafeResend as Resend } from "@/app/lib/safeResend";
-import { getSupabase } from "@/app/lib/supabase";
+
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
-import { businessInCanada } from "@/app/lib/canada";
+import { ProPlusRequestError, readProplusLink, requestProPlus, type ProPlusTeam } from "@/app/lib/proplusRequest";
 
 /*
- * POST /api/billing/proplus-request  { siteId }  (header: edit token)
- *
- * "Activate Pro Plus": Pro Plus is switched on by hand (supabase/proplus_grants.sql
- * or a Stripe plan). This emails the admin (ADMIN_ALERT_EMAIL) the site's
- * details and the SQL to paste. Canada only. One email per site per day.
+ * "Ask for Pro Plus" (app/lib/proplusRequest.ts):
+ *   POST { siteId, team? }  (header: edit token)   from setup / Billing
+ *   GET  ?t=<signed link>                         one tap from the welcome email
+ * team: "forward" ($5 seats) | "reply" ($8 seats) | missing (solo).
  */
-const ADMIN_EMAIL = () => process.env.ADMIN_ALERT_EMAIL?.trim() || "support@simplebookme.com";
 const noStore = { "Cache-Control": "no-store" };
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const cleanTeam = (v: unknown): ProPlusTeam => (v === "forward" || v === "reply" ? v : null);
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { siteId?: string } | null;
+  const body = (await request.json().catch(() => null)) as { siteId?: string; team?: string } | null;
   const siteId = String(body?.siteId ?? "").trim().slice(0, 100);
   const site = siteId ? await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER)) : null;
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
-
-  const c = site.data;
-  if (c.templateId !== "pet") return NextResponse.json({ error: "Pro Plus is for pet grooming sites." }, { status: 400, headers: noStore });
-  if (!businessInCanada(c)) {
-    return NextResponse.json(
-      {
-        error:
-          "Pro Plus is available to grooming businesses in Canada only. If you're in Canada, set your country or province (Contact tab) or your Canadian time zone (Schedule tab), save, and try again.",
-        code: "CANADA_ONLY",
-      },
-      { status: 400, headers: noStore }
-    );
+  try {
+    await requestProPlus(siteId, cleanTeam(body?.team), "editor");
+    return NextResponse.json({ ok: true }, { headers: noStore });
+  } catch (error) {
+    if (error instanceof ProPlusRequestError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers: noStore });
+    console.error("Pro Plus request failed:", error);
+    return NextResponse.json({ error: "Couldn't send your request. Please try again." }, { status: 500, headers: noStore });
   }
+}
 
-  const { data: owner } = await getSupabase().from("sites").select("owner_email").eq("site_id", siteId).maybeSingle();
-  const ownerEmail = String(owner?.owner_email ?? c.email?.bookingNotifications ?? "").trim();
-  const { data: sub } = await getSupabase().from("site_subscriptions").select("plan, status, trial_ends_at, proplus_until").eq("site_id", siteId).maybeSingle();
-
-  const sql = `update public.site_subscriptions\nset proplus_until = now() + interval '14 days'\nwhere site_id = '${siteId}';`;
-  const rows: [string, string][] = [
-    ["Business", c.businessName || "(no name)"],
-    ["Site ID", siteId],
-    ["Website", c.subdomain ? `https://${c.subdomain}.simplebookme.com` : "(no subdomain)"],
-    ["Owner email", ownerEmail || "(unknown)"],
-    ["Phone", c.contact?.phone?.trim() || "—"],
-    ["Location", [c.contact?.city, c.contact?.province, c.contact?.country].filter((x) => x?.trim()).join(", ") || "—"],
-    ["Time zone", c.timeZone?.trim() || "—"],
-    ["Current plan", sub ? `${sub.plan ?? "trial"} · ${sub.status ?? "no subscription"} · trial ends ${sub.trial_ends_at ?? "—"}` : "—"],
-    ["Pro Plus until", sub?.proplus_until ?? "—"],
-  ];
-
-  const day = new Date().toISOString().slice(0, 10);
-  const { error } = await new Resend(process.env.RESEND_API_KEY!).emails.send(
-    {
-      from: "SimpleBookMe <booking@simplebookme.com>",
-      to: ADMIN_EMAIL(),
-      ...(ownerEmail ? { replyTo: ownerEmail } : {}),
-      subject: `Pro Plus request: ${c.businessName || siteId}`,
-      text: [
-        `${c.businessName || siteId} asked to activate Pro Plus.`,
-        "",
-        ...rows.map(([k, v]) => `${k}: ${v}`),
-        "",
-        "To activate (Supabase → SQL Editor), change the interval as you like:",
-        sql,
-        "",
-        "Reply to this email to answer the groomer.",
-      ].join("\n"),
-      html:
-        `<p><strong>${esc(c.businessName || siteId)}</strong> asked to activate Pro Plus.</p>` +
-        `<table cellpadding="4">${rows.map(([k, v]) => `<tr><td style="color:#6b7280">${esc(k)}</td><td><strong>${esc(v)}</strong></td></tr>`).join("")}</table>` +
-        `<p>To activate (Supabase → SQL Editor), change the interval as you like:</p>` +
-        `<pre style="background:#f3f4f6;padding:12px;border-radius:8px">${esc(sql)}</pre>` +
-        `<p style="color:#6b7280">Reply to this email to answer the groomer.</p>`,
-      tags: [{ name: "category", value: "proplus_request" }],
-    },
-    { idempotencyKey: `proplus-request/${siteId}/${day}` }
+const page = (title: string, text: string, status = 200) =>
+  new NextResponse(
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1rem;color:#111827"><h1 style="font-size:1.4rem">${title}</h1><p style="line-height:1.6">${text}</p><p><a href="https://simplebookme.com" style="color:#4f46e5">simplebookme.com</a></p></body></html>`,
+    { status, headers: { ...noStore, "Content-Type": "text/html; charset=utf-8" } }
   );
-  if (error) {
-    console.error("Pro Plus request email failed:", error);
-    return NextResponse.json({ error: "Couldn't send your request. Please try again, or email support@simplebookme.com." }, { status: 500, headers: noStore });
+
+export async function GET(request: Request) {
+  const link = readProplusLink(new URL(request.url).searchParams.get("t") ?? "");
+  if (!link) return page("This link doesn't work", "Please open Billing in your editor and tap “Activate Pro Plus”, or email support@simplebookme.com.", 400);
+  try {
+    await requestProPlus(link.siteId, link.team, "welcome email");
+    return page("✓ Request sent", "Thanks! We'll switch on Pro Plus for you, usually within one business day, and email you when it's ready.");
+  } catch (error) {
+    const msg = error instanceof ProPlusRequestError ? error.message : "Couldn't send your request. Please try again, or email support@simplebookme.com.";
+    return page("We couldn't send it", msg.replace(/</g, "&lt;"), 400);
   }
-  return NextResponse.json({ ok: true }, { headers: noStore });
 }

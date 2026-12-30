@@ -2,11 +2,18 @@
 
 import { useState } from "react";
 
+import { staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
+
 /*
  * "Activate Pro Plus": asks SimpleBookMe to switch Pro Plus on for this
- * site (emailed to the admin, activated by hand). Used at the end of setup
- * and in Billing.
+ * site (saved + emailed to the admin, activated by hand on /admin/plans).
+ * The groomer picks: just me, groomers at $5 (replies forwarded) or groomers
+ * at $8 (groomers can reply). Canada only (checked by the API). Used at the
+ * end of setup and in Billing.
  */
+
+type Team = "" | "forward" | "reply";
+
 export default function ProPlusRequestButton({
   siteId,
   editToken,
@@ -17,6 +24,7 @@ export default function ProPlusRequestButton({
   className?: string;
 }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [team, setTeam] = useState<Team>("");
   const [error, setError] = useState("");
 
   async function send() {
@@ -26,7 +34,7 @@ export default function ProPlusRequestButton({
       const res = await fetch("/api/billing/proplus-request", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-edit-token": editToken },
-        body: JSON.stringify({ siteId }),
+        body: JSON.stringify({ siteId, team: team || undefined }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error || "Couldn't send your request.");
@@ -45,8 +53,22 @@ export default function ProPlusRequestButton({
     );
   }
 
+  const options: { value: Team; label: string }[] = [
+    { value: "", label: "Just me" },
+    { value: "forward", label: `With groomers, ${staffPriceText()}/month each: clients' replies are forwarded to the groomer's phone (they call or text back)` },
+    { value: "reply", label: `With groomers, ${staffReplyPriceText()}/month each: groomers reply right from their phone` },
+  ];
+
   return (
     <div className={className}>
+      <fieldset className="mb-3 space-y-1.5 text-left text-sm">
+        {options.map((o) => (
+          <label key={o.value || "solo"} className="flex items-start gap-2">
+            <input type="radio" name={`proplus-team-${siteId}`} className="mt-1" checked={team === o.value} onChange={() => setTeam(o.value)} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </fieldset>
       <button
         type="button"
         onClick={send}
