@@ -70,16 +70,18 @@ export function onboardingEmail(info: {
 
   // Editor on the phone's home screen, like an app (the private link stays in the saved address).
   e.subheading("Put your editor on your phone's home screen");
-  e.paragraph("Open it with one tap, like an app. Tap Edit my website above on your phone, then:");
+  e.paragraph("Open your editor with one tap, like an app. Do this on your phone:");
   e.paragraph(bold("**iPhone (Safari)**"));
   e.steps([
-    bold("If it opened inside your email app, tap the **Safari** (compass) icon or **Open in Safari** first."),
+    bold("First, tap the **Edit my website** button above. Your editor opens."),
+    bold("If it opened inside your email app, tap the **Safari** (compass) icon or **Open in Safari**."),
     bold("Tap the **Share** button (the square with an arrow, at the bottom or top of the screen)."),
     bold("Scroll down and tap **Add to Home Screen**, then **Add**."),
   ]);
   e.paragraph(bold("**Android (Chrome)**"));
   e.steps([
-    bold("If it opened inside your email app, tap **⋮** and **Open in Chrome** first."),
+    bold("First, tap the **Edit my website** button above. Your editor opens."),
+    bold("If it opened inside your email app, tap **⋮** and **Open in Chrome**."),
     bold("Tap the **⋮** menu at the top right."),
     bold("Tap **Add to Home screen** (or **Install app**), then **Add**."),
   ]);
