@@ -40,6 +40,7 @@ import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import TeamSettings from "@/components/pet/TeamSettings";
+import OwnerVerify from "@/components/pet/OwnerVerify";
 import AccountSettings from "@/components/AccountSettings";
 import { staffOffered, visibleMembers } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
@@ -122,6 +123,9 @@ export default function SitePage({
 	const [tab, setTabState] = useState<EditorTab>("branding");
 	// Phones: the section list ("Edit your website") or one section full screen.
 	const [mobileSection, setMobileSection] = useState(false);
+	// "Confirm it's you" (emailed code) before a protected change, then retried.
+	const [verifyNeeded, setVerifyNeeded] = useState<{ why: string; retry: () => void } | null>(null);
+	const saveRef = useRef<(() => Promise<void>) | null>(null);
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [matches, setMatches] = useState<Set<string> | null>(null);
@@ -598,6 +602,7 @@ function handleGalleryChange(nextGallery: string[]) {
   });
 }
   
+saveRef.current = saveChanges;
 async function saveChanges() {
   if (!siteId || !customer) {
     return;
@@ -731,6 +736,12 @@ if (cleanedTimeZone) {
   setSaving(false);
 
   if (res.status === 401) {
+    // Where bookings, texts, calls or payments go: confirm with the emailed code, then save again.
+    const json = await res.clone().json().catch(() => null);
+    if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+      setVerifyNeeded({ why: json.error || "This change needs a quick check that it's you.", retry: () => saveRef.current?.() });
+      return;
+    }
     notify("Your edit link is out of date. Request a new one to keep editing.", "error");
     setLocked(true);
     return;
@@ -3441,6 +3452,27 @@ const galleryImages = (
             </div>
           </div>
         </aside>
+      )}
+
+      {/* Protected settings / subscription: emailed code, then the action runs again */}
+      {verifyNeeded && siteId && (
+        <div className="fixed inset-0 z-[12000] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-16" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md">
+            <OwnerVerify
+              siteId={siteId}
+              title="Confirm it's you"
+              reason={`${verifyNeeded.why} This keeps your bookings, client texts and payments safe if someone else gets your edit link.`}
+              onVerified={() => {
+                const retry = verifyNeeded.retry;
+                setVerifyNeeded(null);
+                retry();
+              }}
+            />
+            <button type="button" onClick={() => setVerifyNeeded(null)} className="mx-auto mt-3 block rounded-lg bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700">
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Save / error messages (instead of browser pop-ups) */}

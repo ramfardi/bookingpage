@@ -1,6 +1,7 @@
 "use client";
 
 import ProPlusRequestButton from "./ProPlusRequestButton";
+import OwnerVerify from "@/components/pet/OwnerVerify";
 import CanadaFlag from "@/components/CanadaFlag";
 import { useCallback, useEffect, useState } from "react";
 
@@ -45,6 +46,9 @@ export default function BillingPanel({
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
   const [tab, setTab] = useState<"plans" | "manage">("plans");
+  // Subscription changes need the emailed code: shown here, then the action runs again.
+  const [verifyRetry, setVerifyRetry] = useState<(() => void) | null>(null);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -87,6 +91,12 @@ export default function BillingPanel({
         body: JSON.stringify({ siteId, flow }),
       });
       const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+        tab?.close();
+        // Opening Stripe needs a tap (pop-up blockers): ask for one more tap after verifying.
+        setVerifyRetry(() => () => setNotice("✓ Verified. Tap the button again to continue."));
+        return;
+      }
       if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open billing.");
       if (tab) tab.location.href = json.url;
       else window.location.href = json.url;
@@ -99,13 +109,13 @@ export default function BillingPanel({
   }
 
   const [switching, setSwitching] = useState<PetPlanKey | null>(null);
-  async function switchPlan(plan: PetPlanKey) {
+  async function switchPlan(plan: PetPlanKey, confirmed = false) {
     const seats = ent?.staffSeats ?? 0;
     const note =
       plan === "basic" && seats > 0
         ? ` Your ${seats} team seat${seats === 1 ? "" : "s"} will be removed: your groomers stay saved, but clients can only book you.`
         : "";
-    if (!window.confirm(`Switch to ${PET_PLANS[plan].name}? The difference is prorated on your next invoice.${note}`)) return;
+    if (!confirmed && !window.confirm(`Switch to ${PET_PLANS[plan].name}? The difference is prorated on your next invoice.${note}`)) return;
     setSwitching(plan);
     setError("");
     try {
@@ -115,6 +125,10 @@ export default function BillingPanel({
         body: JSON.stringify({ siteId, plan }),
       });
       const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+        setVerifyRetry(() => () => switchPlan(plan, true));
+        return;
+      }
       if (!res.ok) throw new Error(json?.error || "Couldn't switch plans.");
       await load();
     } catch (e) {
@@ -185,9 +199,30 @@ export default function BillingPanel({
         </button>
       </header>
 
+      {verifyRetry && (
+        <div className="fixed inset-0 z-[10001] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-16">
+          <div className="w-full max-w-md">
+            <OwnerVerify
+              siteId={siteId}
+              title="Confirm it's you"
+              reason="Changes to your subscription need a quick check, so no one else can cancel or change it with your edit link."
+              onVerified={() => {
+                const retry = verifyRetry;
+                setVerifyRetry(null);
+                retry();
+              }}
+            />
+            <button type="button" onClick={() => setVerifyRetry(null)} className="mx-auto mt-3 block rounded-lg bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-6 p-5">
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {notice && <p className="rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{notice}</p>}
           {!ent && !error && <p className="text-sm text-gray-500">Loading…</p>}
 
           {status && (

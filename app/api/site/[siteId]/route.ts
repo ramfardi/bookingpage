@@ -4,6 +4,8 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { withEntitlements } from "@/app/lib/plan";
 import { cleanStaff } from "@/app/lib/staff";
+import { changedSensitiveFields } from "@/app/lib/sensitiveFields";
+import { ownerCanAccess } from "@/app/lib/ownerSession";
 import {
   EDIT_TOKEN_HEADER,
   getSiteForEditing,
@@ -137,6 +139,27 @@ export async function PUT(
     if (data.staff) {
       if (paid) data.staff.groomerReplies = true;
       else delete data.staff.groomerReplies;
+    }
+  }
+
+  // Where bookings, client texts, calls and payments go: also needs the emailed code (app/lib/sensitiveFields.ts).
+  const sensitive = changedSensitiveFields(site.data as CustomerConfig, data);
+  if (sensitive.length) {
+    let verified = false;
+    try {
+      verified = await ownerCanAccess(siteId);
+    } catch (error) {
+      console.error("Owner session check failed:", error);
+    }
+    if (!verified) {
+      return NextResponse.json(
+        {
+          error: `Changing your ${sensitive.join(", ")} needs a quick check that it's you.`,
+          code: "OWNER_VERIFICATION_REQUIRED",
+          fields: sensitive,
+        },
+        { status: 401 }
+      );
     }
   }
 

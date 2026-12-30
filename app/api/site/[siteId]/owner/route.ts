@@ -86,7 +86,7 @@ async function sendCodeEmail(siteId: string, to: string, code: string, minutes: 
 
   const e = new EmailBuilder(SIMPLEBOOKME_THEME, `Your code is ${code}. It expires in ${minutes} minutes.`);
   e.heading("Your verification code");
-  e.paragraph(bold(`Enter this code to open the client details for **${business}**:`));
+  e.paragraph(bold(`Enter this code to confirm it's you on **${business}** (client details, payment and contact settings, or your subscription):`));
   e.callout(
     {
       html: `<span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#111827;">${code}</span>`,
@@ -95,9 +95,9 @@ async function sendCodeEmail(siteId: string, to: string, code: string, minutes: 
     "info"
   );
   e.small(`The code expires in ${minutes} minutes and can be used once. This device will stay verified for 30 days.`);
-  e.small("Didn't try to open your client details? You can ignore this email. Nobody can see them without this code.");
+  e.small("Didn't ask for a code? You can ignore this email: nothing changes without it. If you didn't share your edit link, someone may have it. Reply to this email and we'll send you a new one.");
   const { html, text } = e.build({
-    footer: ["You're receiving this because someone opened the Clients page of your SimpleBookMe website."],
+    footer: ["You're receiving this because someone asked for a verification code on your SimpleBookMe website."],
   });
 
   const { error } = await resend.emails.send({

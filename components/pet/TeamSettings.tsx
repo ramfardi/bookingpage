@@ -124,6 +124,8 @@ export default function TeamSettings({
   const [plan, setPlan] = useState<Pick<Entitlements, "source" | "plan" | "staffSeats"> | null>(null);
   const [busy, setBusy] = useState(false);
   const [seatError, setSeatError] = useState("");
+  // Seat changes need the emailed code (subscription): shown inline, then retried.
+  const [seatVerify, setSeatVerify] = useState<(() => void) | null>(null);
   const loadPlan = useCallback(async () => {
     try {
       const res = await fetch(`/api/billing/status?site=${encodeURIComponent(siteId)}`, {
@@ -150,6 +152,10 @@ export default function TeamSettings({
         body: JSON.stringify({ siteId, seats: next }),
       });
       const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+        setSeatVerify(() => () => setSeats(next));
+        return;
+      }
       if (!res.ok) throw new Error(json?.error || "Couldn't change your seats.");
       onSeatsChange(next);
       await loadPlan();
@@ -235,6 +241,18 @@ export default function TeamSettings({
           </button>
         )}
         {seatError && <p className="mt-2 text-sm text-red-700">{seatError}</p>}
+        {seatVerify && (
+          <OwnerVerify
+            siteId={siteId}
+            title="Confirm it's you"
+            reason="Changes to your subscription need a quick check, so no one else can change it with your edit link."
+            onVerified={() => {
+              const retry = seatVerify;
+              setSeatVerify(null);
+              retry();
+            }}
+          />
+        )}
       </div>
 
       {/* ---------- The owner ---------- */}
@@ -905,11 +923,13 @@ function GroomerReplies({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const on = team.groomerReplies === true;
+  // Needs the emailed code (subscription): the choice waiting to be retried.
+  const [replyVerify, setReplyVerify] = useState<boolean | null>(null);
 
-  async function choose(next: boolean) {
+  async function choose(next: boolean, confirmed = false) {
     if (next === on) return;
     const diff = Math.abs(STAFF_REPLY_PRICE - STAFF_PRICE) * paidSeats;
-    if (paidSeats > 0 && !window.confirm(next
+    if (!confirmed && paidSeats > 0 && !window.confirm(next
       ? `Groomers can reply: seats go from ${staffPriceText()} to ${staffReplyPriceText()} a month (+$${diff.toFixed(2)}/month for ${paidSeats} seat${paidSeats === 1 ? "" : "s"}, prorated). Continue?`
       : `Back to receive-only: seats go from ${staffReplyPriceText()} to ${staffPriceText()} a month (-$${diff.toFixed(2)}/month). Continue?`)) return;
     setBusy(true);
@@ -921,6 +941,10 @@ function GroomerReplies({
         body: JSON.stringify({ siteId, groomerReplies: next }),
       });
       const json = await res.json().catch(() => null);
+      if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
+        setReplyVerify(next);
+        return;
+      }
       if (!res.ok) throw new Error(json?.error || "Couldn't change it.");
       onChange({ groomerReplies: next || undefined });
     } catch (e) {
@@ -959,6 +983,18 @@ function GroomerReplies({
       )}
       {busy && <p className="text-xs text-gray-500">Saving…</p>}
       {error && <p className="text-xs text-red-700">{error}</p>}
+      {replyVerify !== null && (
+        <OwnerVerify
+          siteId={siteId}
+          title="Confirm it's you"
+          reason="Changes to your subscription need a quick check, so no one else can change it with your edit link."
+          onVerified={() => {
+            const next = replyVerify;
+            setReplyVerify(null);
+            choose(next, true);
+          }}
+        />
+      )}
       <label className="flex items-start gap-2 pt-1 text-sm">
         <input type="checkbox" className="mt-1" checked={team.ownerCopyReplies === true} onChange={(e) => onChange({ ownerCopyReplies: e.target.checked || undefined })} />
         <span>

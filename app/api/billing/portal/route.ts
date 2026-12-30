@@ -3,6 +3,7 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
+import { requireOwnerCode } from "@/app/lib/ownerGate";
 import { loadSubscriptionRow } from "@/app/lib/plan";
 import { BASE_URL, stripe } from "@/app/lib/petBilling";
 
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
 
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+  // Subscription changes also need the emailed code (app/lib/ownerGate.ts).
+  const needsCode = await requireOwnerCode(siteId, "Opening your subscription in Stripe");
+  if (needsCode) return needsCode;
 
   try {
     const row = await loadSubscriptionRow(siteId);

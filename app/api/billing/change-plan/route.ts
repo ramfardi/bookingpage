@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
+import { requireOwnerCode } from "@/app/lib/ownerGate";
 import { isPetSite } from "@/app/lib/plan";
 import { changePlan } from "@/app/lib/petBilling";
 import { isPetPlanKey } from "@/app/lib/petPlans";
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
 
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
+  // Subscription changes also need the emailed code (app/lib/ownerGate.ts).
+  const needsCode = await requireOwnerCode(siteId, "Changing your plan");
+  if (needsCode) return needsCode;
   const customer = site.data as CustomerConfig;
   if (!isPetSite(customer) || !isPetPlanKey(plan)) {
     return NextResponse.json({ error: "Choose a plan." }, { status: 400, headers: noStore });

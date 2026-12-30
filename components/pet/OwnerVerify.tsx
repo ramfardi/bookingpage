@@ -10,9 +10,13 @@ import { useEffect, useState } from "react";
 export default function OwnerVerify({
   siteId,
   onVerified,
+  title = "Client details are private",
+  reason = "To keep your clients' information safe, confirm it's you.",
 }: {
   siteId: string;
   onVerified: () => void;
+  title?: string; // e.g. "Confirm it's you" for protected settings
+  reason?: string;
 }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [stage, setStage] = useState<"start" | "sending" | "code" | "verifying">("start");
@@ -73,9 +77,9 @@ export default function OwnerVerify({
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-2xl" aria-hidden="true">
         🔒
       </div>
-      <h3 className="text-lg font-semibold text-gray-900">Client details are private</h3>
+      <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
       <p className="mt-2 text-sm text-gray-600">
-        To keep your clients&apos; information safe, confirm it&apos;s you. We&apos;ll email a 6-digit code to{" "}
+        {reason} We&apos;ll email a 6-digit code to{" "}
         <strong>{sentTo ?? "your business email"}</strong>. This device then stays verified for 30 days.
       </p>
 
