@@ -283,6 +283,7 @@ export default function UpcomingPanel({
                       siteId={siteId}
                       editToken={editToken}
                       customer={customer}
+                      onOpenClient={onOpenClient}
                       groomers={groomers.length ? groomers : [{ id: "owner", name: businessName }]}
                       onCancel={() => (bookMode ? onClose() : setAdding(false))}
                       onDone={(message) => {

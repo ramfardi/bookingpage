@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { shownEmail } from "@/app/lib/clientIdentity";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -33,7 +33,10 @@ export default function OwnerBookingForm({
   onDone,
   onCancel,
   existing,
+  onOpenClient,
 }: {
+  /* Open a client's full profile (Clients). */
+  onOpenClient?: (email: string) => void;
   /* Edit: the appointment to change (Upcoming → ✏️ Change). */
   existing?: {
     eventUID: string;
@@ -82,7 +85,39 @@ export default function OwnerBookingForm({
   const byEmail = Boolean(form.clientEmail.trim()) && emailsToClients(customer);
   const byText = Boolean(form.clientPhone.trim()) && textOn(customer, "confirmation");
 
+  // Existing clients (Clients list), to fill in their details with one tap.
+  const [clients, setClients] = useState<ClientPick[] | null>(null);
+  useEffect(() => {
+    fetch(`/api/site/${encodeURIComponent(siteId)}/clients`, { headers: { "x-edit-token": editToken }, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((list) => Array.isArray(list) && setClients(list as ClientPick[]))
+      .catch(() => {});
+  }, [siteId, editToken]);
+  const [picked, setPicked] = useState<ClientPick | null>(null);
+  // The client's pet this appointment is for (one; its name goes in the emails and texts).
+  const [petsPicked, setPetsPicked] = useState<string[]>([]);
+  const [noContact, setNoContact] = useState(false);
+
+  function pickClient(c: ClientPick) {
+    setPicked(c);
+    setNoContact(false);
+    const pet = c.pets[0] ?? "";
+    setPetsPicked(pet ? [pet] : []);
+    set({ clientName: c.name ?? "", clientEmail: shownEmail(c.email), clientPhone: c.phone ?? "", petName: pet });
+  }
+
+  function togglePet(p: string) {
+    setPetsPicked([p]);
+    set({ petName: p });
+  }
+
   async function save(force = false) {
+    // A client needs a way to be reached (and to find their profile again).
+    if (!form.clientEmail.trim() && !form.clientPhone.trim()) {
+      setNoContact(true);
+      setError("Add the client's email or mobile number, or pick an existing client.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -172,20 +207,74 @@ export default function OwnerBookingForm({
           <span className={label}>Time</span>
           <input type="time" className={field} value={form.time} onChange={(e) => set({ time: e.target.value })} />
         </div>
+        {!existing && clients && clients.length > 0 && (
+          <div className="sm:col-span-2">
+            <span className={label}>Existing client</span>
+            <ClientPicker
+              clients={clients}
+              picked={picked}
+              onPick={pickClient}
+              onClear={() => {
+                setPicked(null);
+                setPetsPicked([]);
+                set({ clientName: "", clientEmail: "", clientPhone: "", petName: "" });
+              }}
+              onOpenClient={onOpenClient}
+            />
+            {picked && picked.pets.length > 1 && (
+              <p className="mt-2 text-xs text-gray-600">Which pet is this appointment for?</p>
+            )}
+            {picked && picked.pets.length > 1 && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {picked.pets.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={form.petName === p}
+                    onClick={() => togglePet(p)}
+                    className={`rounded-full border px-3 py-1 text-sm ${form.petName === p ? "border-indigo-600 bg-indigo-600 text-white" : "border-gray-300 bg-white"}`}
+                  >
+                    🐾 {p}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <div className="sm:col-span-2">
           <span className={label}>Client&apos;s name</span>
           <input className={field} maxLength={100} value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} />
         </div>
         <div>
           <span className={label}>Client&apos;s email</span>
-          <input type="email" className={field} value={form.clientEmail} placeholder="Optional" onChange={(e) => set({ clientEmail: e.target.value })} />
+          <input
+            type="email"
+            className={`${field} ${noContact ? "border-red-500 ring-2 ring-red-200" : ""}`}
+            value={form.clientEmail}
+            placeholder="Email"
+            onChange={(e) => {
+              setNoContact(false);
+              set({ clientEmail: e.target.value });
+            }}
+          />
         </div>
         <div>
           <span className={label}>Client&apos;s mobile number</span>
-          <input type="tel" className={field} value={form.clientPhone} placeholder="Optional" onChange={(e) => set({ clientPhone: e.target.value })} />
+          <input
+            type="tel"
+            className={`${field} ${noContact ? "border-red-500 ring-2 ring-red-200" : ""}`}
+            value={form.clientPhone}
+            placeholder="Mobile number"
+            onChange={(e) => {
+              setNoContact(false);
+              set({ clientPhone: e.target.value });
+            }}
+          />
         </div>
         <p className="-mt-1 text-xs text-gray-500 sm:col-span-2">
-          Email or phone (or both). Same phone number as before = the same client and pet profiles.
+          {noContact
+            ? "⚠️ Add an email or mobile number: without one, the client gets no confirmation or reminders, and this visit can't be linked to their profile."
+            : "Email or phone (or both). Same phone number as before = the same client and pet profiles."}
         </p>
         <div>
           <span className={label}>Pet&apos;s name</span>
@@ -344,6 +433,101 @@ function ServicePicker({
         </p>
       ) : (
         <p className="text-xs text-amber-700">Pick at least one service.</p>
+      )}
+    </div>
+  );
+}
+
+type ClientPick = { email: string; name: string | null; phone: string | null; pets: string[] };
+
+/*
+ * Type a name, phone, email or pet to find an existing client; one tap
+ * fills in their details. "View profile" opens their full profile.
+ */
+function ClientPicker({
+  clients,
+  picked,
+  onPick,
+  onClear,
+  onOpenClient,
+}: {
+  clients: ClientPick[];
+  picked: ClientPick | null;
+  onPick: (c: ClientPick) => void;
+  onClear: () => void;
+  onOpenClient?: (email: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const digits = t.replace(/\D/g, "");
+    const list = t
+      ? clients.filter(
+          (c) =>
+            [c.name, shownEmail(c.email), ...c.pets].some((v) => v?.toLowerCase().includes(t)) ||
+            (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))
+        )
+      : clients;
+    return list.slice(0, 8);
+  }, [q, clients]);
+
+  if (picked) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-sm">
+        <span>
+          <strong>{picked.name || shownEmail(picked.email) || picked.phone}</strong>
+          {picked.pets.length ? <span className="text-gray-600"> · 🐾 {picked.pets.join(", ")}</span> : null}
+        </span>
+        <span className="flex gap-3 text-xs font-semibold">
+          {onOpenClient && (
+            <button type="button" onClick={() => onOpenClient(picked.email)} className="text-indigo-700 underline">
+              View profile
+            </button>
+          )}
+          <button type="button" onClick={onClear} className="text-gray-600 underline">
+            Change
+          </button>
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <input
+        className="w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-indigo-600 focus:outline-none"
+        placeholder={`Search ${clients.length} client${clients.length === 1 ? "" : "s"} by name, phone, email or pet (or fill in below for a new one)`}
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+      />
+      {open && matches.length > 0 && (
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-white text-sm shadow-lg">
+          {matches.map((c) => (
+            <li key={c.email}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onPick(c);
+                  setQ("");
+                  setOpen(false);
+                }}
+                className="block w-full px-3 py-2 text-left hover:bg-indigo-50"
+              >
+                <span className="font-medium">{c.name || shownEmail(c.email) || c.phone}</span>
+                <span className="block text-xs text-gray-500">
+                  {[c.phone, shownEmail(c.email), c.pets.length ? `🐾 ${c.pets.join(", ")}` : ""].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
