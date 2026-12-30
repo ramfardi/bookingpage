@@ -158,11 +158,55 @@ async function forwardToOwner(siteId: string, from: string, body: string) {
   const r = await sendSiteText({
     siteId,
     to: owner,
-    body: `💬 ${who}: ${body.slice(0, 400)} (Reply in your 💬 Texts inbox, or call them.)`,
+    body: `💬 ${who}: ${body.slice(0, 400)} (Reply here to answer ${name ?? "them"}.)`,
     kind: "forward",
+    // Which client this forward was about, so the owner's reply goes back to them (ownerReply).
+    eventUID: `${FORWARD_TAG}${from}`,
     toOwner: true,
   });
   if (!r.ok) console.warn("Forward to owner not sent:", r.reason);
+}
+
+const FORWARD_TAG = "fwd:";
+const RELAY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/*
+ * The owner replies, from their private cell, to a forwarded text: their
+ * message goes to that client (the one in the most recent forward, within
+ * 7 days), from the same number the client has been texting. Counts toward
+ * the monthly texts and shows in 💬 Texts like a reply from the inbox.
+ * Returns true when the text was the owner's (handled), false otherwise.
+ */
+export async function ownerReply(from: string, body: string): Promise<boolean> {
+  const { data } = await db()
+    .from("sms_messages")
+    .select("site_id, event_uid, created_at")
+    .eq("kind", "forward")
+    .eq("to_phone", from)
+    .gte("created_at", new Date(Date.now() - RELAY_WINDOW_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const tag = String(data?.event_uid ?? "");
+  if (!data?.site_id || !tag.startsWith(FORWARD_TAG)) return false;
+
+  const siteId = String(data.site_id);
+  const client = tag.slice(FORWARD_TAG.length);
+  const { data: site } = await db().from("sites").select("data").eq("site_id", siteId).maybeSingle();
+  if (!site?.data) return true;
+  const customer = await withEntitlements(siteId, site.data as CustomerConfig);
+  // Only from the cell the owner set, while forwarding is on.
+  if (!forwardReplies(customer) || cleanPhone(customer.messaging?.ownerCell) !== cleanPhone(from)) return false;
+
+  try {
+    await sendReply(siteId, customer, client, body);
+  } catch (error) {
+    const reason = error instanceof TextError ? error.message : "Couldn't send it.";
+    console.warn("Owner's reply not passed on:", reason);
+    // Tell the owner, so they know to call instead.
+    await sendSiteText({ siteId, to: from, body: `Not sent to your client: ${reason} Please call them or use 💬 Texts.`, kind: "forward", toOwner: true }).catch(() => {});
+  }
+  return true;
 }
 
 async function emailOwner(siteId: string, from: string, body: string) {

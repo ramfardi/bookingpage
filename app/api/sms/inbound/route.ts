@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { validTwilioSignature } from "@/app/lib/twilioSignature";
-import { recordIncoming, siteForIncoming } from "@/app/lib/smsInbox";
+import { ownerReply, recordIncoming, siteForIncoming } from "@/app/lib/smsInbox";
 import { cleanPhone } from "@/app/lib/phone";
 
 /*
@@ -45,6 +45,11 @@ export async function POST(request: Request) {
   const extra = Number(params.NumMedia) > 0 ? " [the client also sent a photo, which can't be shown here]" : "";
 
   try {
+    // The owner answering a forwarded text from their private cell: pass it on to the client.
+    if (await ownerReply(from, (body + extra).trim())) {
+      console.log("Owner's reply passed on to the client.");
+      return twiml();
+    }
     const siteId = await siteForIncoming(from, params.MessagingServiceSid || null);
     if (!siteId) {
       console.warn(`Incoming text from ${from.slice(0, -4)}**** ignored: no site has texted this number or has an appointment with it.`);
