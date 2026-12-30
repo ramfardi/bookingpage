@@ -50,7 +50,7 @@ export const es: Record<LegalKind, LegalDoc> = {
         list: [
           "Los sitios nuevos tienen un inicio gratis (actualmente tus primeras 100 citas, por hasta 90 días). Después, las citas en línea se pausan hasta que elijas un plan de pago; tu sitio sigue en línea.",
           "Los planes de pago (y extras como miembros de equipo adicionales) se cobran por mes adelantado en dólares estadounidenses o canadienses, más impuestos aplicables, a través de nuestro procesador de pagos, Stripe. Los precios vigentes están en nuestra página de precios.",
-          "Puedes cancelar cuando quieras desde Billing (Facturación). Tu plan sigue activo hasta el final del periodo pagado. No reembolsamos meses parciales, salvo cuando la ley lo exija.",
+          "Puedes cancelar cuando quieras desde Subscription (Suscripción). Tu plan sigue activo hasta el final del periodo pagado. No reembolsamos meses parciales, salvo cuando la ley lo exija.",
           "Los cambios de plan o de lugares de equipo se prorratean en Stripe.",
           "Podemos cambiar los precios. Te avisaremos al menos 30 días antes de que un cambio afecte tu plan.",
         ],

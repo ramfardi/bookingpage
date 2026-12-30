@@ -9,7 +9,7 @@ import { staffPriceText, staffReplyPriceText } from "@/app/lib/staff";
  * site (saved + emailed to the admin, activated by hand on /admin/plans).
  * The groomer picks: just me, groomers at $5 (replies forwarded) or groomers
  * at $8 (groomers can reply). Canada only (checked by the API). Used at the
- * end of setup and in Billing.
+ * end of setup and in Subscription.
  */
 
 type Team = "" | "forward" | "reply";

@@ -345,7 +345,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
 
   if (mode === "loading") return shell(<p className="pt-20 text-center text-gray-500">Loading your day…</p>);
   if (mode === "verify") return shell(<div className="pt-8"><OwnerVerify siteId={siteId} onVerified={load} /></div>);
-  if (mode === "pro") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">My day is a Pro feature. Upgrade to Pro in Billing (in your editor) to use it.</p>);
+  if (mode === "pro") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">My day is a Pro feature. Upgrade to Pro in Subscription (in your editor) to use it.</p>);
   if (mode === "error") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">{msg || "This page couldn't be opened."}</p>);
 
   if (mode === "nothing") {

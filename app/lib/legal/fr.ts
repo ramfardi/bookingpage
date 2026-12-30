@@ -50,7 +50,7 @@ export const fr: Record<LegalKind, LegalDoc> = {
         list: [
           "Les nouveaux sites profitent d'un départ gratuit (actuellement vos 100 premières réservations, pendant au plus 90 jours). Ensuite, la réservation en ligne est suspendue jusqu'au choix d'un forfait payant; votre site reste en ligne.",
           "Les forfaits payants (et les options comme les membres d'équipe supplémentaires) sont facturés mensuellement d'avance, en dollars américains ou canadiens, taxes en sus, par notre processeur de paiement Stripe. Les prix courants figurent sur notre page de tarifs.",
-          "Vous pouvez annuler en tout temps dans Billing (Facturation). Votre forfait reste actif jusqu'à la fin de la période payée. Les mois partiels ne sont pas remboursés, sauf si la loi l'exige.",
+          "Vous pouvez annuler en tout temps dans Subscription (Abonnement). Votre forfait reste actif jusqu'à la fin de la période payée. Les mois partiels ne sont pas remboursés, sauf si la loi l'exige.",
           "Les changements de forfait ou de places d'équipe sont calculés au prorata par Stripe.",
           "Nous pouvons modifier nos prix. Nous vous aviserons au moins 30 jours avant qu'un changement touche votre forfait.",
         ],

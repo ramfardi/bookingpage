@@ -135,7 +135,7 @@ export default function SiteReady({
               <p className="mt-1">
                 Every feature is included: client profiles, mobile grooming with travel fees, your route map and
                 more, for your first {FREE_BOOKINGS} bookings or {TRIAL_DAYS} days, whichever comes first. No card needed. After that, plans start at {formatPlanPrice(PET_PLANS.basic)}/month (Pro{" "}
-                {formatPlanPrice(PET_PLANS.pro)}). Choose one anytime from <strong>Billing</strong> in your editor.
+                {formatPlanPrice(PET_PLANS.pro)}). Choose one anytime from <strong>Subscription</strong> in your editor.
               </p>
             </div>
           )}

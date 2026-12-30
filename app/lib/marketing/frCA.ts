@@ -872,7 +872,7 @@ export const frCA: MarketingSite = {
     },
     {
       q: "Puis-je changer de forfait ou annuler ?",
-      a: "Oui, en tout temps depuis Billing dans votre éditeur. Le changement est calculé au prorata, et si vous annulez, votre forfait reste actif jusqu’à la fin du mois payé.",
+      a: "Oui, en tout temps depuis Subscription dans votre éditeur. Le changement est calculé au prorata, et si vous annulez, votre forfait reste actif jusqu’à la fin du mois payé.",
     },
     {
       q: "Quelle devise et quelles taxes ?",

@@ -50,7 +50,7 @@ export default function IndustryPricing({ industry }: { industry: Industry }) {
           },
           {
             q: "Can I switch plans or cancel?",
-            a: "Yes, anytime from Billing in your editor. Switching is prorated, and if you cancel your plan stays on until the end of the month you paid for.",
+            a: "Yes, anytime from Subscription in your editor. Switching is prorated, and if you cancel your plan stays on until the end of the month you paid for.",
           },
           {
             q: "Which currency and taxes?",

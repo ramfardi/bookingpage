@@ -15,7 +15,7 @@ import { PRO_PLUS_TEXTS, proPlusOffered } from "@/app/lib/petPlans";
 
 export const smsPlatformOn = () => process.env.NEXT_PUBLIC_SMS_REMINDERS === "on";
 
-const CHECKOUT_HINT = "Upgrade in Billing to turn it on.";
+const CHECKOUT_HINT = "Upgrade in Subscription to turn it on.";
 
 export default function SmsSettings({
   sms,

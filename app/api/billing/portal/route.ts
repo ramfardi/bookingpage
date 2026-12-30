@@ -7,7 +7,8 @@ import { loadSubscriptionRow } from "@/app/lib/plan";
 import { BASE_URL, stripe } from "@/app/lib/petBilling";
 
 /*
- * POST /api/billing/portal { siteId }  (needs the edit token)
+ * POST /api/billing/portal { siteId, flow? }  (needs the edit token)
+ * flow "cancel": opens straight on Stripe's cancel screen for the subscription.
  *
  * Opens Stripe's Customer Portal for the site's subscription: cancel,
  * switch Basic <-> Pro, update the card, download invoices. Protected:
@@ -26,8 +27,18 @@ export async function POST(request: Request) {
     if (!row.stripe_customer_id) {
       return NextResponse.json({ error: "No subscription yet. Choose a plan first." }, { status: 400, headers: noStore });
     }
+    const cancel = body?.flow === "cancel" && row.stripe_subscription_id;
     const session = await stripe().billingPortal.sessions.create({
       customer: row.stripe_customer_id,
+      ...(cancel
+        ? {
+            flow_data: {
+              type: "subscription_cancel" as const,
+              subscription_cancel: { subscription: row.stripe_subscription_id! },
+              after_completion: { type: "redirect" as const, redirect: { return_url: `${BASE_URL}/billing/done?status=portal&site=${encodeURIComponent(siteId)}` } },
+            },
+          }
+        : {}),
       // Opened in a new tab; this page says it can be closed.
       return_url: `${BASE_URL}/billing/done?status=portal&site=${encodeURIComponent(siteId)}`,
     });

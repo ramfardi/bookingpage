@@ -871,7 +871,7 @@ export const esMX: MarketingSite = {
     },
     {
       q: "¿Puedo cambiar de plan o cancelar?",
-      a: "Sí, cuando quieras desde Billing en tu editor. El cambio se prorratea, y si cancelas, tu plan sigue activo hasta el final del mes que pagaste.",
+      a: "Sí, cuando quieras desde Subscription en tu editor. El cambio se prorratea, y si cancelas, tu plan sigue activo hasta el final del mes que pagaste.",
     },
     {
       q: "¿En qué moneda pago?",

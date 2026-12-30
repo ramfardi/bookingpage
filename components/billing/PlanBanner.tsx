@@ -60,7 +60,7 @@ export default function PlanBanner({
   } else if (ent.cancelAtPeriodEnd) {
     tone = "border-amber-300 bg-amber-50 text-amber-900";
     text = "Your plan is cancelled and ends at the end of this billing month.";
-    cta = "Billing";
+    cta = "Subscription";
   } else {
     return null; // active plan: nothing to say
   }

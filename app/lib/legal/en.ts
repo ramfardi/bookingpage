@@ -49,7 +49,7 @@ export const en: Record<LegalKind, LegalDoc> = {
         list: [
           "New sites get a free start (currently your first 100 bookings, for up to 90 days). After that, online booking pauses until you choose a paid plan. Your website stays online.",
           "Paid plans (and add-ons such as extra team members) are billed monthly in advance in USD or CAD, plus applicable taxes, through our payment processor, Stripe. Current prices are on our pricing page.",
-          "You can cancel anytime from Billing. Your plan stays on until the end of the period you paid for. We don't refund partial months, except where the law requires it.",
+          "You can cancel anytime from Subscription in your editor. Your plan stays on until the end of the period you paid for. We don't refund partial months, except where the law requires it.",
           "Changes to your plan or team seats are prorated by Stripe.",
           "We may change prices. We'll tell you at least 30 days before a change affects your plan.",
         ],

@@ -37,7 +37,7 @@ const page = (title: string, text: string, status = 200) =>
 
 export async function GET(request: Request) {
   const link = readProplusLink(new URL(request.url).searchParams.get("t") ?? "");
-  if (!link) return page("This link doesn't work", "Please open Billing in your editor and tap “Activate Pro Plus”, or email support@simplebookme.com.", 400);
+  if (!link) return page("This link doesn't work", "Please open Subscription in your editor and tap “Activate Pro Plus”, or email support@simplebookme.com.", 400);
   try {
     await requestProPlus(link.siteId, link.team, "welcome email");
     return page("✓ Request sent", "Thanks! We'll switch on Pro Plus for you, usually within one business day, and email you when it's ready.");

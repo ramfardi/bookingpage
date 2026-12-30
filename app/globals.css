@@ -113,12 +113,9 @@ select.select-chevron:not([multiple]):not([size]) {
     flex-shrink: 0;
     white-space: nowrap;
   }
-  /* Phones: "Book client" first, then Save (as on larger screens). */
+  /* Phones: "Book client" first. */
   .editor-phone-editing .editor-book {
     order: -2;
-  }
-  .editor-phone-editing .editor-save {
-    order: -1;
   }
   .editor-phone-editing input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   .editor-phone-editing select,

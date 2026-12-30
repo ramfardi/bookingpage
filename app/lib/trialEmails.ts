@@ -108,7 +108,7 @@ export function trialEmail(
   e.steps(PRO_MOBILE_FEATURES);
   e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
   e.steps(BASIC_FEATURES);
-  e.small("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Billing in your editor.");
+  e.small("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Subscription in your editor.");
   e.paragraph(
     join("Questions? Just reply to this email or write to ", link("support@simplebookme.com", "mailto:support@simplebookme.com"), ".")
   );

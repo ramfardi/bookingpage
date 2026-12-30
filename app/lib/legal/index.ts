@@ -23,7 +23,7 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
-export const LEGAL_UPDATED = "2026-12-25";
+export const LEGAL_UPDATED = "2026-12-29";
 export const CONTACT_EMAIL = "support@simplebookme.com";
 
 export const LEGAL_PATHS: Record<LegalLang, Record<LegalKind, string>> = {

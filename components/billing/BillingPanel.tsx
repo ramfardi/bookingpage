@@ -5,11 +5,12 @@ import CanadaFlag from "@/components/CanadaFlag";
 import { useCallback, useEffect, useState } from "react";
 
 import PlanCards from "./PlanCards";
-import { FREE_BOOKINGS, PET_PLANS, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
+import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice, proPlusOffered, type Entitlements, type PetPlanKey } from "@/app/lib/petPlans";
 import { staffOffered, staffPriceText } from "@/app/lib/staff";
 
 /*
- * Billing in the website editor (pet grooming): current plan / trial,
+ * Subscription in the website editor (pet grooming), two tabs: Plans and
+ * "Change or cancel". Was called Billing: current plan / trial,
  * choose Basic or Pro (Stripe Checkout in a new tab), switch plans
  * (/api/billing/change-plan) and Manage subscription (Stripe Customer
  * Portal: cancel, card, invoices). Team seats are changed on the Team tab.
@@ -37,6 +38,7 @@ export default function BillingPanel({
   const [ent, setEnt] = useState<Entitlements | null>(null);
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
+  const [tab, setTab] = useState<"plans" | "manage">("plans");
 
   const load = useCallback(async () => {
     setError("");
@@ -67,7 +69,7 @@ export default function BillingPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function openPortal() {
+  async function openPortal(flow?: "cancel") {
     setOpening(true);
     setError("");
     // Open the tab now (pop-up blockers), point it at Stripe once we have the link.
@@ -76,7 +78,7 @@ export default function BillingPanel({
       const res = await fetch("/api/billing/portal", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-edit-token": editToken },
-        body: JSON.stringify({ siteId }),
+        body: JSON.stringify({ siteId, flow }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open billing.");
@@ -133,7 +135,7 @@ export default function BillingPanel({
         title: `${PET_PLANS[ent.plan ?? "basic"].name} plan`,
         body: ent.cancelAtPeriodEnd
           ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
-          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime in Manage subscription.` +
+          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime under Change or cancel.` +
             (staffOffered() && ent.staffSeats > 0
               ? ` Team: ${ent.staffSeats} groomer${ent.staffSeats === 1 ? "" : "s"} × ${staffPriceText()}/month.`
               : ""),
@@ -158,9 +160,9 @@ export default function BillingPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Billing">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Subscription">
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">Billing</h2>
+        <h2 className="text-lg font-semibold">Subscription</h2>
         <button type="button" onClick={onClose} className={secondary}>
           Close
         </button>
@@ -180,7 +182,7 @@ export default function BillingPanel({
               {ent?.hasStripeCustomer && (
                 <button
                   type="button"
-                  onClick={openPortal}
+                  onClick={() => openPortal()}
                   disabled={opening}
                   className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                 >
@@ -191,6 +193,108 @@ export default function BillingPanel({
           )}
 
           {ent && (
+            <div className="flex gap-1 rounded-xl bg-gray-200/70 p-1 text-sm font-semibold" role="tablist">
+              {(
+                [
+                  ["plans", "Plans"],
+                  ["manage", "Change or cancel"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`flex-1 rounded-lg px-4 py-2 transition ${tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {ent && tab === "manage" && (
+            <div className="space-y-4">
+              {subscribed ? (
+                <>
+                  <section className="rounded-2xl border bg-white p-5">
+                    <h3 className="font-semibold">Change your plan</h3>
+                    <p className="mt-1 text-sm text-gray-600">
+                      You&apos;re on {PET_PLANS[ent.plan ?? "basic"].name}. Switching is prorated: you only pay the difference for the rest of the month.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(["basic", "pro", "proplus"] as const)
+                        .filter((p) => p !== ent.plan && (p !== "proplus" || (inCanada && proPlusOffered())))
+                        .map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => switchPlan(p)}
+                            disabled={switching !== null}
+                            className="rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
+                          >
+                            {switching === p ? "Switching…" : `Switch to ${PET_PLANS[p].name} · ${formatPlanPrice(PET_PLANS[p])}/mo`}
+                          </button>
+                        ))}
+                    </div>
+                    <p className="mt-2 text-xs text-gray-500">Groomer seats are changed on the Team tab.</p>
+                  </section>
+
+                  <section className="rounded-2xl border bg-white p-5">
+                    <h3 className="font-semibold">Card and invoices</h3>
+                    <p className="mt-1 text-sm text-gray-600">Update your card, billing address or tax number, and download invoices (opens Stripe).</p>
+                    <button type="button" onClick={() => openPortal()} disabled={opening} className={`mt-3 ${secondary}`}>
+                      {opening ? "Opening…" : "Card and invoices"}
+                    </button>
+                  </section>
+
+                  <section className="rounded-2xl border border-red-200 bg-white p-5">
+                    <h3 className="font-semibold text-red-800">{ent.cancelAtPeriodEnd ? "Subscription cancelled" : "Cancel subscription"}</h3>
+                    {ent.cancelAtPeriodEnd ? (
+                      <>
+                        <p className="mt-1 text-sm text-gray-600">
+                          Your plan stays on until {longDate(ent.currentPeriodEnd)}, then online booking pauses. Changed your mind? You can keep it.
+                        </p>
+                        <button type="button" onClick={() => openPortal()} disabled={opening} className="mt-3 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+                          {opening ? "Opening…" : "Keep my subscription"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-sm text-gray-600">
+                          Your plan stays on until the end of the month you paid for ({longDate(ent.currentPeriodEnd)}). After that your website stays
+                          online, online booking pauses, and your settings and clients are kept. You can come back anytime.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openPortal("cancel")}
+                          disabled={opening}
+                          className="mt-3 rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                        >
+                          {opening ? "Opening…" : "Cancel subscription"}
+                        </button>
+                      </>
+                    )}
+                  </section>
+                </>
+              ) : (
+                <section className="rounded-2xl border bg-white p-5 text-sm text-gray-700">
+                  <h3 className="font-semibold text-gray-900">No paid subscription yet</h3>
+                  <p className="mt-1">
+                    {ent.source === "trial"
+                      ? "You're on your free start, so there's nothing to cancel or pay. Choose a plan anytime to keep taking bookings after it ends."
+                      : "There's nothing to cancel. Choose a plan to turn online booking back on."}
+                  </p>
+                  <button type="button" onClick={() => setTab("plans")} className="mt-3 rounded-xl bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800">
+                    See plans
+                  </button>
+                </section>
+              )}
+            </div>
+          )}
+
+          {ent && tab === "plans" && (
             <PlanCards
               compact
               current={subscribed ? ent.plan : null}

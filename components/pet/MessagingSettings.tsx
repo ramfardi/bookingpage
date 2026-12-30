@@ -131,10 +131,10 @@ export default function MessagingSettings({
             "Clients give their email and mobile number. You choose which messages also go by text.",
             !hasProPlus
           )}
-          {!hasProPlus && <p className="text-xs text-gray-500">Texts are part of Pro Plus. Upgrade in Billing to turn them on.</p>}
+          {!hasProPlus && <p className="text-xs text-gray-500">Texts are part of Pro Plus. Upgrade in Subscription to turn them on.</p>}
           {inSetup && channel !== "email" && (
             <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-              Texts are part of Pro Plus. Your choice is saved: until you upgrade (in Billing), clients get everything by email
+              Texts are part of Pro Plus. Your choice is saved: until you upgrade (in Subscription), clients get everything by email
               {channel === "sms" ? " and give their email when booking" : ""}.
             </p>
           )}

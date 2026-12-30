@@ -1,0 +1,89 @@
+HOW TO RAISE PRICES (AND KEEP EXISTING CUSTOMERS ON THEIR PRICE)
+=================================================================
+
+Short version: new customers pay the new price, existing customers keep the
+price they signed up with ("grandfathered"). Stripe works this way by
+default, and the code supports it through STRIPE_LEGACY_PRICES.
+
+
+WHY IT WORKS
+------------
+- A price in Stripe can't be edited. To raise a price you create a NEW price
+  on the same product.
+- Every existing subscription stays on the price it was created with, until
+  you move it yourself.
+- The app recognises plans and groomer seats by their Stripe price IDs. The
+  old IDs must be listed in STRIPE_LEGACY_PRICES, or existing customers break
+  (e.g. "Switch to Pro first" when adding a groomer).
+
+
+STEP BY STEP
+------------
+1. Stripe -> Product catalog -> open the product (e.g. SimpleBookMe-PetGrooming-Pro)
+   -> "Add another price":
+     - Recurring, Flat rate, Monthly
+     - Amount in CAD, plus USD
+     - Include tax in price: No / Exclusive (tax added on top)
+   Do the same for every price you raise: Basic, Pro, Pro Plus, $5 groomer
+   seat, $8 groomer seat.
+
+2. (Optional) Archive the old price in Stripe. Existing subscriptions keep
+   it; nobody new can buy it.
+
+3. Vercel -> Settings -> Environment Variables: REPLACE the price ID with the
+   new one:
+     STRIPE_PRICE_PET_BASIC
+     STRIPE_PRICE_PET_PRO
+     STRIPE_PRICE_PET_PRO_PLUS
+     STRIPE_PRICE_PET_STAFF          ($5 groomer seat)
+     STRIPE_PRICE_PET_STAFF_REPLY    ($8 groomer seat)
+
+4. Vercel: ADD (or extend) STRIPE_LEGACY_PRICES with the OLD price IDs:
+     STRIPE_LEGACY_PRICES = basic:price_OLD1,pro:price_OLD2,proplus:price_OLD3,staff:price_OLD4,staff_reply:price_OLD5
+   - Labels: basic, pro, proplus, staff ($5 seat), staff_reply ($8 seat)
+   - Only list the ones you actually changed.
+   - After a second price rise, keep the first old IDs AND add the newer
+     old ones (several IDs per label are fine), e.g.
+       pro:price_2027,pro:price_2028
+   - Never remove an old ID while any customer still pays it.
+
+5. Update the DISPLAYED prices so pricing pages and emails show the new
+   amounts (they must match the new Stripe prices):
+     Pro Plus      -> Vercel env NEXT_PUBLIC_PRO_PLUS_PRICE     (e.g. 21.99)
+     $5 seat       -> Vercel env NEXT_PUBLIC_STAFF_PRICE        (e.g. 6)
+     $8 seat       -> Vercel env NEXT_PUBLIC_STAFF_REPLY_PRICE  (e.g. 9)
+     Basic and Pro -> set in the CODE, not Vercel:
+                      app/lib/petPlans.ts, PET_PLANS -> monthlyPrice
+                      (basic 4.99, pro 12.99 today). Change, commit, push.
+   Every page and email (English, French, Spanish, Arabic) reads these
+   values, so nothing else needs changing.
+
+6. Redeploy on Vercel (env changes only apply after a redeploy).
+
+7. Test: open a checkout link for a test site and check the new amount;
+   check an existing customer in Stripe still shows the old price.
+
+
+WHAT EXISTING CUSTOMERS PAY AFTERWARDS
+--------------------------------------
+  They do nothing                          -> old price, forever
+  Add/remove groomers (same seat type)     -> old seat price
+  Switch plan (e.g. Pro -> Pro Plus)       -> the new plan's CURRENT price
+  Switch $5 <-> $8 groomer seats           -> CURRENT price of the new seat type
+  Cancel and come back later               -> current prices
+
+
+IF YOU WANT TO MOVE EXISTING CUSTOMERS UP TOO
+---------------------------------------------
+- Stripe can change a subscription's price by hand per customer (Customer
+  -> Subscription -> Update subscription -> change the price), or in bulk.
+- Give notice first, typically 30 days, by email.
+- Selling point if you don't: "Your price is locked as long as you stay."
+
+
+WHERE THIS LIVES IN THE CODE
+----------------------------
+app/lib/petBilling.ts:
+  legacyPrices(), planForPriceId(), isStaffPrice(), isReplySeatPrice()
+  setStaffSeats() keeps the current seat price when only the number of
+  groomers changes.

@@ -903,14 +903,6 @@ const galleryImages = (
 		  </h2>
 
 		  <div className="editor-toolbar flex flex-wrap items-center gap-2">
-			{/* Phones: switch to the live preview */}
-			<button
-			  type="button"
-			  onClick={() => setMobilePreview(true)}
-			  className="md:hidden bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
-			>
-			  👁 Preview
-			</button>
 			{/* Book a client yourself (phone / walk-in / text clients) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
@@ -926,17 +918,6 @@ const galleryImages = (
 				📅 Book client{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
-
-			<button
-			  onClick={saveChanges}
-			  disabled={saving}
-			  className="editor-save relative bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
-			>
-			  {saving ? "Saving…" : dirty ? "Save changes" : "Saved ✓"}
-			  {dirty && !saving && (
-			    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-gray-50" aria-label="Unsaved changes" />
-			  )}
-			</button>
 
 			{/* Pet grooming: client profiles and visit history (Pro) */}
 			{customer.templateId === "pet" && editToken && (
@@ -966,14 +947,15 @@ const galleryImages = (
 			  </button>
 			)}
 
-			{/* Pet grooming plan: trial, Basic / Pro, cancel */}
+			{/* Pet grooming: earnings per week / month / year, with amounts added by hand (Pro) */}
 			{customer.templateId === "pet" && editToken && (
 			  <button
 				type="button"
-				onClick={() => setBillingOpen(true)}
+				onClick={() => (hasPro ? setEarningsOpen(true) : setBillingOpen(true))}
+				title={hasPro ? "What you earned per week, month or year" : "Pro feature"}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Billing
+				💰 Earnings{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1005,18 +987,6 @@ const galleryImages = (
 			  </button>
 			)}
 
-			{/* Pet grooming: earnings per week / month / year, with amounts added by hand (Pro) */}
-			{customer.templateId === "pet" && editToken && (
-			  <button
-				type="button"
-				onClick={() => (hasPro ? setEarningsOpen(true) : setBillingOpen(true))}
-				title={hasPro ? "What you earned per week, month or year" : "Pro feature"}
-				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
-			  >
-				💰 Earnings{hasPro ? "" : " 🔒"}
-			  </button>
-			)}
-
 			{/* Pet grooming: two-way texts with clients (Pro Plus) */}
 			{customer.templateId === "pet" && editToken && customer.entitlements?.autoTexts && (
 			  <button
@@ -1042,6 +1012,38 @@ const galleryImages = (
 			)}
 		  </div>
 		</div>
+			{/* Below the tools: save, phone preview, subscription */}
+			<div className="editor-actions mt-2 flex flex-wrap items-center gap-2">
+			<button
+			  onClick={saveChanges}
+			  disabled={saving}
+			  className="editor-save relative bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
+			>
+			  {saving ? "Saving…" : dirty ? "Save changes" : "Saved ✓"}
+			  {dirty && !saving && (
+			    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-gray-50" aria-label="Unsaved changes" />
+			  )}
+			</button>
+			{/* Phones: switch to the live preview */}
+			<button
+			  type="button"
+			  onClick={() => setMobilePreview(true)}
+			  className="md:hidden bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			>
+			  👁 Preview
+			</button>
+
+			{/* Pet grooming plan: free start, change or cancel the subscription */}
+			{customer.templateId === "pet" && editToken && (
+			  <button
+				type="button"
+				onClick={() => setBillingOpen(true)}
+				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			  >
+				🧾 Subscription
+			  </button>
+			)}
+			</div>
 
 		{/* Search every setting */}
 		<div className="relative mt-3">

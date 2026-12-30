@@ -97,5 +97,5 @@ export async function requirePro(
   const ent = await getEntitlements(siteId, customer);
   return ent[feature]
     ? null
-    : { error: "This is a Pro feature. Upgrade to Pro in Billing to use it.", code: "PRO_REQUIRED" };
+    : { error: "This is a Pro feature. Upgrade to Pro in Subscription to use it.", code: "PRO_REQUIRED" };
 }
