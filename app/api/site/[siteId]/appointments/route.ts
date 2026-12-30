@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
@@ -55,7 +55,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
   if (body?.action === "create" && body.appointment && typeof body.appointment === "object") {
     try {
       const customer = await withEntitlements(siteId, site.data);
-      const result = await createOwnerBooking(siteId, customer, body.appointment as OwnerBookingInput);
+      const { background, ...result } = await createOwnerBooking(siteId, customer, body.appointment as OwnerBookingInput);
+      // Reminders, texts and the confirmation go out after answering (faster for the groomer).
+      after(background);
       return NextResponse.json({ ok: true, ...result }, { headers: noStore });
     } catch (error) {
       if (error instanceof OwnerBookingError) {
@@ -68,7 +70,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
   if (body?.action === "update" && eventUID && body.changes && typeof body.changes === "object") {
     try {
       const customer = await withEntitlements(siteId, site.data);
-      const result = await updateOwnerAppointment(siteId, customer, eventUID, body.changes as OwnerUpdateInput);
+      const { background, ...result } = await updateOwnerAppointment(siteId, customer, eventUID, body.changes as OwnerUpdateInput);
+      after(background);
       return NextResponse.json({ ok: true, ...result }, { headers: noStore });
     } catch (error) {
       if (error instanceof OwnerBookingError) {

@@ -153,10 +153,10 @@ export default function OwnerBookingForm({
       onDone(
         existing
           ? told.length
-            ? `Saved. The client was told about the new time by ${told.join(" and ")}.`
+            ? `Saved. The client gets the new time by ${told.join(" and ")} in a moment.`
             : "Saved. Reminders and everything scheduled moved with it."
           : told.length
-            ? `Booked. The client was sent a confirmation by ${told.join(" and ")}.`
+            ? `Booked. The client gets a confirmation by ${told.join(" and ")} in a moment.`
             : "Booked."
       );
     } catch (e) {

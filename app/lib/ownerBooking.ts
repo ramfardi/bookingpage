@@ -80,24 +80,24 @@ export async function createOwnerBooking(siteId: string, customer: CustomerConfi
   if (input.clientPhone?.trim() && !phone) throw new OwnerBookingError("Check the client's phone number.");
   if (!rawEmail && !phone) throw new OwnerBookingError("Add the client's email or phone number.");
 
-  // Who the client is: their email, else whoever already has this number, else a phone stand-in.
-  const clientEmail = rawEmail ? normalizeEmail(rawEmail) : (await clientEmailForPhone(siteId, phone)) ?? phoneEmail(phone)!;
-
   const tz = customer.timeZone?.trim() || null;
   const startMs = (tz ? localToEpoch(date, time, tz) : null) ?? Date.parse(`${date}T${time}:00Z`);
   if (!Number.isFinite(startMs)) throw new OwnerBookingError("That time doesn't exist (clock change). Choose another.");
   const durationMinutes = getServiceDuration(customer, service);
-
-  // Home visit: the address is optional for owner bookings (route + drive time when given).
   const location = String(input.location ?? "").trim().slice(0, 300);
-  let travel = null;
-  if (location && isMobileService(customer, service, "mobile")) {
-    const lookup = await lookupTravel(siteId, customer, location).catch(() => null);
-    if (lookup && "travel" in lookup && lookup.travel) travel = lookup.travel;
-  }
+
+  // At the same time: who the client is (their email, else whoever already has
+  // this number, else a phone stand-in), the home-visit address (optional:
+  // route + drive time), and the team.
+  const [knownEmail, lookup, groomers] = await Promise.all([
+    rawEmail ? Promise.resolve(null) : clientEmailForPhone(siteId, phone),
+    location && isMobileService(customer, service, "mobile") ? lookupTravel(siteId, customer, location).catch(() => null) : Promise.resolve(null),
+    loadGroomers(siteId, customer),
+  ]);
+  const clientEmail = rawEmail ? normalizeEmail(rawEmail) : knownEmail ?? phoneEmail(phone)!;
+  const travel = lookup && "travel" in lookup && lookup.travel ? lookup.travel : null;
 
   // Team: the chosen groomer (or the owner).
-  const groomers = await loadGroomers(siteId, customer);
   const staffId = staffIdFor(groomers, input.staffId ?? null);
   const team = groomers.length > 1;
 
@@ -136,22 +136,43 @@ export async function createOwnerBooking(siteId: string, customer: CustomerConfi
     ...(team ? { staff_id: staffColumn(staffId) } : {}),
     ...(notes ? { customer_message: notes } : {}),
   };
-  if (Object.keys(extra).length) {
-    const { error } = await db.from("booking_appointments").update(extra).eq("event_uid", eventUID).eq("site_id", siteId);
-    if (error) console.error("Saving owner booking details failed:", error.message);
-  }
-
+  // The groomer, notes, pet and phone on the appointment, at the same time
+  // (different columns).
   const petName = String(input.petName ?? "").trim().slice(0, 50);
-  await recordAppointmentPet({ siteId, eventUID, clientEmail, petName, petType: cleanPetType(input.petType) }).catch((e) =>
-    console.error("Owner booking pet failed:", e)
-  );
-  if (phone) {
+  await Promise.all([
+    Object.keys(extra).length
+      ? db
+          .from("booking_appointments")
+          .update(extra)
+          .eq("event_uid", eventUID)
+          .eq("site_id", siteId)
+          .then(({ error }) => {
+            if (error) console.error("Saving owner booking details failed:", error.message);
+          })
+      : null,
+    recordAppointmentPet({ siteId, eventUID, clientEmail, petName, petType: cleanPetType(input.petType) }).catch((e) =>
+      console.error("Owner booking pet failed:", e)
+    ),
     // The client gave the groomer their number for this appointment: reminder texts are fine.
-    await recordClientPhone({ siteId, eventUID, clientEmail, clientName: input.clientName, phone, smsConsent: true }).catch((e) =>
-      console.error("Owner booking phone failed:", e)
-    );
-  }
+    phone
+      ? recordClientPhone({ siteId, eventUID, clientEmail, clientName: input.clientName, phone, smsConsent: true }).catch((e) =>
+          console.error("Owner booking phone failed:", e)
+        )
+      : null,
+  ]);
 
+  // How the client will hear about it (said right away; sent in the background).
+  const notify = input.notifyClient !== false;
+  const byEmail = notify && deliverableEmail(clientEmail) && emailsToClients(customer);
+  const byText = notify && Boolean(phone) && textOn(customer, "confirmation");
+  const told = [byEmail && "email", byText && "text"].filter(Boolean) as string[];
+
+  /*
+   * Everything else runs after the groomer sees "Booked" (the caller runs
+   * it with next/server after()): reminder / review emails, the reminder
+   * text, the review text and the confirmation email / text.
+   */
+  const background = async () => {
   if (scheduleEmails) await scheduleEmails().catch((e) => console.error("Owner booking email scheduling failed:", e));
   await ensureSmsReminderFor(siteId, eventUID, customer).catch((e) => console.error("Owner booking reminder text failed:", e));
   // After-visit review link by text (when the site sends it by text).
@@ -160,12 +181,11 @@ export async function createOwnerBooking(siteId: string, customer: CustomerConfi
   );
 
   // Let the client know: email (real address, emails on) and / or text.
-  const told: string[] = [];
-  if (input.notifyClient !== false) {
+  if (notify) {
     const groomer = groomers.find((g) => g.id === staffId);
     const shownDate = local ? local.toPlainDate().toString() : date;
     const shownTime = local ? local.toPlainTime().toString({ smallestUnit: "minute" }) : time;
-    if (deliverableEmail(clientEmail) && emailsToClients(customer)) {
+    if (byEmail) {
       const email = confirmationToClientEmail({
         customer,
         service,
@@ -198,23 +218,21 @@ export async function createOwnerBooking(siteId: string, customer: CustomerConfi
         },
         { idempotencyKey: `owner-booking-client/${eventUID}` }
       );
-      if (!error && data?.id) {
-        told.push("email");
-        await trackEmailUsage(siteId);
-      } else if (error) console.error("Owner booking confirmation email failed:", error);
+      if (!error && data?.id) await trackEmailUsage(siteId);
+      else if (error) console.error("Owner booking confirmation email failed:", error);
     }
-    if (phone && textOn(customer, "confirmation")) {
+    if (byText && phone) {
       try {
         await sendReply(siteId, customer, phone, confirmationText(customer, startMs, tz, petName, service));
-        told.push("text");
       } catch (e) {
         if (!(e instanceof TextError)) console.error("Owner booking confirmation text failed:", e);
         else console.warn("Owner booking confirmation text not sent:", e.message);
       }
     }
   }
+  };
 
-  return { eventUID, clientEmail, told };
+  return { eventUID, clientEmail, told, background };
 }
 
 /* "Suds: Bella's Full Groom is booked for Tue, Jan 5 at 10:00 AM. Need to change it? Reply here or call 604-555-0100." */
@@ -332,6 +350,14 @@ export async function updateOwnerAppointment(siteId: string, customer: CustomerC
     );
   }
 
+  // How the client will hear about a new time (said right away; sent in the background).
+  const tellClient = moved && input.notifyClient !== false && startMs > Date.now();
+  const byEmail = tellClient && deliverableEmail(clientEmail) && emailsToClients(customer);
+  const byText = tellClient && Boolean(phone) && (isPhoneEmail(clientEmail) || row.sms_consent === true) && textOn(customer, "changes");
+  const told = [byEmail && "email", byText && "text"].filter(Boolean) as string[];
+
+  // After the groomer sees "Saved" (the caller runs it with after()).
+  const background = async () => {
   // The rest of what's scheduled: rebook reminder, reminder text, review text.
   await syncRebookReminder({ eventUID, siteId, customerEmail: clientEmail, customerName: clientName, petName, service, appointmentAt }).catch((e) =>
     console.error("Rebook reminder update failed:", e)
@@ -343,9 +369,8 @@ export async function updateOwnerAppointment(siteId: string, customer: CustomerC
   );
 
   // A new time: let the client know (email and / or text, per the settings).
-  const told: string[] = [];
-  if (moved && input.notifyClient !== false && startMs > Date.now()) {
-    if (deliverableEmail(clientEmail) && emailsToClients(customer)) {
+  if (tellClient) {
+    if (byEmail) {
       const email = confirmationToClientEmail({
         customer,
         service,
@@ -377,16 +402,14 @@ export async function updateOwnerAppointment(siteId: string, customer: CustomerC
         },
         { idempotencyKey: `owner-moved/${eventUID}/${startMs}` }
       );
-      if (!sendError && data?.id && !data.id.startsWith("skipped-")) {
-        told.push("email");
-        await trackEmailUsage(siteId);
-      }
+      if (!sendError && data?.id && !data.id.startsWith("skipped-")) await trackEmailUsage(siteId);
     }
-    if (phone && (isPhoneEmail(clientEmail) || row.sms_consent === true) && textOn(customer, "changes")) {
+    if (byText && phone) {
       const r = await sendSiteText({ siteId, to: phone, body: movedText(customer, startMs, petName || null, service), kind: "change", eventUID });
-      if (r.ok) told.push("text");
+      if (!r.ok) console.warn("Moved text not sent:", r.reason);
     }
   }
+  };
 
-  return { eventUID, told };
+  return { eventUID, told, background };
 }
