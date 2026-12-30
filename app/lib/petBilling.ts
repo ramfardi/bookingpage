@@ -45,8 +45,30 @@ export function staffReplyPriceId(): string | null {
   return process.env.STRIPE_PRICE_PET_STAFF_REPLY?.trim() || null;
 }
 
-/* Either seat price: the staff line of a subscription. */
-export const isStaffPrice = (id?: string | null) => Boolean(id) && (id === staffPriceId() || id === staffReplyPriceId());
+/*
+ * Price rises with existing customers kept on their price ("grandfathered"):
+ * create the new prices in Stripe, put the new IDs in the usual env vars and
+ * list the OLD ones here, so their subscriptions are still recognised:
+ *   STRIPE_LEGACY_PRICES = "basic:price_A,pro:price_B,proplus:price_C,staff:price_D,staff_reply:price_E"
+ * (several old prices per kind are fine). New checkouts use the new prices;
+ * existing subscriptions keep theirs, also when seats are added or removed.
+ */
+type PriceKind = PetPlanKey | "staff" | "staff_reply";
+function legacyPrices(kind: PriceKind): string[] {
+  return (process.env.STRIPE_LEGACY_PRICES ?? "")
+    .split(",")
+    .map((pair) => pair.split(":").map((s) => s.trim()))
+    .filter(([k, id]) => k === kind && Boolean(id))
+    .map(([, id]) => id);
+}
+
+/* A $8 seat price (groomers can reply), current or old. */
+export const isReplySeatPrice = (id?: string | null) =>
+  Boolean(id) && ((Boolean(staffReplyPriceId()) && id === staffReplyPriceId()) || legacyPrices("staff_reply").includes(id!));
+
+/* Either seat price, current or old: the staff line of a subscription. */
+export const isStaffPrice = (id?: string | null) =>
+  Boolean(id) && (id === staffPriceId() || isReplySeatPrice(id) || legacyPrices("staff").includes(id!));
 
 /* The seat price for this site: with replies ($8) or receive-only ($5). */
 export const seatPriceFor = (replies: boolean) => (replies ? staffReplyPriceId() : staffPriceId());
@@ -54,7 +76,7 @@ export const seatPriceFor = (replies: boolean) => (replies ? staffReplyPriceId()
 export function planForPriceId(priceId?: string | null): PetPlanKey | null {
   if (!priceId) return null;
   for (const key of ["basic", "pro", "proplus"] as const) {
-    if (priceIdFor(key) === priceId) return key;
+    if (priceIdFor(key) === priceId || legacyPrices(key).includes(priceId)) return key;
   }
   return null;
 }
@@ -113,7 +135,7 @@ export async function syncSubscription(
 
   // "Groomers can reply" follows the seat price actually paid ($8 vs $5).
   if (staffItem) {
-    const paysReplies = Boolean(staffReplyPriceId()) && staffItem.price?.id === staffReplyPriceId();
+    const paysReplies = isReplySeatPrice(staffItem.price?.id);
     const { data: siteRow } = await supabase.from("sites").select("data").eq("site_id", siteId).maybeSingle();
     const data = siteRow?.data as { staff?: { members?: unknown[]; groomerReplies?: boolean } } | undefined;
     if (data && (data.staff?.groomerReplies === true) !== paysReplies) {
@@ -186,9 +208,11 @@ export async function setStaffSeats(siteId: string, seats: number, replies = fal
   if (!plan || plan === "basic") return { ok: false, error: "Team seats come with Pro and Pro Plus. Switch to Pro first.", status: 400 };
 
   const staffItem = sub.items.data.find((i) => isStaffPrice(i.price?.id));
+  // Same seat type as now: only the number changes, so an older (grandfathered) seat price stays.
+  const sameKind = staffItem && isReplySeatPrice(staffItem.price?.id) === replies;
   const items =
     seats > 0
-      ? [staffItem ? { id: staffItem.id, price, quantity: seats } : { price, quantity: seats }]
+      ? [staffItem ? (sameKind ? { id: staffItem.id, quantity: seats } : { id: staffItem.id, price, quantity: seats }) : { price, quantity: seats }]
       : staffItem
         ? [{ id: staffItem.id, deleted: true }]
         : [];
@@ -217,7 +241,7 @@ export async function changePlan(siteId: string, plan: PetPlanKey): Promise<Chan
       { id: planItem.id, price },
       ...(plan === "basic" && staffItem ? [{ id: staffItem.id, deleted: true }] : []),
       // Leaving Pro Plus: groomers can't reply any more, seats back to $5.
-      ...(plan === "pro" && staffItem && staffItem.price?.id === staffReplyPriceId() && staffPriceId()
+      ...(plan === "pro" && staffItem && isReplySeatPrice(staffItem.price?.id) && staffPriceId()
         ? [{ id: staffItem.id, price: staffPriceId()!, quantity: staffItem.quantity ?? 1 }]
         : []),
     ],
@@ -244,7 +268,8 @@ export async function setGroomerReplies(siteId: string, on: boolean): Promise<Ch
       console.error(on ? "Missing STRIPE_PRICE_PET_STAFF_REPLY." : "Missing STRIPE_PRICE_PET_STAFF.");
       return { ok: false, error: "This option isn't available right now.", status: 500 };
     }
-    if (staffItem.price?.id !== price) {
+    // Already the right seat type (maybe an older price): leave it.
+    if (isReplySeatPrice(staffItem.price?.id) !== on) {
       await stripe().subscriptions.update(sub.id, {
         items: [{ id: staffItem.id, price, quantity: staffItem.quantity ?? 1 }],
         proration_behavior: "create_prorations",
