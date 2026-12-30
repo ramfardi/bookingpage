@@ -47,9 +47,10 @@ export async function POST(request: Request) {
   try {
     const siteId = await siteForIncoming(from, params.MessagingServiceSid || null);
     if (!siteId) {
-      console.warn("Incoming text from a number no site has texted; ignored.");
+      console.warn(`Incoming text from ${from.slice(0, -4)}**** ignored: no site has texted this number or has an appointment with it.`);
       return twiml();
     }
+    console.log(`Incoming text for site ${siteId}`);
     await recordIncoming({ siteId, from, to: cleanPhone(params.To) ?? String(params.To ?? ""), body: (body + extra).trim() || "(empty message)", messageSid });
   } catch (error) {
     // Still 200: a retry storm from Twilio wouldn't help.

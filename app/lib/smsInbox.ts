@@ -67,11 +67,19 @@ export async function siteForIncoming(from: string, serviceSid: string | null): 
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) {
-    console.error("Routing incoming text failed (is supabase/sms_two_way.sql run?):", error.message);
-    return null;
-  }
-  return data?.site_id ? String(data.site_id) : null;
+  if (error) console.error("Routing incoming text failed (is supabase/sms_two_way.sql run?):", error.message);
+  if (data?.site_id) return String(data.site_id);
+
+  // Fallback: the site whose most recent appointment has this number (e.g. the
+  // text that went out wasn't logged with the client's number).
+  const { data: appt } = await db()
+    .from("booking_appointments")
+    .select("site_id")
+    .eq("customer_phone", from)
+    .order("appointment_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return appt?.site_id ? String(appt.site_id) : null;
 }
 
 /* Most recent client name for each phone number on this site. */
