@@ -41,8 +41,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
   const granted = Boolean(until && new Date(until).getTime() > Date.now());
   const defaultUntil = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
-  // Everyone with Pro Plus given by hand right now.
-  const { data: grants } = await db.from("site_subscriptions").select("site_id, proplus_until").gt("proplus_until", new Date().toISOString()).order("proplus_until");
+  // Everyone with Pro Plus given by hand right now, with their site details.
+  const { data: grantRows } = await db.from("site_subscriptions").select("site_id, proplus_until").gt("proplus_until", new Date().toISOString()).order("proplus_until");
+  const grantIds = ((grantRows ?? []) as { site_id: string }[]).map((g) => g.site_id);
+  const { data: grantSites } = grantIds.length ? await db.from("sites").select("site_id, subdomain, data").in("site_id", grantIds) : { data: [] };
+  const siteBy = new Map(((grantSites ?? []) as { site_id: string; subdomain: string | null; data: CustomerConfig }[]).map((s) => [s.site_id, s]));
+  const grants = ((grantRows ?? []) as { site_id: string; proplus_until: string }[]).map((g) => {
+    const s = siteBy.get(g.site_id);
+    return {
+      siteId: g.site_id,
+      until: g.proplus_until,
+      subdomain: s?.subdomain || s?.data?.subdomain || g.site_id,
+      business: s?.data?.businessName || "",
+      groomers: (s?.data?.staff?.members ?? []).filter((m) => !m.hidden).length,
+      replies: s?.data?.staff?.groomerReplies === true,
+    };
+  });
+  const post = (siteId: string, fields: Record<string, string>, label: string, cls: string) => (
+    <form method="post" action="/api/admin/plans" className="inline">
+      <input type="hidden" name="key" value={key} />
+      <input type="hidden" name="sub" value={sub} />
+      <input type="hidden" name="siteId" value={siteId} />
+      {Object.entries(fields).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <button className={cls}>{label}</button>
+    </form>
+  );
 
   return (
     <main className="mx-auto max-w-3xl p-6 text-sm">
@@ -117,17 +142,49 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       )}
 
       <h2 className="mt-8 text-lg font-semibold">Pro Plus by hand right now</h2>
-      {(grants ?? []).length ? (
-        <ul className="mt-2 divide-y rounded-xl border">
-          {((grants ?? []) as { site_id: string; proplus_until: string }[]).map((g) => (
-            <li key={g.site_id} className="flex justify-between px-3 py-2">
-              <a className="underline" href={`?key=${encodeURIComponent(key)}&sub=${encodeURIComponent(g.site_id)}`}>
-                {g.site_id}
-              </a>
-              <span className="text-gray-600">until {day(g.proplus_until)}</span>
-            </li>
-          ))}
-        </ul>
+      {grants.length ? (
+        <div className="mt-2 overflow-x-auto rounded-xl border">
+          <table className="w-full min-w-[640px] text-left">
+            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <tr>
+                <th className="px-3 py-2">Site</th>
+                <th className="px-3 py-2">Granted</th>
+                <th className="px-3 py-2">Until</th>
+                <th className="px-3 py-2 text-right">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grants.map((g) => (
+                <tr key={g.siteId} className="border-t align-top">
+                  <td className="px-3 py-2">
+                    <a className="font-semibold underline" href={`?key=${encodeURIComponent(key)}&sub=${encodeURIComponent(g.subdomain)}`}>
+                      {g.subdomain}
+                    </a>
+                    <span className="block text-xs text-gray-500">
+                      {g.business ? `${g.business} · ` : ""}
+                      {g.siteId}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    Pro Plus with {g.replies ? `$${STAFF_REPLY_PRICE} seats (groomers can reply)` : `$${STAFF_PRICE} seats (replies forwarded)`}
+                    <span className="block text-xs text-gray-500">
+                      {g.groomers} groomer{g.groomers === 1 ? "" : "s"} besides the owner
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">{day(g.until)}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {g.replies
+                        ? post(g.siteId, { action: "team", team: "forward" }, `Switch to $${STAFF_PRICE}`, "rounded-lg border px-2.5 py-1 text-xs font-semibold")
+                        : post(g.siteId, { action: "team", team: "reply" }, `Switch to $${STAFF_REPLY_PRICE}`, "rounded-lg border px-2.5 py-1 text-xs font-semibold")}
+                      {post(g.siteId, { action: "revoke" }, "Turn off Pro Plus", "rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700")}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="mt-2 text-gray-500">Nobody.</p>
       )}

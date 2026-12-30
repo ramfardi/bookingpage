@@ -10,6 +10,7 @@ import { getSupabase } from "@/app/lib/supabase";
  * POST /api/admin/plans (form from /admin/plans, ADMIN_REPORT_KEY):
  *   action=grant   siteId, until (YYYY-MM-DD), team=forward|reply
  *   action=revoke  siteId
+ *   action=team    siteId, team=forward|reply   (only the seat type)
  *
  * Pro Plus by hand for one site (site_subscriptions.proplus_until, see
  * supabase/proplus_grants.sql) and how its groomers handle clients' text
@@ -54,6 +55,12 @@ export async function POST(request: Request) {
       if (error) return back(/proplus_until/.test(error.message) ? "Run supabase/proplus_grants.sql first." : error.message);
       await setReplies(String(form?.get("team") ?? "forward") === "reply");
       return back(`Pro Plus on until ${until}.`);
+    }
+    // Switch only the team's reply mode: $5 seats (forwarded) <-> $8 seats (groomers can reply).
+    if (action === "team") {
+      const reply = String(form?.get("team") ?? "forward") === "reply";
+      await setReplies(reply);
+      return back(reply ? "Team: groomers can reply ($8 seats)." : "Team: replies forwarded only ($5 seats).");
     }
     if (action === "revoke") {
       const { error } = await db.from("site_subscriptions").update({ proplus_until: null }).eq("site_id", siteId);
