@@ -1093,6 +1093,19 @@ const galleryImages = (
 				🧾 Subscription
 			  </button>
 			)}
+
+			{/* Home-screen app (no browser reload button): load the latest version of the editor */}
+			<button
+			  type="button"
+			  onClick={() => {
+			    if (dirty && !window.confirm("You have unsaved changes. Refresh anyway? They'll be lost.")) return;
+			    window.location.reload();
+			  }}
+			  title="Load the latest version of your editor"
+			  className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
+			>
+			  ↻ Refresh
+			</button>
 			</div>
 
 		{/* Computers: search and tabs here. Phones: inside "Edit your website" below. */}

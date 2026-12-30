@@ -1,5 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { BASIC_FEATURES, PET_PLANS, PRO_EXTRA_FEATURES, PRO_MOBILE_FEATURES, PRO_PLUS_FEATURES, FREE_BOOKINGS, TRIAL_DAYS, formatPlanPrice, proPlusOffered } from "@/app/lib/petPlans";
+import { PET_PLANS, FREE_BOOKINGS, TRIAL_DAYS, formatPlanPrice, proPlusOffered } from "@/app/lib/petPlans";
 import { businessInCanada } from "@/app/lib/canada";
 import { proplusRequestUrl } from "@/app/lib/proplusRequest";
 import { STAFF_PRICE, STAFF_REPLY_PRICE } from "@/app/lib/staff";
@@ -59,8 +59,32 @@ export function onboardingEmail(info: {
     { label: "View my website", href: publicUrl },
     { label: "Edit my website", href: editUrl },
   ]);
+  // The edit link is the key to the editor: never shared.
+  e.callout(
+    bold(
+      `The **Edit my website** button is your private key to your editor: anyone with it can change your website and see your bookings. **Don't share it or forward this email**${pet ? ", not even with your groomers (they get their own My day link)" : ""}. Share only your website with ${pet ? "clients" : "customers"}.`
+    ),
+    "warning",
+    "Keep your edit link private"
+  );
+
+  // Editor on the phone's home screen, like an app (the private link stays in the saved address).
+  e.subheading("Put your editor on your phone's home screen");
+  e.paragraph("Open it with one tap, like an app. Tap Edit my website above on your phone, then:");
+  e.paragraph(bold("**iPhone (Safari)**"));
+  e.steps([
+    bold("If it opened inside your email app, tap the **Safari** (compass) icon or **Open in Safari** first."),
+    bold("Tap the **Share** button (the square with an arrow, at the bottom or top of the screen)."),
+    bold("Scroll down and tap **Add to Home Screen**, then **Add**."),
+  ]);
+  e.paragraph(bold("**Android (Chrome)**"));
+  e.steps([
+    bold("If it opened inside your email app, tap **⋮** and **Open in Chrome** first."),
+    bold("Tap the **⋮** menu at the top right."),
+    bold("Tap **Add to Home screen** (or **Install app**), then **Add**."),
+  ]);
   e.small(
-    "The Edit my website button is your private way into the editor. Keep this email and don't forward it. Share only your website with clients."
+    "When we add something new, tap ↻ Refresh in your editor to get the latest version. The home-screen icon is private too: it opens your editor without asking for a password, so keep your phone locked."
   );
 
   if (pet) {
@@ -75,13 +99,7 @@ export function onboardingEmail(info: {
       { label: `Choose Pro · ${formatPlanPrice(pro)}/mo`, href: planCheckoutUrl(customer.siteId, "pro") },
       { label: `Choose Basic · ${formatPlanPrice(basic)}/mo`, href: planCheckoutUrl(customer.siteId, "basic") },
     ]);
-
-    e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
-    e.steps(BASIC_FEATURES);
-    e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
-    e.steps(PRO_EXTRA_FEATURES);
-    e.subheading("Pro for mobile groomers: also includes");
-    e.steps(PRO_MOBILE_FEATURES);
+    e.small(`See everything each plan includes: ${SITE}/pet-grooming/pricing`);
 
     // Pro Plus is Canada only (app/lib/canada.ts) and switched on by hand (/admin/plans).
     if (proPlusOffered() && businessInCanada(customer)) {
@@ -98,8 +116,6 @@ export function onboardingEmail(info: {
         { label: `Pro Plus + groomers at $${STAFF_PRICE}`, href: proplusRequestUrl(customer.siteId, "forward") },
         { label: `Pro Plus + groomers at $${STAFF_REPLY_PRICE}`, href: proplusRequestUrl(customer.siteId, "reply") },
       ]);
-      e.subheading(`Pro Plus · ${formatPlanPrice(plus)}/month: everything in Pro, plus`);
-      e.steps(PRO_PLUS_FEATURES);
     }
     e.small("Mobile grooming is on for your site. Set where you drive from, your travel fee and your zone days in the editor under Pet grooming tools → Mobile services. Have a salon instead? Just untick \"I travel to clients\".");
     e.small("No plan when your free bookings run out? Your website stays online, and online booking pauses until you choose one. Optional tools such as deposits and mobile grooming are off until you turn them on in the editor.");
