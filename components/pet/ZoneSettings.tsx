@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { CustomerConfig, MobileZone, ScheduleDay } from "@/app/lib/customerConfig";
 import { DEFAULT_ZONE_RADIUS } from "@/app/lib/mobileService";
+import { useT } from "@/components/OwnerLanguage";
 
 /*
  * Mobile settings, part 2:
@@ -30,6 +31,7 @@ export default function ZoneSettings({
   siteId?: string | null;
   editToken?: string | null;
 }) {
+  const t = useT();
   const zones = mobile.zones ?? [];
   const unit = mobile.unit === "mi" ? "mi" : "km";
   const canCheck = Boolean(siteId && editToken);
@@ -71,14 +73,13 @@ export default function ZoneSettings({
     <div className="space-y-4">
       {/* -------- zone days -------- */}
       <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-3">
-        <p className="text-sm font-semibold text-gray-900">Zone days (optional)</p>
+        <p className="text-sm font-semibold text-gray-900">{t("Zone days (optional)")}</p>
         <p className="mt-0.5 text-xs text-gray-600">
-          Keep each day in one area: e.g. Burnaby on Tuesdays and Thursdays. Clients inside a zone can only book
-          that zone&apos;s days; clients outside every zone can book any day you work.
+          {t("Keep each day in one area: e.g. Burnaby on Tuesdays and Thursdays. Clients inside a zone can only book that zone's days; clients outside every zone can book any day you work.")}
         </p>
 
         {!canCheck && zones.length === 0 && (
-          <p className="mt-2 text-xs text-gray-500">You can add zones in your editor after creating your website.</p>
+          <p className="mt-2 text-xs text-gray-500">{t("You can add zones in your editor after creating your website.")}</p>
         )}
 
         <div className="mt-3 space-y-3">
@@ -188,16 +189,15 @@ export default function ZoneSettings({
             checked={Boolean(mobile.showArea)}
             onChange={(e) => onChange({ showArea: e.target.checked })}
           />
-          Show my service area on the booking page
+          {t("Show my service area on the booking page")}
         </label>
         <p className="mt-1 text-xs text-gray-600">
-          Clients see a small map of roughly where you work (your exact address is never shown) and your zone days,
-          so they know straight away if you come to them.
+          {t("Clients see a small map of roughly where you work (your exact address is never shown) and your zone days, so they know straight away if you come to them.")}
         </p>
         {mobile.showArea && (
           <input
             className={`${input} mt-2`}
-            placeholder="Optional line above the map, e.g. Based in Burnaby, serving Metro Vancouver"
+            placeholder={t("Optional line above the map, e.g. Based in Burnaby, serving Metro Vancouver")}
             maxLength={90}
             value={mobile.areaLabel ?? ""}
             onChange={(e) => onChange({ areaLabel: e.target.value })}

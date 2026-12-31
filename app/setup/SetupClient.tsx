@@ -30,6 +30,8 @@ import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agree
 import { capitalizeWords } from "@/app/lib/textFormat";
 import { CLIENT_LANGUAGES, LANGUAGE_INFO, isClientLanguage, type ClientLanguage } from "@/app/lib/i18n";
 import { setupDefaults, type StarterTexts } from "@/app/lib/i18n/text/setupDefaults";
+import { OWNER_LANGUAGE_NAMES, isOwnerLanguage, ownerT, type OwnerLanguage } from "@/app/lib/i18n/owner";
+import { OwnerLanguageProvider, rich } from "@/components/OwnerLanguage";
 import { parsePrice, salePriceText, SALE_OPTIONS, withCurrency } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -411,6 +413,12 @@ const [petQuote, setPetQuote] =
   const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
   // Pet grooming: the language the site's clients see (English by default).
   const [clientLang, setClientLang] = useState<ClientLanguage>("en");
+  // Pet grooming: the language the GROOMER reads (setup, welcome email), from
+  // the French / Spanish marketing site (?lang=fr|es). offerLang: the one the
+  // switch offers next to English (none: no switch, all English).
+  const [ownerLang, setOwnerLang] = useState<OwnerLanguage>("en");
+  const [offerLang, setOfferLang] = useState<OwnerLanguage | null>(null);
+  const t = ownerT(templateId === "pet" ? ownerLang : "en");
   // Arabic site in the Gulf / Arab world: price estimates in the local
   // currency (Asia/Dubai -> AED) instead of the US-dollar default.
   useEffect(() => {
@@ -472,7 +480,7 @@ const [petQuote, setPetQuote] =
     v: 1, templateId, step, form, timeZone, schedule, testimonials, contact, socialLinks,
     branding, useDefaultHero, useDefaultAbout, heroImage, landing, about, services,
     typeSubheader, showPriceList, galleryCaptions, booking, instantQuote, rebookReminder,
-    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, teamNames, messaging, sms, petsGroomed,
+    petQuote, deposit, agreement, mobile, payments, clientLanguage: clientLang, ownerLanguage: ownerLang, teamNames, messaging, sms, petsGroomed,
   };
 
   function applyDraft(d: SetupDraftData) {
@@ -511,6 +519,10 @@ const [petQuote, setPetQuote] =
     if (Array.isArray(d.teamNames)) setTeamNames(d.teamNames.filter((n: unknown) => typeof n === "string").slice(0, TRIAL_STAFF_SEATS));
     // Restored texts are already in this language: no swap.
     if (isClientLanguage(d.clientLanguage)) setClientLang(d.clientLanguage);
+    if (isOwnerLanguage(d.ownerLanguage) && d.ownerLanguage !== "en") {
+      setOwnerLang(d.ownerLanguage);
+      setOfferLang(d.ownerLanguage);
+    }
     if (d.step && STEPS.includes(d.step)) setStep(d.step);
   }
 
@@ -590,7 +602,7 @@ const [petQuote, setPetQuote] =
       setDraftMessage({
         tone: "ok",
         text: json.emailed
-          ? `Saved! We emailed a link to ${form.email.trim()}. Open it any time to finish where you left off. You can close this page.`
+          ? t("Saved! We emailed a link to {email}. Open it any time to finish where you left off. You can close this page.", { email: form.email.trim() })
           : "Saved! Use the link we already emailed you to come back.",
         atButton: true,
       });
@@ -721,8 +733,14 @@ useEffect(() => {
   // language is picked, with the starter texts in it. Runs after the reset
   // above, so it switches the fresh starter texts. A restored draft wins.
   useEffect(() => {
-    const lang = new URLSearchParams(window.location.search).get("lang");
+    const params = new URLSearchParams(window.location.search);
+    const lang = params.get("lang") ?? (params.get("src") === "es" ? "es" : null);
     if (templateId === "pet" && isClientLanguage(lang) && lang !== "en") changeClientLanguage(lang);
+    // Setup itself in French / Spanish (they can switch to English at the top).
+    if (templateId === "pet" && (lang === "fr" || lang === "es")) {
+      setOfferLang(lang);
+      setOwnerLang(lang);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
@@ -936,7 +954,7 @@ async function uploadGalleryImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Upload failed");
+      alert(t("Upload failed"));
       return;
     }
 
@@ -973,7 +991,7 @@ async function uploadLogoImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Logo upload failed");
+      alert(t("Logo upload failed"));
       return;
     }
 
@@ -996,7 +1014,7 @@ async function uploadHeroImage(file: File) {
     setHeroImageWarning("");
 
     if (!file.type.startsWith("image/")) {
-      alert("Please select an image file.");
+      alert(t("Please select an image file."));
       return;
     }
 
@@ -1050,7 +1068,7 @@ async function uploadHeroImage(file: File) {
 
     if (error) {
       console.error(error);
-      alert("Hero image upload failed.");
+      alert(t("Hero image upload failed."));
       return;
     }
 
@@ -1062,7 +1080,7 @@ async function uploadHeroImage(file: File) {
     setHeroImage(data.publicUrl);
   } catch (error) {
     console.error("Hero image upload failed:", error);
-    alert("Unable to upload this image.");
+    alert(t("Unable to upload this image."));
   } finally {
     setUploading(false);
   }
@@ -1073,7 +1091,7 @@ async function uploadServiceImage(file: File, id: string) {
   try {
     setUploading(true);
     if (!file.type.startsWith("image/")) {
-      alert("Please select an image file.");
+      alert(t("Please select an image file."));
       return;
     }
     const ext = file.name.split(".").pop() || "jpg";
@@ -1088,14 +1106,14 @@ async function uploadServiceImage(file: File, id: string) {
       .upload(fileName, compressed);
     if (error) {
       console.error(error);
-      alert("Photo upload failed.");
+      alert(t("Photo upload failed."));
       return;
     }
     const { data } = supabaseBrowser.storage.from("gallery").getPublicUrl(fileName);
     updateService(id, { imageUrl: data.publicUrl });
   } catch (error) {
     console.error("Service photo upload failed:", error);
-    alert("Unable to upload this photo.");
+    alert(t("Unable to upload this photo."));
   } finally {
     setUploading(false);
   }
@@ -1115,9 +1133,7 @@ async function handleCreate() {
     }).format();
   } catch {
     setStep("schedule");
-    alert(
-      "Please choose a valid business time zone, such as America/Vancouver."
-    );
+    alert(t("Please choose a valid business time zone, such as America/Vancouver."));
     return;
   }
 
@@ -1130,12 +1146,12 @@ async function handleCreate() {
     cleanedSubdomain.length < 3 ||
     cleanedSubdomain.length > 25
   ) {
-    alert("Subdomain must be between 3 and 25 characters.");
+    alert(t("Subdomain must be between 3 and 25 characters."));
     return;
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
-    alert("Please enter a valid email address.");
+    alert(t("Please enter a valid email address."));
     return;
   }
 
@@ -1168,6 +1184,8 @@ heroImage,
     branding,
     ...(templateId === "pet" && !showPriceList ? { homepage: { showPriceList: false } } : {}),
     ...(templateId === "pet" && clientLang !== "en" ? { clientLanguage: clientLang } : {}),
+    // The groomer's own language (welcome email now, the editor later).
+    ...(templateId === "pet" && ownerLang !== "en" ? { ownerLanguage: ownerLang } : {}),
     // Team: each groomer starts with the business hours and every service.
     ...(askTeam && teamNames.length
       ? {
@@ -1292,14 +1310,12 @@ heroImage,
     const err = await res.json().catch(() => null);
 
     if (res.status === 409) {
-      alert(
-        "This subdomain is already taken. Please choose another one."
-      );
+      alert(t("This subdomain is already taken. Please choose another one."));
       return;
     }
 
     console.error("Create-site error:", err);
-    alert("Failed to create website. Please try again.");
+    alert(t("Failed to create website. Please try again."));
     return;
   }
 
@@ -1413,7 +1429,7 @@ async function handleActivate() {
               step === s ? accent.text : "text-gray-400"
             }`}
           >
-            {i + 1}. {s}
+            {i + 1}. {t(s)}
           </div>
         ))}
       </div>
@@ -1497,29 +1513,29 @@ async function handleActivate() {
                   {websiteHealthScore}
                 </span>
                 <span className="text-[10px] font-medium uppercase tracking-wide text-gray-500">
-                  Score
+                  {t("Score")}
                 </span>
               </div>
             </div>
 
             <div className="min-w-0">
               <p className="text-sm font-bold text-gray-900">
-                AI site score
+                {t("AI site score")}
               </p>
 
               <p className="mt-1 text-xs text-gray-500">
-                {completedHealthItems.length}/{websiteHealthItems.length} complete
+                {completedHealthItems.length}/{websiteHealthItems.length} {t("complete")}
               </p>
 
               <div className="mt-3 space-y-1 text-[11px] text-gray-500">
                 <div className="flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${accent.bg}`} />
-                  <span>Website</span>
+                  <span>{t("Website")}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>This step</span>
+                  <span>{t("This step")}</span>
                 </div>
               </div>
             </div>
@@ -1528,11 +1544,9 @@ async function handleActivate() {
           {nextHealthSuggestion && (
             <div className="mt-4 rounded-2xl bg-gray-50 p-3">
               <p className="text-xs font-semibold text-gray-700">
-                Next improvement
+                {t("Next improvement")}
               </p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">
-                {nextHealthSuggestion.tip}
-              </p>
+              <p className="mt-1 text-xs leading-5 text-gray-500">{t(nextHealthSuggestion.tip)}</p>
             </div>
           )}
         </div>
@@ -1574,6 +1588,7 @@ if (createdSiteId && createdSubdomain) {
     (createdEditToken ? `&token=${encodeURIComponent(createdEditToken)}` : "");
 
   return (
+    <OwnerLanguageProvider lang={templateId === "pet" ? ownerLang : "en"}>
     <SiteReady
       businessName={form.businessName.trim()}
       publicUrl={`https://${createdSubdomain}.simplebookme.com`}
@@ -1582,20 +1597,21 @@ if (createdSiteId && createdSubdomain) {
       pet={templateId === "pet"}
       proPlus={templateId === "pet" && wantsProPlus && createdEditToken ? { siteId: createdSiteId, editToken: createdEditToken } : null}
     />
+    </OwnerLanguageProvider>
   );
 }
   return (
-    <>
+    <OwnerLanguageProvider lang={templateId === "pet" ? ownerLang : "en"}>
       <WebsiteHealthScoreCard />
 
       <div className="lg:hidden mb-6 rounded-2xl border bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-bold text-gray-900">
-              AI site score
+              {t("AI site score")}
             </p>
             <p className="text-xs text-gray-500">
-              {completedHealthItems.length}/{websiteHealthItems.length} complete
+              {completedHealthItems.length}/{websiteHealthItems.length} {t("complete")}
             </p>
           </div>
 
@@ -1604,7 +1620,7 @@ if (createdSiteId && createdSubdomain) {
               {websiteHealthScore}
             </p>
             <p className="text-xs text-gray-500">
-              This step: {currentStepScore}%
+              {t("This step")}: {currentStepScore}%
             </p>
           </div>
         </div>
@@ -1618,14 +1634,34 @@ if (createdSiteId && createdSubdomain) {
 
         {nextHealthSuggestion && (
           <p className="mt-3 text-xs text-gray-500">
-            Next: {nextHealthSuggestion.tip}
+            {t("Next")}: {t(nextHealthSuggestion.tip)}
           </p>
         )}
       </div>
 
       <div className="max-w-2xl mx-auto py-20 px-4">
+      {/* From the French / Spanish marketing site: setup in that language or English. */}
+      {templateId === "pet" && offerLang && (
+        <div className="mb-6 flex flex-wrap items-center justify-center gap-2 text-sm" role="group" aria-label="Language">
+          <span aria-hidden="true">🌐</span>
+          {(["en", offerLang] as OwnerLanguage[]).map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setOwnerLang(l)}
+              aria-pressed={ownerLang === l}
+              className={`rounded-full border px-4 py-1.5 font-medium ${
+                ownerLang === l ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {OWNER_LANGUAGE_NAMES[l]}
+            </button>
+          ))}
+        </div>
+      )}
+
       <h1 className="text-3xl font-bold text-center mb-6">
-        Set up your booking site
+        {t("Set up your booking site")}
       </h1>
 
       <StepIndicator />
@@ -1634,8 +1670,8 @@ if (createdSiteId && createdSubdomain) {
       {localOffer && (
         <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           <p className="font-medium">
-            You have an unfinished setup
-            {localOffer.data.form?.businessName ? ` for ${localOffer.data.form.businessName}` : ""} from{" "}
+            {t("You have an unfinished setup")}
+            {localOffer.data.form?.businessName ? ` ${t("for")} ${localOffer.data.form.businessName}` : ""} {t("from")}{" "}
             {new Date(localOffer.savedAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -1649,7 +1685,7 @@ if (createdSiteId && createdSubdomain) {
                 setDraftChecked(true);
               }}
             >
-              Continue where I left off
+              {t("Continue where I left off")}
             </button>
             <button
               type="button"
@@ -1664,7 +1700,7 @@ if (createdSiteId && createdSubdomain) {
                 setDraftChecked(true);
               }}
             >
-              Start over
+              {t("Start over")}
             </button>
           </div>
         </div>
@@ -1677,15 +1713,15 @@ if (createdSiteId && createdSubdomain) {
             draftMessage.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"
           }`}
         >
-          {draftMessage.text}
+          {t(draftMessage.text)}
         </div>
       )}
 
       {step === "basic" && (
         <section className="space-y-6">
-          <h2 className="text-xl font-semibold">Basic information</h2>
+          <h2 className="text-xl font-semibold">{t("Basic information")}</h2>
           <p className="text-gray-500 text-sm">
-            This information is used to create your website and receive bookings.
+            {t("This information is used to create your website and receive bookings.")}
           </p>
 
           <select
@@ -1695,7 +1731,7 @@ if (createdSiteId && createdSubdomain) {
           >
             {templateOptions.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -1704,7 +1740,7 @@ if (createdSiteId && createdSubdomain) {
           {templateId === "pet" && (
             <div>
               <label className="mb-1 block text-sm font-semibold text-gray-800" htmlFor="client-language">
-                What language do your clients speak?
+                {t("What language do your clients speak?")}
               </label>
               <select
                 id="client-language"
@@ -1715,13 +1751,13 @@ if (createdSiteId && createdSubdomain) {
                 {CLIENT_LANGUAGES.map((l) => (
                   <option key={l} value={l}>
                     {LANGUAGE_INFO[l].flag} {LANGUAGE_INFO[l].native}
-                    {l === "en" ? "" : ` (${LANGUAGE_INFO[l].name}: ${LANGUAGE_INFO[l].note})`}
+                    {l === "en" ? "" : ` (${t(LANGUAGE_INFO[l].name)}: ${t(LANGUAGE_INFO[l].note)})`}
                   </option>
                 ))}
               </select>
               <p className="text-xs text-gray-500 mt-1">
-                Your website, booking page and the emails your clients get will be in this language. Your editor stays in English.
-                {clientLang !== "en" && " We've filled in your starter texts and services in this language; change anything you like."}
+                {t("Your website, booking page and the emails your clients get will be in this language. Your editor stays in English.")}
+                {clientLang !== "en" && " " + t("We've filled in your starter texts and services in this language; change anything you like.")}
               </p>
             </div>
           )}
@@ -1729,7 +1765,7 @@ if (createdSiteId && createdSubdomain) {
 		<div>
 		  <input
 			className="w-full border p-3 rounded-md"
-			placeholder="Business name"
+			placeholder={t("Business name")}
 			value={form.businessName}
 			onChange={(e) =>
 			  // Capital first letter on every word, as they type.
@@ -1738,14 +1774,14 @@ if (createdSiteId && createdSubdomain) {
 		  />
 
 		  <p className="text-xs text-gray-500 mt-1">
-			this name will appear on your website and booking pages
+			{t("this name will appear on your website and booking pages")}
 		  </p>
 		</div>
 
 		<div>
 		  <input
 			className="w-full border p-3 rounded-md"
-			placeholder="Booking email"
+			placeholder={t("Booking email")}
 			type="email"
 			value={form.email}
 			onChange={(e) =>
@@ -1754,23 +1790,23 @@ if (createdSiteId && createdSubdomain) {
 		  />
 
 		  <p className="text-xs text-gray-500 mt-1">
-			customers booking requests will be sent to this email
+			{t("customers booking requests will be sent to this email")}
 		  </p>
 		</div>
 
 		<div>
 		  <input
 			className="w-full border p-3 rounded-md"
-			placeholder="CC email (optional)"
+			placeholder={t("CC email (optional)")}
 			type="email"
 			value={form.ccEmail ?? ""}
 			onChange={(e) => setForm({ ...form, ccEmail: e.target.value })}
 		  />
 		  <p className="text-xs text-gray-500 mt-1">
-			also gets your website links (welcome email and edit link), e.g. a partner or your assistant. Booking requests still go to the booking email.
+			{t("also gets your website links (welcome email and edit link), e.g. a partner or your assistant. Booking requests still go to the booking email.")}
 		  </p>
 		  {form.ccEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.ccEmail.trim()) && (
-			<p className="text-xs text-red-600 mt-1">Check this email address.</p>
+			<p className="text-xs text-red-600 mt-1">{t("Check this email address.")}</p>
 		  )}
 		</div>
 
@@ -1788,9 +1824,9 @@ if (createdSiteId && createdSubdomain) {
 			}
             />
 		<p className="text-xs text-gray-500 mt-1">
-		  Will be live at: {form.subdomain || "yourbusiness"}.simplebookme.com
+		  {t("Will be live at:")} {form.subdomain || "yourbusiness"}.simplebookme.com
 		  <br />
-		  Only letters (a-z), numbers (0-9), and hyphens (-) are allowed. No spaces or special characters.
+		  {t("Only letters (a-z), numbers (0-9), and hyphens (-) are allowed. No spaces or special characters.")}
 		</p>
           </div>
         </section>
@@ -1799,9 +1835,9 @@ if (createdSiteId && createdSubdomain) {
       {/* CONTENT */}
       {step === "content" && (
 <section className="space-y-8">
-  <h2 className="text-xl font-semibold">Hero & About</h2>
+  <h2 className="text-xl font-semibold">{t("Hero & About")}</h2>
   <p className="text-sm text-gray-500">
-    This content appears on your homepage and About page.
+    {t("This content appears on your homepage and About page.")}
   </p>
 
   {/* ---------------- HERO ---------------- */}
@@ -1818,7 +1854,7 @@ if (createdSiteId && createdSubdomain) {
           }
         }}
       />
-      Use default hero text
+      {t("Use default hero text")}
     </label>
 
     {Object.entries(landing)
@@ -1843,7 +1879,7 @@ if (createdSiteId && createdSubdomain) {
           checked={typeSubheader}
           onChange={(e) => setTypeSubheader(e.target.checked)}
         />
-        Animate the subheader (types itself out when someone visits)
+        {t("Animate the subheader (types itself out when someone visits)")}
       </label>
     )}
   </div>
@@ -1853,12 +1889,11 @@ if (createdSiteId && createdSubdomain) {
 
   <div>
     <h3 className="text-lg font-semibold text-gray-900">
-      Homepage photo
+      {t("Homepage photo")}
     </h3>
 
     <p className="mt-1 text-sm text-gray-500">
-      Use the template photo or upload your own business photo.
-      Landscape photos work best.
+      {t("Use the template photo or upload your own business photo. Landscape photos work best.")}
     </p>
   </div>
 
@@ -1874,7 +1909,7 @@ if (createdSiteId && createdSubdomain) {
 
   <div>
     <label className="block text-sm font-medium text-gray-700 mb-2">
-      Upload your own photo
+      {t("Upload your own photo")}
     </label>
 
     <input
@@ -1901,15 +1936,14 @@ if (createdSiteId && createdSubdomain) {
     />
 
     <p className="mt-2 text-xs text-gray-400">
-      Recommended: landscape image at least 1200px wide.
-      Large images are optimized automatically.
+      {t("Recommended: landscape image at least 1200px wide. Large images are optimized automatically.")}
     </p>
   </div>
 
   {heroImageWarning && (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
       <p className="text-sm text-amber-800">
-        {heroImageWarning}
+        {t(heroImageWarning)}
       </p>
     </div>
   )}
@@ -1923,7 +1957,7 @@ if (createdSiteId && createdSubdomain) {
       }}
       className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
     >
-      Use template photo instead
+      {t("Use template photo instead")}
     </button>
   )}
 
@@ -1948,12 +1982,12 @@ if (createdSiteId && createdSubdomain) {
           }
         }}
       />
-      Use default About content
+      {t("Use default About content")}
     </label>
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="About title"
+      placeholder={t("About title")}
       disabled={useDefaultAbout}
       value={about.title}
       onChange={(e) =>
@@ -1964,7 +1998,7 @@ if (createdSiteId && createdSubdomain) {
     <textarea
       className="w-full border p-3 rounded-md"
       rows={4}
-      placeholder="About description"
+      placeholder={t("About description")}
       disabled={useDefaultAbout}
       value={about.description}
       onChange={(e) =>
@@ -1980,14 +2014,14 @@ if (createdSiteId && createdSubdomain) {
 
 <div className="space-y-3">
   <label className="text-sm font-medium text-gray-700">
-    Bullet points
+    {t("Bullet points")}
   </label>
 
   {about.highlights.map((highlight, index) => (
     <div key={index} className="flex gap-2">
       <input
         className="flex-1 border p-3 rounded-md"
-        placeholder="Example: 10+ years experience"
+        placeholder={t("Example: 10+ years experience")}
         disabled={useDefaultAbout}
         value={highlight}
         onChange={(e) => {
@@ -2013,7 +2047,7 @@ if (createdSiteId && createdSubdomain) {
           });
         }}
       >
-        Remove
+        {t("Remove")}
       </button>
     </div>
   ))}
@@ -2029,22 +2063,22 @@ if (createdSiteId && createdSubdomain) {
       })
     }
   >
-    + Add bullet point
+    {t("+ Add bullet point")}
   </button>
 </div>
   </div>
 
 {/* ---------------- LOGO ---------------- */}
 <div className="space-y-4 border-t pt-6">
-  <h3 className="text-lg font-semibold">Branding</h3>
+  <h3 className="text-lg font-semibold">{t("Branding")}</h3>
 
   <p className="text-sm text-gray-500">
-    Optional. Add a logo and service area to make the website feel personalized.
+    {t("Optional. Add a logo and service area to make the website feel personalized.")}
   </p>
 
   <div>
     <label className="block text-sm font-medium text-gray-700 mb-2">
-      Business logo
+      {t("Business logo")}
     </label>
 
     <input
@@ -2074,7 +2108,7 @@ if (createdSiteId && createdSubdomain) {
   <div>
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Serving city, e.g. North Vancouver"
+      placeholder={t("Serving city, e.g. North Vancouver")}
       value={branding.servingCity}
       onChange={(e) =>
         setBranding({
@@ -2085,7 +2119,7 @@ if (createdSiteId && createdSubdomain) {
     />
 
     <p className="text-xs text-gray-500 mt-1">
-      This can appear above the homepage title, for example: Serving North Vancouver
+      {t("This can appear above the homepage title, for example: Serving North Vancouver")}
     </p>
   </div>
 
@@ -2100,7 +2134,7 @@ if (createdSiteId && createdSubdomain) {
         })
       }
     />
-    Show logo above homepage title
+    {t("Show logo above homepage title")}
   </label>
 </div>
 
@@ -2109,17 +2143,15 @@ if (createdSiteId && createdSubdomain) {
 <div className="space-y-5 border-t pt-6">
   <div>
     <h3 className="text-lg font-semibold text-gray-900">
-      Sample work gallery
+      {t("Sample work gallery")}
     </h3>
 
     <p className="mt-2 text-sm leading-6 text-gray-500">
-      Upload photos or short clips showing your work, portfolio,
-      completed projects, business space, or services.
+      {t("Upload photos or short clips showing your work, portfolio, completed projects, business space, or services.")}
     </p>
 
     <p className="mt-2 text-xs leading-5 text-gray-400">
-      File type, file size, and maximum gallery limits are applied
-      automatically.
+      {t("File type, file size, and maximum gallery limits are applied automatically.")}
     </p>
   </div>
 
@@ -2137,13 +2169,13 @@ if (createdSiteId && createdSubdomain) {
   {(about.gallery ?? []).filter((url) => !/\.(mp4|webm|mov)(\?|$)/i.test(url)).length > 0 && (
     <div className="border-t pt-5">
       <h4 className="font-medium text-gray-800">
-        Photo descriptions{" "}
+        {t("Photo descriptions")}{" "}
         {templateId === "pet" && (
-          <span className="text-xs font-normal text-gray-400">(Pro, free for your first 100 grooms)</span>
+          <span className="text-xs font-normal text-gray-400">{t("(Pro, free for your first 100 grooms)")}</span>
         )}
       </h4>
       <p className="mt-1 text-xs leading-5 text-gray-500">
-        Optional. Shown under the photo on your Gallery page and homepage.
+        {t("Optional. Shown under the photo on your Gallery page and homepage.")}
       </p>
       <div className="mt-3 space-y-3">
         {(about.gallery ?? [])
@@ -2155,7 +2187,7 @@ if (createdSiteId && createdSubdomain) {
                 rows={2}
                 maxLength={200}
                 className="w-full rounded-md border p-2 text-sm"
-                placeholder="e.g. Bella's summer teddy-bear cut"
+                placeholder={t("e.g. Bella's summer teddy-bear cut")}
                 value={galleryCaptions[url] ?? ""}
                 onChange={(e) => setGalleryCaptions((prev) => ({ ...prev, [url]: e.target.value }))}
               />
@@ -2171,12 +2203,11 @@ if (createdSiteId && createdSubdomain) {
       {/* SERVICES */}
 	{step === "services" && (
 	  <section className="space-y-6">
-		<h2 className="text-xl font-semibold">Services & Pricing</h2>
+		<h2 className="text-xl font-semibold">{t("Services & Pricing")}</h2>
 		<p className="text-gray-500 text-sm">
-		  Select services you offer, enter prices and how long each takes.
-		  Booked appointments block that much time on your calendar.
+		  {t("Select services you offer, enter prices and how long each takes. Booked appointments block that much time on your calendar.")}
 		  {templateId === "pet" &&
-		    " Clients see each one as a card on your Services page and can book several together."}
+		    " " + t("Clients see each one as a card on your Services page and can book several together.")}
 		</p>
 
 		{services.map((s) => {
@@ -2207,7 +2238,7 @@ if (createdSiteId && createdSubdomain) {
 			{/* Service name */}
 			<input
 			  className="flex-1 min-w-[10rem] font-medium"
-			  placeholder={isPackage ? "Package name" : "Service name"}
+			  placeholder={isPackage ? t("Package name") : t("Service name")}
 			  value={s.name}
 			  onChange={(e) => {
 			    const name = e.target.value;
@@ -2228,7 +2259,7 @@ if (createdSiteId && createdSubdomain) {
 			{s.enabled && (
 			  <input
 				className="w-28 border p-2 rounded-md"
-				placeholder="Price"
+				placeholder={t("Price")}
 				value={s.price ?? ""}
 				onChange={(e) => updateService(s.id, { price: e.target.value })}
 			  />
@@ -2271,14 +2302,14 @@ if (createdSiteId && createdSubdomain) {
 				);
 			  }}
 			>
-			  Remove
+			  {t("Remove")}
 			</button>
 			</div>
 
 			{s.enabled && isPackage && (
 			  <div className="rounded-md bg-amber-50 border border-amber-200 p-2">
 				<p className="text-xs font-semibold text-amber-900 mb-1">
-				  📦 Package: tick the services it includes
+				  {t("📦 Package: tick the services it includes")}
 				</p>
 				<div className="flex flex-wrap gap-1.5">
 				  {singles.map((other) => {
@@ -2315,12 +2346,12 @@ if (createdSiteId && createdSubdomain) {
 					);
 				  })}
 				  {singles.length === 0 && (
-					<span className="text-xs text-amber-800">Tick some services above first.</span>
+					<span className="text-xs text-amber-800">{t("Tick some services above first.")}</span>
 				  )}
 				</div>
 				{separately !== null && (s.includes ?? []).length > 0 && (
 				  <p className="mt-1.5 text-xs text-amber-900">
-					Booked separately: ${separately}. Set your package price above (lower shows clients the saving).
+					{t("Booked separately: ${amount}. Set your package price above (lower shows clients the saving).", { amount: separately })}
 				  </p>
 				)}
 			  </div>
@@ -2331,7 +2362,7 @@ if (createdSiteId && createdSubdomain) {
 			  <textarea
 				className="w-full border rounded-md p-2 text-sm"
 				rows={2}
-				placeholder={isPackage ? "Package description (optional)" : "Service description (optional)"}
+				placeholder={isPackage ? t("Package description (optional)") : t("Service description (optional)")}
 				value={s.description ?? ""}
 				onChange={(e) => updateService(s.id, { description: e.target.value })}
 			  />
@@ -2344,7 +2375,7 @@ if (createdSiteId && createdSubdomain) {
 				  <img src={s.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-black/10" />
 				)}
 				<label className={`cursor-pointer text-sm font-medium ${accent.text}`}>
-				  📷 {s.imageUrl ? "Change photo" : "Add a photo (optional)"}
+				  📷 {s.imageUrl ? t("Change photo") : t("Add a photo (optional)")}
 				  <input
 					type="file"
 					accept="image/*"
@@ -2363,37 +2394,37 @@ if (createdSiteId && createdSubdomain) {
 					className="text-sm text-gray-500 hover:text-red-600"
 					onClick={() => updateService(s.id, { imageUrl: "" })}
 				  >
-					Remove photo
+					{t("Remove photo")}
 				  </button>
 				)}
-				<span className="text-xs text-gray-400">Pro, free for your first 100 grooms</span>
+				<span className="text-xs text-gray-400">{t("Pro, free for your first 100 grooms")}</span>
 			  </div>
 			)}
 
 			{/* Pet (Pro, in the free trial): a sale, old price crossed out */}
 			{s.enabled && templateId === "pet" && (
 			  <div className="flex flex-wrap items-center gap-2 text-sm">
-				<span className="text-gray-700">🏷 Sale</span>
+				<span className="text-gray-700">{t("🏷 Sale")}</span>
 				<select
 				  aria-label={`Sale for ${s.name || "this service"}`}
 				  className="border rounded-md p-1.5 text-sm"
 				  value={s.discountPercent ?? 0}
 				  onChange={(e) => updateService(s.id, { discountPercent: Number(e.target.value) || undefined })}
 				>
-				  <option value={0}>No sale</option>
+				  <option value={0}>{t("No sale")}</option>
 				  {SALE_OPTIONS.map((p) => (
 					<option key={p} value={p}>
-					  {p}% off
+					  {t("{p}% off", { p })}
 					</option>
 				  ))}
 				</select>
 				{s.discountPercent && parsePrice(s.price) !== null ? (
 				  <span className="text-gray-600">
-					Shows as <s className="text-gray-400">{s.price}</s>{" "}
+					{t("Shows as")} <s className="text-gray-400">{s.price}</s>{" "}
 					<span className="font-semibold text-rose-600">{salePriceText(s.price ?? "", s.discountPercent)}</span>
 				  </span>
 				) : s.discountPercent ? (
-				  <span className="text-xs text-amber-700">Add a price to show the sale.</span>
+				  <span className="text-xs text-amber-700">{t("Add a price to show the sale.")}</span>
 				) : null}
 			  </div>
 			)}
@@ -2417,7 +2448,7 @@ if (createdSiteId && createdSubdomain) {
 		  }
 		  className={accent.text}
 		>
-		  + Add service
+		  {t("+ Add service")}
 		</button>
 
 		{templateId === "pet" && (
@@ -2436,7 +2467,7 @@ if (createdSiteId && createdSubdomain) {
 			  ])
 			}
 		  >
-			📦 + Create a package
+			{t("📦 + Create a package")}
 		  </button>
 		)}
 		</div>
@@ -2448,12 +2479,12 @@ if (createdSiteId && createdSubdomain) {
 			  checked={showPriceList}
 			  onChange={(e) => setShowPriceList(e.target.checked)}
 			/>
-			Show the price list on my homepage
+			{t("Show the price list on my homepage")}
 		  </label>
 		)}
 		{templateId === "pet" && (
 		  <p className="text-xs text-gray-500">
-			A package bundles services at your own price, e.g. bath + nails + de-shedding.
+			{t("A package bundles services at your own price, e.g. bath + nails + de-shedding.")}
 		  </p>
 		)}
 	  </section>
@@ -2464,9 +2495,9 @@ if (createdSiteId && createdSubdomain) {
 		{/* ---------------- STEP: BOOKING ---------------- */}
 		{step === "booking" && (
 		  <section className="space-y-6">
-			<h2 className="text-xl font-semibold">Booking</h2>
+			<h2 className="text-xl font-semibold">{t("Booking")}</h2>
 			<p className="text-sm text-gray-500">
-			  Choose how clients book appointments.
+			  {t("Choose how clients book appointments.")}
 			</p>
 
 			{/* INTERNAL */}
@@ -2482,7 +2513,7 @@ if (createdSiteId && createdSubdomain) {
 				  })
 				}
 			  />
-			  <span>Built-in booking (email-based)</span>
+			  <span>{t("Built-in booking (email-based)")}</span>
 			</label>
 
 			{/* EXTERNAL */}
@@ -2499,7 +2530,7 @@ if (createdSiteId && createdSubdomain) {
 				}
 			  />
 			  <span>
-				External booking link (Vagaro, Fresha, Calendly, etc.)
+				{t("External booking link (Vagaro, Fresha, Calendly, etc.)")}
 			  </span>
 			</label>
 
@@ -2520,11 +2551,10 @@ if (createdSiteId && createdSubdomain) {
 		{/* ---------------- INSTANT QUOTE ---------------- */}
 		<div className="space-y-4 border-t pt-8">
 		  <div>
-			<h2 className="text-xl font-semibold">Instant Quote</h2>
+			<h2 className="text-xl font-semibold">{t("Instant Quote")}</h2>
 
 			<p className="mt-2 text-sm text-gray-500">
-			  Optional. Add an Instant Quote button below Book Now so customers can
-			  send a short message asking about price, availability, or service details.
+			  {t("Optional. Add an Instant Quote button below Book Now so customers can send a short message asking about price, availability, or service details.")}
 			</p>
 		  </div>
 
@@ -2539,13 +2569,12 @@ if (createdSiteId && createdSubdomain) {
 			  }
 			/>
 
-			<span>Enable Instant Quote button on my website</span>
+			<span>{t("Enable Instant Quote button on my website")}</span>
 		  </label>
 
 		  {instantQuote.enabled && (
 			<div className="rounded-2xl border bg-amber-50 p-4 text-sm text-amber-900">
-			  Instant Quote will appear as a second button below Book Now.
-			  Customers can send a short quote request, and it will be emailed to you.
+			  {t("Instant Quote will appear as a second button below Book Now. Customers can send a short quote request, and it will be emailed to you.")}
 			</div>
 		  )}
 		</div>
@@ -2568,7 +2597,7 @@ if (createdSiteId && createdSubdomain) {
 		{/* ---------------- PET GROOMING ---------------- */}
 		{templateId === "pet" && (
 		  <div className="space-y-4 border-t pt-8">
-			<h2 className="text-xl font-semibold">Pet grooming tools</h2>
+			<h2 className="text-xl font-semibold">{t("Pet grooming tools")}</h2>
 			<PetGroomingSettings
 			  rebookReminder={rebookReminder}
 			  onRebookReminderChange={setRebookReminder}
@@ -2620,14 +2649,14 @@ if (createdSiteId && createdSubdomain) {
 {/* SCHEDULE */}
 {step === "schedule" && (
   <section className="space-y-6">
-    <h2 className="text-xl font-semibold">Weekly schedule</h2>
+    <h2 className="text-xl font-semibold">{t("Weekly schedule")}</h2>
 	
 	<div className="space-y-2">
   <label
     htmlFor="business-timezone"
     className="block text-sm font-medium text-gray-700"
   >
-    Business time zone
+    {t("Business time zone")}
   </label>
 
   <input
@@ -2636,7 +2665,7 @@ if (createdSiteId && createdSubdomain) {
     list="business-timezone-options"
     value={timeZone}
     onChange={(e) => setTimeZone(e.target.value)}
-    placeholder="Example: America/Vancouver"
+    placeholder={t("Example: America/Vancouver")}
     autoComplete="off"
     spellCheck={false}
     aria-describedby="business-timezone-help"
@@ -2650,13 +2679,12 @@ if (createdSiteId && createdSubdomain) {
   </datalist>
 
   <p id="business-timezone-help" className="text-sm text-gray-500">
-    Prefilled from your device. Check that it matches your business
-    location, especially if you are travelling or setting up for someone else.
+    {t("Prefilled from your device. Check that it matches your business location, especially if you are travelling or setting up for someone else.")}
   </p>
 </div>
 
     <p className="text-sm text-gray-500">
-      Select the time blocks when you are available. Green means available.
+      {t("Select the time blocks when you are available. Green means available.")}
     </p>
 
     <label className="flex items-center gap-3">
@@ -2670,12 +2698,12 @@ if (createdSiteId && createdSubdomain) {
           })
         }
       />
-      Show schedule page on my website
+      {t("Show schedule page on my website")}
     </label>
 
     <div className="grid grid-cols-2 gap-3">
       <div>
-        <label className="text-sm text-gray-600">Start time</label>
+        <label className="text-sm text-gray-600">{t("Start time")}</label>
         <input
           type="time"
           step={1800}
@@ -2691,7 +2719,7 @@ if (createdSiteId && createdSubdomain) {
       </div>
 
       <div>
-        <label className="text-sm text-gray-600">End time</label>
+        <label className="text-sm text-gray-600">{t("End time")}</label>
         <input
           type="time"
           step={1800}
@@ -2717,7 +2745,7 @@ if (createdSiteId && createdSubdomain) {
         return (
           <div key={day} className="border rounded-xl p-4 bg-white">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold">{day}</h3>
+              <h3 className="font-semibold">{t(day)}</h3>
 
               <button
                 type="button"
@@ -2732,7 +2760,7 @@ if (createdSiteId && createdSubdomain) {
                   })
                 }
               >
-                Select all
+                {t("Select all")}
               </button>
             </div>
 
@@ -2771,7 +2799,7 @@ if (createdSiteId && createdSubdomain) {
                 })
               }
             >
-              Clear {day}
+              {t("Clear {day}", { day: t(day) })}
             </button>
           </div>
         );
@@ -2782,7 +2810,7 @@ if (createdSiteId && createdSubdomain) {
     {askTeam && (
       <div className="space-y-3 rounded-2xl border bg-gray-50 p-4">
         <label htmlFor="team-count" className="block font-medium text-gray-900">
-          How many groomers work with you (not counting you)?
+          {t("How many groomers work with you (not counting you)?")}
         </label>
         <select
           id="team-count"
@@ -2793,7 +2821,7 @@ if (createdSiteId && createdSubdomain) {
           }}
           className="w-full rounded-md border bg-white p-3"
         >
-          <option value={0}>None, I work alone</option>
+          <option value={0}>{t("None, I work alone")}</option>
           {Array.from({ length: TRIAL_STAFF_SEATS }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
               {n}
@@ -2803,9 +2831,7 @@ if (createdSiteId && createdSubdomain) {
         {teamNames.length > 0 && (
           <>
             <p className="text-sm text-gray-600">
-              Clients can choose a groomer when they book, and each groomer gets their own calendar. They start with your hours and
-              every service; change that later in the editor (Team tab). Up to {TRIAL_STAFF_SEATS} groomers are free during your free
-              start.
+              {t("Clients can choose a groomer when they book, and each groomer gets their own calendar. They start with your hours and every service; change that later in the editor (Team tab). Up to {n} groomers are free during your free start.", { n: TRIAL_STAFF_SEATS })}
             </p>
             {teamNames.map((name, i) => (
               <input
@@ -2813,7 +2839,7 @@ if (createdSiteId && createdSubdomain) {
                 type="text"
                 value={name}
                 maxLength={60}
-                placeholder={`Groomer ${i + 1} name`}
+                placeholder={t("Groomer {n} name", { n: i + 1 })}
                 aria-label={`Groomer ${i + 1} name`}
                 onChange={(e) => setTeamNames((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
                 className="w-full rounded-md border bg-white p-3"
@@ -2829,7 +2855,7 @@ if (createdSiteId && createdSubdomain) {
 {/* TESTIMONIALS */}
 {step === "booking" && (
   <section className="space-y-6 border-t pt-8">
-    <h2 className="text-xl font-semibold">Testimonials</h2>
+    <h2 className="text-xl font-semibold">{t("Testimonials")}</h2>
 
     <label className="flex items-center gap-3">
       <input
@@ -2842,12 +2868,12 @@ if (createdSiteId && createdSubdomain) {
           })
         }
       />
-      Show testimonials on my homepage
+      {t("Show testimonials on my homepage")}
     </label>
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Google review link"
+      placeholder={t("Google review link")}
       value={testimonials.googleReviewLink}
       onChange={(e) =>
         setTestimonials({
@@ -2861,7 +2887,7 @@ if (createdSiteId && createdSubdomain) {
       <div key={index} className="border rounded-md p-4 space-y-3">
         <input
           className="w-full border p-3 rounded-md"
-          placeholder="Reviewer name"
+          placeholder={t("Reviewer name")}
           value={review.name}
           onChange={(e) => {
             const updated = [...testimonials.reviews];
@@ -2873,7 +2899,7 @@ if (createdSiteId && createdSubdomain) {
         <textarea
           className="w-full border p-3 rounded-md"
           rows={3}
-          placeholder="Review text"
+          placeholder={t("Review text")}
           value={review.text}
           onChange={(e) => {
             const updated = [...testimonials.reviews];
@@ -2888,20 +2914,18 @@ if (createdSiteId && createdSubdomain) {
 {/* CONTACT INFO */}
 {step === "booking" && (
   <section className="space-y-6 border-t pt-8">
-    <h2 className="text-xl font-semibold">Contact information</h2>
+    <h2 className="text-xl font-semibold">{t("Contact information")}</h2>
 
 <p className="text-sm text-gray-500">
-  Optional. City and Province help customers find your website on Google and improve local SEO.
+  {t("Optional. City and Province help customers find your website on Google and improve local SEO.")}
 </p>
   <p className=" rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-    🌐 <strong>Shown publicly on your website</strong>: the address, phone and email here are visible to anyone. Want a number
-    only for clients&apos; text replies? Use <strong>Your cell for clients&apos; text replies (private)</strong> in Bookings,
-    emails and texts. To keep your street address off the site, tick &ldquo;Don&apos;t show my address&rdquo;.
+    {rich(t("🌐 **Shown publicly on your website**: the address, phone and email here are visible to anyone. Want a number only for clients' text replies? Use **Your cell for clients' text replies (private)** in Bookings, emails and texts. To keep your street address off the site, tick “Don't show my address”."))}
   </p>
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Business address"
+      placeholder={t("Business address")}
       value={contact.address}
       onChange={(e) =>
         setContact({
@@ -2919,16 +2943,16 @@ if (createdSiteId && createdSubdomain) {
         onChange={(e) => setContact({ ...contact, hideAddress: e.target.checked })}
       />
       <span>
-        Don&apos;t show my address or a map on my website
+        {t("Don't show my address or a map on my website")}
         <span className="block text-xs text-gray-500">
-          Only your city / area is shown. Good if you work from home or travel to clients.
+          {t("Only your city / area is shown. Good if you work from home or travel to clients.")}
         </span>
       </span>
     </label>
 	
 	<input
   className="w-full border p-3 rounded-md"
-  placeholder="City"
+  placeholder={t("City")}
   value={contact.city}
   onChange={(e) =>
     setContact({
@@ -2940,7 +2964,7 @@ if (createdSiteId && createdSubdomain) {
 
 <input
   className="w-full border p-3 rounded-md"
-  placeholder="Province / State"
+  placeholder={t("Province / State")}
   value={contact.province}
   onChange={(e) =>
     setContact({
@@ -2952,7 +2976,7 @@ if (createdSiteId && createdSubdomain) {
 
 <input
   className="w-full border p-3 rounded-md"
-  placeholder="Country"
+  placeholder={t("Country")}
   value={contact.country}
   onChange={(e) =>
     setContact({
@@ -2964,7 +2988,7 @@ if (createdSiteId && createdSubdomain) {
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Contact email"
+      placeholder={t("Contact email")}
       type="email"
       value={contact.email}
       onChange={(e) =>
@@ -2977,7 +3001,7 @@ if (createdSiteId && createdSubdomain) {
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Phone number"
+      placeholder={t("Phone number")}
       value={contact.phone}
       onChange={(e) =>
         setContact({
@@ -2992,15 +3016,15 @@ if (createdSiteId && createdSubdomain) {
 {/* SOCIAL LINKS */}
 {step === "booking" && (
   <section className="space-y-6 border-t pt-8">
-    <h2 className="text-xl font-semibold">Social media links</h2>
+    <h2 className="text-xl font-semibold">{t("Social media links")}</h2>
 
     <p className="text-sm text-gray-500">
-      Optional. Add your social media links so visitors can follow or contact you.
+      {t("Optional. Add your social media links so visitors can follow or contact you.")}
     </p>
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="Instagram URL"
+      placeholder={t("Instagram URL")}
       value={socialLinks.instagram}
       onChange={(e) =>
         setSocialLinks({
@@ -3012,7 +3036,7 @@ if (createdSiteId && createdSubdomain) {
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="TikTok URL"
+      placeholder={t("TikTok URL")}
       value={socialLinks.tiktok}
       onChange={(e) =>
         setSocialLinks({
@@ -3024,7 +3048,7 @@ if (createdSiteId && createdSubdomain) {
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="X / Twitter URL"
+      placeholder={t("X / Twitter URL")}
       value={socialLinks.x}
       onChange={(e) =>
         setSocialLinks({
@@ -3036,7 +3060,7 @@ if (createdSiteId && createdSubdomain) {
 
     <input
       className="w-full border p-3 rounded-md"
-      placeholder="LinkedIn URL"
+      placeholder={t("LinkedIn URL")}
       value={socialLinks.linkedin}
       onChange={(e) =>
         setSocialLinks({
@@ -3051,23 +3075,23 @@ if (createdSiteId && createdSubdomain) {
       {/* REVIEW */}
 		{step === "review" && (
 		  <section className="space-y-4">
-			<h2 className="text-xl font-semibold">Review</h2>
+			<h2 className="text-xl font-semibold">{t("Review")}</h2>
 
 			<p>
-			  <strong>Business:</strong> {form.businessName}
+			  <strong>{t("Business:")}</strong> {form.businessName}
 			</p>
 
 			<p>
-			  <strong>Website:</strong> {form.subdomain}.simplebookme.com
+			  <strong>{t("Website:")}</strong> {form.subdomain}.simplebookme.com
 			</p>
 
 			<p>
-			  <strong>Services:</strong> {services.filter((s) => s.enabled).length}
+			  <strong>{t("Services:")}</strong> {services.filter((s) => s.enabled).length}
 			</p>
 
 			<p>
-			  <strong>Instant Quote:</strong>{" "}
-			  {instantQuote.enabled ? "Enabled" : "Disabled"}
+			  <strong>{t("Instant Quote:")}</strong>{" "}
+			  {instantQuote.enabled ? t("Enabled") : t("Disabled")}
 			</p>
 		  </section>
 		)}
@@ -3076,7 +3100,7 @@ if (createdSiteId && createdSubdomain) {
       <div className="flex justify-between pt-10">
         {step !== "basic" && (
           <button onClick={prevStep} className="text-gray-600">
-            ← Back
+            {t("← Back")}
           </button>
         )}
 
@@ -3085,14 +3109,14 @@ if (createdSiteId && createdSubdomain) {
             onClick={nextStep}
             className={`${accent.bg} text-white px-6 py-3 rounded-md`}
           >
-            Next →
+            {t("Next →")}
           </button>
         ) : (
           <button
             onClick={handleCreate}
             className={`${accent.bg} text-white px-6 py-3 rounded-md`}
           >
-            Create website
+            {t("Create website")}
           </button>
         )}
       </div>
@@ -3106,7 +3130,7 @@ if (createdSiteId && createdSubdomain) {
             disabled={savingDraft}
             className="rounded-md border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
           >
-            {savingDraft ? "Saving…" : "💾 Save and finish later"}
+            {savingDraft ? t("Saving…") : t("💾 Save and finish later")}
           </button>
           {draftMessage?.atButton ? (
             <p
@@ -3115,14 +3139,14 @@ if (createdSiteId && createdSubdomain) {
                 draftMessage.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"
               }`}
             >
-              {draftMessage.text}
+              {t(draftMessage.text)}
             </p>
           ) : (
-            <p className="mt-2 text-xs text-gray-500">We&apos;ll email you a link to pick up right here.</p>
+            <p className="mt-2 text-xs text-gray-500">{t("We'll email you a link to pick up right here.")}</p>
           )}
         </div>
       )}
       </div>
-    </>
+    </OwnerLanguageProvider>
   );
 }

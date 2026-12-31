@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import imageCompression from "browser-image-compression";
+import { useT } from "@/components/OwnerLanguage";
 
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
 import {
@@ -107,6 +108,7 @@ export default function GalleryUploader({
   onMessage,
 }: GalleryUploaderProps) {
   const alert = (text: string) => (onMessage ? onMessage(text) : window.alert(text));
+  const t = useT();
   const [uploading, setUploading] = useState(false);
   const [removingIndex, setRemovingIndex] = useState<number | null>(
     null
@@ -321,27 +323,26 @@ export default function GalleryUploader({
         />
 
         <p className="mt-4 text-sm text-gray-600">
-          Images: JPEG, PNG, or WebP, up to 10 MB before
-          compression.
+          {t("Images: JPEG, PNG, or WebP, up to 10 MB before compression.")}
         </p>
 
         <p className="mt-1 text-sm text-gray-600">
-          Videos: MP4 or WebM, up to 6 MB.
+          {t("Videos: MP4 or WebM, up to 6 MB.")}
         </p>
 
         <p className="mt-3 text-xs font-medium text-gray-500">
-          {currentCount} of {MAX_GALLERY_FILES} gallery files used
+          {t("{n} of {max} gallery files used", { n: currentCount, max: MAX_GALLERY_FILES })}
         </p>
 
         {uploading && (
           <p className="mt-3 text-sm font-semibold text-indigo-600">
-            Uploading and processing files...
+            {t("Uploading and processing files...")}
           </p>
         )}
 
         {currentCount >= MAX_GALLERY_FILES && (
           <p className="mt-3 text-sm font-semibold text-amber-600">
-            You have reached the maximum number of gallery files.
+            {t("You have reached the maximum number of gallery files.")}
           </p>
         )}
       </div>
@@ -380,8 +381,7 @@ export default function GalleryUploader({
                 "
               >
                 {removingIndex === index
-                  ? "Removing..."
-                  : "Remove"}
+                  ? t("Removing...") : t("Remove")}
               </button>
             </div>
           ))}

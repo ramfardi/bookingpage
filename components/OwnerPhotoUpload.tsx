@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { supabaseBrowser } from "@/app/lib/supabase-browser";
 import { prepareOwnerPhoto } from "@/app/lib/ownerPhoto";
+import { useT } from "@/components/OwnerLanguage";
 
 /*
  * Optional "photo of you" for the About page (setup + editor).
@@ -20,6 +21,7 @@ export default function OwnerPhotoUpload({
   onChange: (next: { ownerPhoto?: string; ownerName?: string }) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const t = useT();
   const [error, setError] = useState("");
   const [savedKb, setSavedKb] = useState<number | null>(null);
 
@@ -47,11 +49,10 @@ export default function OwnerPhotoUpload({
   return (
     <div className="rounded-xl border bg-gray-50 p-4">
       <p className="text-sm font-medium text-gray-800">
-        Photo of you <span className="font-normal text-gray-500">(optional)</span>
+        {t("Photo of you")} <span className="font-normal text-gray-500">{t("(optional)")}</span>
       </p>
       <p className="mt-1 text-xs text-gray-500">
-        Shown at the top of your About page. Clients book more readily when they can see who they&apos;ll meet.
-        A clear, smiling head-and-shoulders photo works best.
+        {t("Shown at the top of your About page. Clients book more readily when they can see who they'll meet. A clear, smiling head-and-shoulders photo works best.")}
       </p>
 
       <div className="mt-3 flex items-center gap-4">
@@ -72,7 +73,7 @@ export default function OwnerPhotoUpload({
 
         <div className="min-w-0 flex-1 space-y-2">
           <label className="inline-flex cursor-pointer items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            {busy ? "Optimizing…" : photoUrl ? "Change photo" : "Upload photo"}
+            {busy ? t("Optimizing…") : photoUrl ? t("Change photo") : t("Upload photo")}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -91,17 +92,17 @@ export default function OwnerPhotoUpload({
               className="ml-3 text-sm text-red-600 hover:underline"
               onClick={() => onChange({ ownerPhoto: "", ownerName })}
             >
-              Remove
+              {t("Remove")}
             </button>
           )}
-          {savedKb !== null && <p className="text-xs text-emerald-700">Optimized to {savedKb} KB.</p>}
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {savedKb !== null && <p className="text-xs text-emerald-700">{t("Optimized to {n} KB.", { n: savedKb })}</p>}
+          {error && <p className="text-xs text-red-600">{t(error)}</p>}
         </div>
       </div>
 
       <input
         className="mt-3 w-full rounded-md border p-2 text-sm"
-        placeholder="Caption, e.g. Sarah, owner & lead groomer"
+        placeholder={t("Caption, e.g. Sarah, owner & lead groomer")}
         maxLength={80}
         value={ownerName ?? ""}
         onChange={(e) => onChange({ ownerPhoto: photoUrl, ownerName: e.target.value })}

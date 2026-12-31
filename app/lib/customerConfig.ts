@@ -249,6 +249,10 @@ contact?: {
 // app/lib/i18n/languages.ts.
 clientLanguage?: string;
 
+// Pet grooming: the language the GROOMER reads ("fr" | "es"; unset = English):
+// setup and the welcome email, later the editor. app/lib/i18n/owner.ts.
+ownerLanguage?: string;
+
 // Text reminders (app/lib/sms.ts). Off: one-tap texts from the groomer's
 // own phone. On (Pro): automatic reminder text the day before.
 sms?: {

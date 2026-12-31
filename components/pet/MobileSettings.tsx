@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import ZoneSettings from "./ZoneSettings";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import {
@@ -59,6 +60,7 @@ export default function MobileSettings({
   onUpgrade?: () => void;
 }) {
   const m: Mobile = mobile ?? { enabled: false, services: [] };
+  const t = useT();
   const set = (patch: Partial<Mobile>) => onChange({ ...m, ...patch });
 
   // Salon only / mobile only / both (per service: mobile.serviceModes).
@@ -107,27 +109,25 @@ export default function MobileSettings({
   return (
     <div className="rounded-2xl border bg-white p-4 space-y-3">
       <div>
-        <h3 className="font-semibold">Mobile services</h3>
+        <h3 className="font-semibold">{t("Mobile services")}</h3>
         <p className="mt-1 text-sm text-gray-500">
-          For services you do at the client&apos;s home. Clients enter their address (a postal
-          code is enough) when booking and see the travel fee. Your calendar blocks the drive
-          time, and we email you when it&apos;s time to leave.
+          {t("For services you do at the client's home. Clients enter their address (a postal code is enough) when booking and see the travel fee. Your calendar blocks the drive time, and we email you when it's time to leave.")}
         </p>
       </div>
 
       {locked && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          <span>🔒 Mobile grooming is a Pro feature. Your settings are kept, but clients won&apos;t see them on your plan.</span>
+          <span>{t("🔒 Mobile grooming is a Pro feature. Your settings are kept, but clients won't see them on your plan.")}</span>
           {onUpgrade && (
             <button type="button" onClick={onUpgrade} className="font-semibold underline">
-              Upgrade to Pro
+              {t("Upgrade to Pro")}
             </button>
           )}
         </div>
       )}
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-gray-800">Do you ever groom at your clients&apos; homes (mobile grooming)?</legend>
+        <legend className="text-sm font-medium text-gray-800">{t("Do you ever groom at your clients' homes (mobile grooming)?")}</legend>
         {(
           [
             ["salon", "No, clients come to me", "At my salon or home studio. Bookings don't ask for an address, and clients get yours."],
@@ -141,20 +141,19 @@ export default function MobileSettings({
           >
             <input type="radio" name="mobile-where" className="mt-1" checked={where === value} onChange={() => choose(value)} />
             <span>
-              <span className="font-medium text-gray-900">{title}</span>
-              <span className="block text-xs text-gray-500">{hint}</span>
+              <span className="font-medium text-gray-900">{t(title)}</span>
+              <span className="block text-xs text-gray-500">{t(hint)}</span>
             </span>
           </label>
         ))}
-        {where === null && <p className="text-xs text-amber-700">Choose one. You can change it any time in the editor.</p>}
+        {where === null && <p className="text-xs text-amber-700">{t("Choose one. You can change it any time in the editor.")}</p>}
       </fieldset>
 
       {where === "both" && (
         <div className="rounded-xl border border-gray-200 p-3">
-          <p className="text-sm font-medium text-gray-800">Where do you do each service?</p>
+          <p className="text-sm font-medium text-gray-800">{t("Where do you do each service?")}</p>
           <p className="text-xs text-gray-500">
-            Client&apos;s home: the client enters their address and sees the travel fee. Salon: no address asked, and the client&apos;s
-            emails show your salon address (Contact details → Address). Both: the client chooses when booking.
+            {t("Client's home: the client enters their address and sees the travel fee. Salon: no address asked, and the client's emails show your salon address (Contact details → Address). Both: the client chooses when booking.")}
           </p>
           {services.length ? (
             <ul className="mt-2 space-y-1.5">
@@ -175,35 +174,33 @@ export default function MobileSettings({
                         set({ serviceModes: next });
                       }}
                     >
-                      <option value="mobile">🚐 Client&apos;s home</option>
-                      <option value="salon">🏠 My salon</option>
-                      <option value="both">🚐/🏠 Both: client chooses</option>
+                      <option value="mobile">{t("🚐 Client's home")}</option>
+                      <option value="salon">{t("🏠 My salon")}</option>
+                      <option value="both">{t("🚐/🏠 Both: client chooses")}</option>
                     </select>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-gray-500">Add your services first, then choose here.</p>
+            <p className="mt-2 text-xs text-gray-500">{t("Add your services first, then choose here.")}</p>
           )}
-          <p className="mt-2 text-xs text-gray-500">Several services booked together: only the places all of them allow.</p>
+          <p className="mt-2 text-xs text-gray-500">{t("Several services booked together: only the places all of them allow.")}</p>
         </div>
       )}
 
       {m.enabled && (
         <div className="space-y-4">
           <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
-            📍 <strong>Every {where === "both" ? "home-visit " : ""}booking asks for the client&apos;s address</strong> (a postal code or
-            neighbourhood is enough) and shows the travel fee. No such booking goes through without it, so
-            your route, drive times and route optimization always work.
+            {rich(t(where === "both" ? "📍 **Every home-visit booking asks for the client's address** (a postal code or neighbourhood is enough) and shows the travel fee. No such booking goes through without it, so your route, drive times and route optimization always work." : "📍 **Every booking asks for the client's address** (a postal code or neighbourhood is enough) and shows the travel fee. No such booking goes through without it, so your route, drive times and route optimization always work."))}
           </p>
 
           <div>
-            <span className={label}>Where you drive from</span>
+            <span className={label}>{t("Where you drive from")}</span>
             <div className="flex gap-2">
               <input
                 className={input}
-                placeholder="Street address or postal code, city"
+                placeholder={t("Street address or postal code, city")}
                 maxLength={200}
                 value={m.baseAddress ?? ""}
                 onChange={(e) =>
@@ -217,27 +214,27 @@ export default function MobileSettings({
                   disabled={checking || !m.baseAddress?.trim()}
                   className="shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
                 >
-                  {checking ? "Checking…" : "Check"}
+                  {checking ? t("Checking…") : t("Check")}
                 </button>
               )}
             </div>
-            {m.baseLabel && <p className="mt-1 text-xs text-teal-700">Found: {m.baseLabel}</p>}
+            {m.baseLabel && <p className="mt-1 text-xs text-teal-700">{t("Found:")} {m.baseLabel}</p>}
             {checkError && <p className="mt-1 text-xs text-red-600">{checkError}</p>}
             <p className="mt-1 text-xs text-gray-500">
-              Private: clients never see it, only their distance and fee.
+              {t("Private: clients never see it, only their distance and fee.")}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <span className={label}>Distance in</span>
+              <span className={label}>{t("Distance in")}</span>
               <select className={input} value={unit} onChange={(e) => set({ unit: e.target.value as "km" | "mi" })}>
                 <option value="km">km</option>
-                <option value="mi">miles</option>
+                <option value="mi">{t("miles")}</option>
               </select>
             </div>
             <div>
-              <span className={label}>Free within ({unit})</span>
+              <span className={label}>{t("Free within")} ({unit})</span>
               <input
                 className={input}
                 type="number"
@@ -249,7 +246,7 @@ export default function MobileSettings({
               />
             </div>
             <div>
-              <span className={label}>Then per {unit}</span>
+              <span className={label}>{t("Then per")} {unit}</span>
               <div className="flex items-center gap-1">
                 <input
                   className="w-10 shrink-0 rounded-lg border border-gray-300 p-2 text-center text-sm focus:border-teal-600 focus:outline-none"
@@ -270,13 +267,13 @@ export default function MobileSettings({
               </div>
             </div>
             <div>
-              <span className={label}>Max distance ({unit})</span>
+              <span className={label}>{t("Max distance")} ({unit})</span>
               <input
                 className={input}
                 type="number"
                 min={0}
                 step="any"
-                placeholder="No limit"
+                placeholder={t("No limit")}
                 value={m.maxDistance ?? ""}
                 onChange={(e) => set({ maxDistance: numOrUndefined(e.target.value) })}
               />
@@ -284,16 +281,16 @@ export default function MobileSettings({
           </div>
 
           <div>
-            <span className={label}>&ldquo;Time to leave&rdquo; email</span>
+            <span className={label}>{t("“Time to leave” email")}</span>
             <select
               className={input}
               value={m.leaveNoticeMinutes ?? DEFAULT_LEAVE_NOTICE_MINUTES}
               onChange={(e) => set({ leaveNoticeMinutes: Number(e.target.value) })}
             >
-              <option value={0}>When it&apos;s time to leave</option>
+              <option value={0}>{t("When it's time to leave")}</option>
               {LEAVE_NOTICE_OPTIONS.map((n) => (
                 <option key={n} value={n}>
-                  {n} min before I need to leave
+                  {t("{n} min before I need to leave", { n })}
                 </option>
               ))}
             </select>
@@ -309,23 +306,20 @@ export default function MobileSettings({
               onChange={(e) => set({ showOnHomepage: e.target.checked })}
             />
             <span>
-              Show &quot;Where we groom&quot; on my homepage
+              {t("Show \"Where we groom\" on my homepage")}
               <span className="block text-xs text-gray-500">
-                Your areas and days, plus a box where visitors check if you come to them and
-                their travel fee. Your home base is never shown.
+                {t("Your areas and days, plus a box where visitors check if you come to them and their travel fee. Your home base is never shown.")}
               </span>
             </span>
           </label>
 
           {missingBase ? (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              Add where you drive from to work out distances and travel fees. Until then, clients
-              still enter their address, and you agree any travel fee with them.
+              {t("Add where you drive from to work out distances and travel fees. Until then, clients still enter their address, and you agree any travel fee with them.")}
             </p>
           ) : (
             <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
-              Clients will see: <strong>{feeSummary({ mobile: m })}</strong> Distances and drive
-              times are estimates (no live traffic).
+              {t("Clients will see:")} <strong>{feeSummary({ mobile: m })}</strong> {t("Distances and drive times are estimates (no live traffic).")}
             </p>
           )}
         </div>

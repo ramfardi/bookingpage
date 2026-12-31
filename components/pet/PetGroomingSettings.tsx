@@ -10,6 +10,7 @@ import {
   type PetQuoteConfig,
   type RebookReminderConfig,
 } from "@/app/lib/petGrooming";
+import { useT } from "@/components/OwnerLanguage";
 
 /*
  * Pet grooming options, shown in setup and in the website editor for
@@ -46,6 +47,7 @@ export default function PetGroomingSettings({
   clientLanguage?: string;
 }) {
   const rebook = rebookReminder ?? { ...DEFAULT_REBOOK_REMINDER, enabled: false };
+  const t = useT();
   const quote = petQuote ?? { ...DEFAULT_PET_QUOTE, enabled: false };
 
   const baseCurrencies: [string, string][] =
@@ -64,11 +66,9 @@ export default function PetGroomingSettings({
       {/* ---------------- REBOOK REMINDERS ---------------- */}
       <div className="rounded-2xl border bg-white p-4 space-y-3">
         <div>
-          <h3 className="font-semibold">Rebook reminders</h3>
+          <h3 className="font-semibold">{t("Rebook reminders")}</h3>
           <p className="mt-1 text-sm text-gray-500">
-            A week before a pet is due for the next groom, the owner gets an
-            email with a button to book again. Sent automatically after you
-            confirm an appointment.
+            {t("A week before a pet is due for the next groom, the owner gets an email with a button to book again. Sent automatically after you confirm an appointment.")}
           </p>
         </div>
 
@@ -80,12 +80,12 @@ export default function PetGroomingSettings({
               onRebookReminderChange({ ...rebook, enabled: e.target.checked })
             }
           />
-          <span>Send rebook reminders</span>
+          <span>{t("Send rebook reminders")}</span>
         </label>
 
         {rebook.enabled && (
           <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
-            Most pets come back every
+            {t("Most pets come back every")}
             <select
               className="rounded-lg border border-gray-300 p-2 text-sm"
               value={rebook.weeks}
@@ -95,7 +95,7 @@ export default function PetGroomingSettings({
             >
               {REBOOK_WEEK_OPTIONS.map((weeks) => (
                 <option key={weeks} value={weeks}>
-                  {weeks} weeks
+                  {t("{n} weeks", { n: weeks })}
                 </option>
               ))}
             </select>
@@ -106,11 +106,9 @@ export default function PetGroomingSettings({
       {/* ---------------- GROOMING ESTIMATE ---------------- */}
       <div className="rounded-2xl border bg-white p-4 space-y-4">
         <div>
-          <h3 className="font-semibold">Grooming price estimate</h3>
+          <h3 className="font-semibold">{t("Grooming price estimate")}</h3>
           <p className="mt-1 text-sm text-gray-500">
-            Adds a &quot;Get a price estimate&quot; button to your website.
-            Owners pick their dog&apos;s size, service, coat condition and
-            add-ons, see an estimated price and send you the request.
+            {t("Adds a \"Get a price estimate\" button to your website. Owners pick their dog's size, service, coat condition and add-ons, see an estimated price and send you the request.")}
           </p>
         </div>
 
@@ -120,7 +118,7 @@ export default function PetGroomingSettings({
             checked={quote.enabled}
             onChange={(e) => setQuote({ enabled: e.target.checked })}
           />
-          <span>Show the price estimate on my website</span>
+          <span>{t("Show the price estimate on my website")}</span>
         </label>
 
         {quote.enabled && (
@@ -128,14 +126,14 @@ export default function PetGroomingSettings({
             {/* Sizes */}
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-gray-800">
-                Full-groom price by size
+                {t("Full-groom price by size")}
               </legend>
               {quote.sizes.map((size, i) => (
                 <div key={size.id} className="flex items-center gap-2">
                   <input
                     className={input}
                     value={size.label}
-                    placeholder="Size"
+                    placeholder={t("Size")}
                     onChange={(e) =>
                       setQuote({
                         sizes: quote.sizes.map((s, j) =>
@@ -167,7 +165,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove size"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
               ))}
@@ -178,26 +176,26 @@ export default function PetGroomingSettings({
                   setQuote({
                     sizes: [
                       ...quote.sizes,
-                      { id: newOptionId(), label: "New size", price: 0 },
+                      { id: newOptionId(), label: t("New size"), price: 0 },
                     ],
                   })
                 }
               >
-                + Add size
+                {t("+ Add size")}
               </button>
             </fieldset>
 
             {/* Services */}
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-gray-800">
-                Services (% of the full-groom price)
+                {t("Services (% of the full-groom price)")}
               </legend>
               {quote.services.map((service, i) => (
                 <div key={service.id} className="flex items-center gap-2">
                   <input
                     className={input}
                     value={service.name}
-                    placeholder="Service"
+                    placeholder={t("Service")}
                     onChange={(e) =>
                       setQuote({
                         services: quote.services.map((s, j) =>
@@ -233,7 +231,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove service"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
               ))}
@@ -244,26 +242,26 @@ export default function PetGroomingSettings({
                   setQuote({
                     services: [
                       ...quote.services,
-                      { id: newOptionId(), name: "New service", percent: 100 },
+                      { id: newOptionId(), name: t("New service"), percent: 100 },
                     ],
                   })
                 }
               >
-                + Add service
+                {t("+ Add service")}
               </button>
             </fieldset>
 
             {/* Coat */}
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-gray-800">
-                Coat condition (extra charge)
+                {t("Coat condition (extra charge)")}
               </legend>
               {quote.coats.map((coat, i) => (
                 <div key={coat.id} className="flex items-center gap-2">
                   <input
                     className={input}
                     value={coat.label}
-                    placeholder="Coat condition"
+                    placeholder={t("Coat condition")}
                     onChange={(e) =>
                       setQuote({
                         coats: quote.coats.map((c, j) =>
@@ -295,7 +293,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove coat condition"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
               ))}
@@ -306,24 +304,24 @@ export default function PetGroomingSettings({
                   setQuote({
                     coats: [
                       ...quote.coats,
-                      { id: newOptionId(), label: "New condition", surcharge: 0 },
+                      { id: newOptionId(), label: t("New condition"), surcharge: 0 },
                     ],
                   })
                 }
               >
-                + Add coat condition
+                {t("+ Add coat condition")}
               </button>
             </fieldset>
 
             {/* Add-ons */}
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-gray-800">Add-ons</legend>
+              <legend className="text-sm font-medium text-gray-800">{t("Add-ons")}</legend>
               {quote.addons.map((addon, i) => (
                 <div key={addon.id} className="flex items-center gap-2">
                   <input
                     className={input}
                     value={addon.label}
-                    placeholder="Add-on"
+                    placeholder={t("Add-on")}
                     onChange={(e) =>
                       setQuote({
                         addons: quote.addons.map((a, j) =>
@@ -354,7 +352,7 @@ export default function PetGroomingSettings({
                     }
                     aria-label="Remove add-on"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </div>
               ))}
@@ -365,17 +363,17 @@ export default function PetGroomingSettings({
                   setQuote({
                     addons: [
                       ...quote.addons,
-                      { id: newOptionId(), label: "New add-on", price: 0 },
+                      { id: newOptionId(), label: t("New add-on"), price: 0 },
                     ],
                   })
                 }
               >
-                + Add add-on
+                {t("+ Add add-on")}
               </button>
             </fieldset>
 
             <label className="flex items-center gap-2 text-sm text-gray-700">
-              Currency
+              {t("Currency")}
               <select
                 className="rounded-lg border border-gray-300 p-2 text-sm"
                 value={quote.currency}

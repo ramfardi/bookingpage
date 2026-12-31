@@ -5,6 +5,7 @@ import ProPlusRequestButton from "@/components/billing/ProPlusRequestButton";
 import { useState } from "react";
 
 import { FREE_BOOKINGS, PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 /*
  * Shown right after setup creates a website. Two actions only: visit
@@ -27,6 +28,7 @@ export default function SiteReady({
   proPlus?: { siteId: string; editToken: string } | null; // came from the Pro Plus card
 }) {
   const [copied, setCopied] = useState(false);
+  const t = useT();
   const host = publicUrl.replace(/^https?:\/\//, "");
   const accent = pet
     ? { solid: "bg-teal-700 hover:bg-teal-800", text: "text-teal-700", soft: "bg-teal-50 text-teal-900 border-teal-200", ring: "ring-teal-100" }
@@ -69,19 +71,18 @@ export default function SiteReady({
               <span className={`text-3xl ${accent.text}`} aria-hidden="true">✓</span>
             )}
           </div>
-          <p className={`mt-5 text-sm font-semibold uppercase tracking-widest ${accent.text}`}>You&apos;re live</p>
+          <p className={`mt-5 text-sm font-semibold uppercase tracking-widest ${accent.text}`}>{t("You're live")}</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-            {businessName ? `${businessName} is ready for bookings` : "Your website is ready for bookings"}
+            {businessName ? t("{name} is ready for bookings", { name: businessName }) : t("Your website is ready for bookings")}
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-gray-600">
-            Clients can now see your services, pick an open time and request an appointment. You&apos;ll get
-            an email for every request, and confirm it with one tap.
+            {t("Clients can now see your services, pick an open time and request an appointment. You'll get an email for every request, and confirm it with one tap.")}
           </p>
 
           {/* Public address (safe to share) */}
           <div className="mx-auto mt-6 flex max-w-md items-center justify-between gap-2 rounded-xl border bg-white px-4 py-2.5 text-left">
             <div className="min-w-0">
-              <p className="text-xs text-gray-500">Your web address</p>
+              <p className="text-xs text-gray-500">{t("Your web address")}</p>
               <p className="truncate font-semibold text-gray-900">{host}</p>
             </div>
             <button
@@ -89,7 +90,7 @@ export default function SiteReady({
               onClick={copy}
               className="shrink-0 rounded-lg border px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
             >
-              {copied ? "Copied ✓" : "Copy"}
+              {copied ? t("Copied ✓") : t("Copy")}
             </button>
           </div>
 
@@ -101,13 +102,13 @@ export default function SiteReady({
               rel="noreferrer"
               className={`rounded-xl px-6 py-3.5 text-center font-semibold text-white shadow transition ${accent.solid}`}
             >
-              Visit website
+              {t("Visit website")}
             </a>
             <a
               href={editUrl}
               className="rounded-xl border-2 border-gray-900 px-6 py-3.5 text-center font-semibold text-gray-900 transition hover:bg-gray-900 hover:text-white"
             >
-              Edit website
+              {t("Edit website")}
             </a>
           </div>
         </div>
@@ -119,11 +120,9 @@ export default function SiteReady({
               ✉️
             </span>
             <div className="text-sm text-gray-700">
-              <p className="font-semibold text-gray-900">Check your inbox</p>
+              <p className="font-semibold text-gray-900">{t("Check your inbox")}</p>
               <p className="mt-1">
-                We sent a welcome email to <strong>{ownerEmail || "your email"}</strong>. Keep it: its{" "}
-                <strong>Edit my website</strong> button is your private way back into your editor. Booking requests
-                come from <strong>booking@simplebookme.com</strong>, so add it to your contacts.
+                {rich(t("We sent a welcome email to **{email}**. Keep it: its **Edit my website** button is your private way back into your editor. Booking requests come from **booking@simplebookme.com**, so add it to your contacts.", { email: ownerEmail || t("your email") }))}
               </p>
             </div>
           </div>
@@ -131,11 +130,9 @@ export default function SiteReady({
           {/* Trial (pet grooming) */}
           {pet && (
             <div className={`rounded-2xl border p-5 text-sm ${accent.soft}`}>
-              <p className="font-semibold">Your first {FREE_BOOKINGS} grooms are free</p>
+              <p className="font-semibold">{t("Your first {n} grooms are free", { n: FREE_BOOKINGS })}</p>
               <p className="mt-1">
-                Every feature is included: client profiles, mobile grooming with travel fees, your route map and
-                more, for your first {FREE_BOOKINGS} bookings or {TRIAL_DAYS} days, whichever comes first. No card needed. After that, plans start at {formatPlanPrice(PET_PLANS.basic)}/month (Pro{" "}
-                {formatPlanPrice(PET_PLANS.pro)}). Choose one anytime from <strong>Subscription</strong> in your editor.
+                {rich(t("Every feature is included: client profiles, mobile grooming with travel fees, your route map and more, for your first {n} bookings or {days} days, whichever comes first. No card needed. After that, plans start at {basic}/month (Pro {pro}). Choose one anytime from **Subscription** in your editor.", { n: FREE_BOOKINGS, days: TRIAL_DAYS, basic: formatPlanPrice(PET_PLANS.basic), pro: formatPlanPrice(PET_PLANS.pro) }))}
               </p>
             </div>
           )}
@@ -144,11 +141,10 @@ export default function SiteReady({
           {pet && proPlus && (
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-sm text-indigo-950">
               <p className="flex items-center gap-2 font-semibold">
-                <CanadaFlag className="h-2.5 w-5 rounded-[2px] ring-1 ring-indigo-200" /> Want automatic text reminders? Activate Pro Plus
+                <CanadaFlag className="h-2.5 w-5 rounded-[2px] ring-1 ring-indigo-200" /> {t("Want automatic text reminders? Activate Pro Plus")}
               </p>
               <p className="mt-1">
-                Clients who tick &quot;Text me a reminder&quot; get a text the day before their groom, sent for you. For grooming
-                businesses in Canada. Tap the button and we&apos;ll switch it on for you.
+                {t("Clients who tick \"Text me a reminder\" get a text the day before their groom, sent for you. For grooming businesses in Canada. Tap the button and we'll switch it on for you.")}
               </p>
               <ProPlusRequestButton siteId={proPlus.siteId} editToken={proPlus.editToken} className="mt-3 max-w-xs" />
             </div>
@@ -156,7 +152,7 @@ export default function SiteReady({
 
           {/* Next steps */}
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Your next steps</h2>
+            <h2 className="text-lg font-bold text-gray-900">{t("Your next steps")}</h2>
             <ol className="mt-4 space-y-4">
               {nextSteps.map(([title, body], i) => (
                 <li key={title} className="flex gap-4">
@@ -166,8 +162,8 @@ export default function SiteReady({
                     {i + 1}
                   </span>
                   <div>
-                    <p className="font-semibold text-gray-900">{title}</p>
-                    <p className="text-sm text-gray-600">{body}</p>
+                    <p className="font-semibold text-gray-900">{t(title)}</p>
+                    <p className="text-sm text-gray-600">{t(body)}</p>
                   </div>
                 </li>
               ))}
@@ -185,18 +181,18 @@ export default function SiteReady({
                 <p className="text-xl" aria-hidden="true">
                   {icon}
                 </p>
-                <p className="mt-1 font-semibold text-gray-900">{title}</p>
-                <p className="mt-0.5 text-gray-600">{body}</p>
+                <p className="mt-1 font-semibold text-gray-900">{t(title)}</p>
+                <p className="mt-0.5 text-gray-600">{t(body)}</p>
               </div>
             ))}
           </div>
 
           <p className="text-center text-sm text-gray-500">
-            Questions? Write to{" "}
+            {t("Questions? Write to")}{" "}
             <a href="mailto:support@simplebookme.com" className={`font-semibold ${accent.text} hover:underline`}>
               support@simplebookme.com
             </a>
-            . We read every message.
+            {t(". We read every message.")}
           </p>
         </div>
       </div>
