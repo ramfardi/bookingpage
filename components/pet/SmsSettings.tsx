@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { PRO_PLUS_TEXTS, proPlusOffered } from "@/app/lib/petPlans";
@@ -28,6 +29,7 @@ export default function SmsSettings({
   proPlusUntil?: string | null; // Pro Plus given as a trial, until then
   onChange: (next: NonNullable<CustomerConfig["sms"]>) => void;
 }) {
+  const t = useT();
   // Nothing to choose until Twilio is set up, and (while Pro Plus isn't
   // offered yet) unless this site already has Pro Plus.
   if (!smsPlatformOn() || (!hasProPlus && !proPlusOffered())) return null;
@@ -56,23 +58,22 @@ export default function SmsSettings({
 
   return (
     <div className="mt-6 rounded-2xl border bg-white p-4">
-      <h3 className="font-medium text-gray-900">Text reminders</h3>
+      <h3 className="font-medium text-gray-900">{t("Text reminders")}</h3>
       {proPlusUntil && (
         <p className="mt-2 rounded-lg bg-indigo-50 p-2 text-sm text-indigo-900">
-          🎁 You have Pro Plus free until {new Date(proPlusUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}.
-          Turn on the automatic reminder below to try it.
+          {t("🎁 You have Pro Plus free until {date}. Turn on the automatic reminder below to try it.", { date: new Date(proPlusUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) })}
         </p>
       )}
       <div className="mt-3 space-y-2">
         {option(
           false,
-          "One-tap texts from my phone",
-          "Use the 💬 Text buttons in Upcoming, Route and Clients. Sent from your own number, free."
+          t("One-tap texts from my phone"),
+          t("Use the 💬 Text buttons in Upcoming, Route and Clients. Sent from your own number, free.")
         )}
         {option(
           true,
-          `Automatic reminder the day before${hasProPlus ? "" : " (Pro Plus)"}`,
-          `We text clients who tick "Text me a reminder" when booking, at the same time as the reminder email. When they reply, we email you and you can answer in 💬 Texts (${PRO_PLUS_TEXTS} texts a month: reminders and your replies; their texts are free). Your 💬 Text buttons keep working.${hasProPlus ? "" : ` ${CHECKOUT_HINT}`}`,
+          t("Automatic reminder the day before") + (hasProPlus ? "" : " (Pro Plus)"),
+          t("We text clients who tick \"Text me a reminder\" when booking, at the same time as the reminder email. When they reply, we email you and you can answer in 💬 Texts ({n} texts a month: reminders and your replies; their texts are free). Your 💬 Text buttons keep working.", { n: PRO_PLUS_TEXTS }) + (hasProPlus ? "" : ` ${t(CHECKOUT_HINT)}`),
           !hasProPlus
         )}
       </div>

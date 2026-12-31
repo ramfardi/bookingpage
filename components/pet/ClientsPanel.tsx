@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerClientFor, ownerLocale, ownerMonthYear, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useCallback, useEffect, useMemo, useState, createContext, useContext } from "react";
 import OwnerVerify from "./OwnerVerify";
@@ -116,24 +118,27 @@ type ClientDetail = {
 const OnlySpecies = createContext<"dog" | "cat" | null>(null);
 
 function Tags({ tags, small = false }: { tags?: ClientTag[]; small?: boolean }) {
+  const t = useT();
   const list = TAG_ORDER.filter((t) => tags?.includes(t));
   if (!list.length) return null;
   return (
     <span className="inline-flex flex-wrap gap-1">
-      {list.map((t) => (
+      {list.map((tag) => (
         <span
-          key={t}
-          title={TAG_INFO[t].help}
-          className={`rounded-full font-semibold ${TAG_INFO[t].cls} ${small ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-0.5 text-xs"}`}
+          key={tag}
+          title={t(TAG_INFO[tag].help)}
+          className={`rounded-full font-semibold ${TAG_INFO[tag].cls} ${small ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-0.5 text-xs"}`}
         >
-          {TAG_INFO[t].emoji} {TAG_INFO[t].label}
+          {TAG_INFO[tag].emoji} {t(TAG_INFO[tag].label)}
         </span>
       ))}
     </span>
   );
 }
 
-const moneyText = (n: number, sym: string) => `${sym}${Math.round(n).toLocaleString("en-US")}`;
+/* The groomer's language for the date and money helpers (set by ClientsPanel on each render). */
+let LANG: OwnerLanguage = "en";
+const moneyText = (n: number, sym: string) => `${sym}${Math.round(n).toLocaleString(ownerLocale(LANG))}`;
 
 const input =
   "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none";
@@ -160,7 +165,7 @@ function formatWhen(iso: string | null, timeZone?: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   try {
-    return d.toLocaleString("en-US", {
+    return d.toLocaleString(ownerLocale(LANG), {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -177,7 +182,7 @@ function formatWhen(iso: string | null, timeZone?: string) {
 function formatDay(iso: string | null, timeZone?: string) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(iso).toLocaleDateString(ownerLocale(LANG), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -212,6 +217,9 @@ export default function ClientsPanel({
   currency?: string;
   onClose: () => void;
 }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
+  LANG = lang;
   const [clients, setClients] = useState<ClientSummary[] | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -297,31 +305,31 @@ export default function ClientsPanel({
 
   return (
     <OnlySpecies.Provider value={onlySpecies}>
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Clients">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Clients")}>
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
         <div className="flex items-center gap-3">
           {selected && (
             <button type="button" className="text-sm font-medium text-teal-700" onClick={() => { setSelected(null); loadList(); }}>
-              ← All clients
+              {t("← All clients")}
             </button>
           )}
-          <h2 className="text-lg font-semibold">{selected ? "Client profile" : "Clients"}</h2>
+          <h2 className="text-lg font-semibold">{selected ? t("Client profile") : t("Clients")}</h2>
         </div>
         <div className="flex items-center gap-2">
           {clients && !needsVerify && (
             <button type="button" onClick={logOut} className="text-sm text-gray-500 hover:text-gray-800">
-              Lock on this device
+              {t("Lock on this device")}
             </button>
           )}
           <button type="button" onClick={onClose} className={secondary}>
-            Close
+            {t("Close")}
           </button>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl p-5">
-          {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
           {needsVerify ? (
             <OwnerVerify siteId={siteId} onVerified={loadList} />
@@ -360,16 +368,14 @@ export default function ClientsPanel({
             <>
               <div className="mb-3 flex flex-wrap justify-end gap-2">
                 <button type="button" className={primary} onClick={() => setAdding(true)}>
-                  + Add client
+                  {t("+ Add client")}
                 </button>
                 <button type="button" className={secondary} onClick={() => setImporting(true)}>
-                  ⬆ Import from CSV
+                  {t("⬆ Import from CSV")}
                 </button>
               </div>
               <p className="mb-4 text-sm text-gray-600">
-                Everyone with a confirmed appointment appears here, plus clients you add or import. Click a
-                client to add notes about them and their pets, mark visits done or no-show, or remove them.
-                Only you can see this.
+                {t("Everyone with a confirmed appointment appears here, plus clients you add or import. Click a client to add notes about them and their pets, mark visits done or no-show, or remove them. Only you can see this.")}
               </p>
 
               {/* Filter by tag */}
@@ -380,35 +386,34 @@ export default function ClientsPanel({
                     onClick={() => setTagFilter(null)}
                     className={`rounded-full border px-3 py-1 text-xs font-semibold ${tagFilter ? "border-gray-300 bg-white text-gray-700" : "border-teal-700 bg-teal-700 text-white"}`}
                   >
-                    All ({clients.length})
+                    {t("All")} ({clients.length})
                   </button>
-                  {TAG_ORDER.filter((t) => tagCounts.get(t)).map((t) => (
+                  {TAG_ORDER.filter((tag) => tagCounts.get(tag)).map((tag) => (
                     <button
-                      key={t}
+                      key={tag}
                       type="button"
-                      title={TAG_INFO[t].help}
-                      onClick={() => setTagFilter(tagFilter === t ? null : t)}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${tagFilter === t ? "border-teal-700 bg-teal-700 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}
+                      title={t(TAG_INFO[tag].help)}
+                      onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${tagFilter === tag ? "border-teal-700 bg-teal-700 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}
                     >
-                      {TAG_INFO[t].emoji} {TAG_INFO[t].label} ({tagCounts.get(t)})
+                      {TAG_INFO[tag].emoji} {t(TAG_INFO[tag].label)} ({tagCounts.get(tag)})
                     </button>
                   ))}
                 </div>
               )}
               <input
                 className={`${input} mb-4`}
-                placeholder="Search by name, email, phone or pet"
+                placeholder={t("Search by name, email, phone or pet")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
 
-              {!clients && !error && <p className="text-sm text-gray-500">Loading clients…</p>}
+              {!clients && !error && <p className="text-sm text-gray-500">{t("Loading clients…")}</p>}
 
               {clients && filtered.length === 0 && (
                 <p className="rounded-xl border bg-white p-6 text-center text-sm text-gray-500">
                   {clients.length === 0
-                    ? "No clients yet. They'll appear here after you confirm their first appointment."
-                    : "No clients match your search."}
+                    ? t("No clients yet. They'll appear here after you confirm their first appointment.") : t("No clients match your search.")}
                 </p>
               )}
 
@@ -422,22 +427,22 @@ export default function ClientsPanel({
                     >
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 font-semibold text-gray-900">
-                          {c.name || (hasRealEmail(c.email) ? c.email : c.phone || "No email")}
+                          {c.name || (hasRealEmail(c.email) ? c.email : c.phone || t("No email"))}
                           <Tags tags={c.tags} small />
                         </p>
                         <p className="truncate text-sm text-gray-500">
-                          {c.name ? (hasRealEmail(c.email) ? c.email : c.phone ? `${c.phone} · no email` : "No email") : ""}
+                          {c.name ? (hasRealEmail(c.email) ? c.email : c.phone ? `${c.phone} · ${t("no email")}` : t("No email")) : ""}
                           {c.pets.length > 0 && `${c.name ? " · " : ""}🐾 ${c.pets.join(", ")}`}
                         </p>
                       </div>
                       <div className="text-right text-xs text-gray-500">
                         <p>
-                          {c.visits} visit{c.visits === 1 ? "" : "s"}
-                          {c.noShows > 0 && <span className="text-red-600"> · {c.noShows} no-show</span>}
+                          {t(c.visits === 1 ? "1 visit" : "{n} visits", { n: c.visits })}
+                          {c.noShows > 0 && <span className="text-red-600"> · {t(c.noShows === 1 ? "1 no-show" : "{n} no-shows", { n: c.noShows })}</span>}
                         </p>
-                        {(c.spent ?? 0) > 0 && <p className="font-medium text-gray-700">{moneyText(c.spent ?? 0, currency)} spent</p>}
-                        <p>Last: {formatDay(c.lastVisit, timeZone)}</p>
-                        {c.nextVisit && <p className="font-medium text-teal-700">Next: {formatDay(c.nextVisit, timeZone)}</p>}
+                        {(c.spent ?? 0) > 0 && <p className="font-medium text-gray-700">{t("{amount} spent", { amount: moneyText(c.spent ?? 0, currency) })}</p>}
+                        <p>{t("Last:")} {formatDay(c.lastVisit, timeZone)}</p>
+                        {c.nextVisit && <p className="font-medium text-teal-700">{t("Next:")} {formatDay(c.nextVisit, timeZone)}</p>}
                       </div>
                     </button>
                   </li>
@@ -475,6 +480,7 @@ function ClientProfile({
   currency: string;
   onRemoved: () => void;
 }) {
+  const t = useT();
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState({ name: "", phone: "", notes: "" });
@@ -485,7 +491,7 @@ function ClientProfile({
   const [removing, setRemoving] = useState(false);
 
   async function removeThisClient() {
-    if (!confirm("Remove this client from your list? Their past visits stay in your reports, and they come back automatically if they book again.")) return;
+    if (!confirm(t("Remove this client from your list? Their past visits stay in your reports, and they come back automatically if they book again."))) return;
     setRemoving(true);
     setRemoveError("");
     try {
@@ -524,7 +530,7 @@ function ClientProfile({
   }
 
   if (error) return <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>;
-  if (!client) return <p className="text-sm text-gray-500">Loading…</p>;
+  if (!client) return <p className="text-sm text-gray-500">{t("Loading…")}</p>;
 
   const now = Date.now();
   const past = client.visits.filter((v) => new Date(v.appointmentAt).getTime() <= now);
@@ -539,21 +545,21 @@ function ClientProfile({
           <Tags tags={s.tags} />
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div>
-              <dt className="text-xs text-gray-500">Visits</dt>
+              <dt className="text-xs text-gray-500">{t("Visits")}</dt>
               <dd className="text-lg font-bold text-gray-900">{s.visits}</dd>
             </div>
             <div>
-              <dt className="text-xs text-gray-500">Client for</dt>
-              <dd className="text-lg font-bold text-gray-900">{s.firstVisit ? clientFor(s.firstVisit) : "New"}</dd>
-              {s.firstVisit && <dd className="text-xs text-gray-500">since {monthYear(s.firstVisit)}</dd>}
+              <dt className="text-xs text-gray-500">{t("Client for")}</dt>
+              <dd className="text-lg font-bold text-gray-900">{s.firstVisit ? ownerClientFor(s.firstVisit, LANG) : t("New")}</dd>
+              {s.firstVisit && <dd className="text-xs text-gray-500">{t("since {date}", { date: ownerMonthYear(s.firstVisit, LANG) })}</dd>}
             </div>
             <div>
-              <dt className="text-xs text-gray-500">Spent</dt>
+              <dt className="text-xs text-gray-500">{t("Spent")}</dt>
               <dd className="text-lg font-bold text-gray-900">{moneyText(s.spent, currency)}</dd>
-              <dd className="text-xs text-gray-500">invoices, or listed prices</dd>
+              <dd className="text-xs text-gray-500">{t("invoices, or listed prices")}</dd>
             </div>
             <div>
-              <dt className="text-xs text-gray-500">No-shows · cancelled</dt>
+              <dt className="text-xs text-gray-500">{t("No-shows · cancelled")}</dt>
               <dd className={`text-lg font-bold ${s.noShows ? "text-red-600" : "text-gray-900"}`}>
                 {s.noShows} · {s.cancellations}
               </dd>
@@ -566,11 +572,11 @@ function ClientProfile({
       <section className="rounded-2xl border bg-white p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className={label}>Name</label>
+            <label className={label}>{t("Name")}</label>
             <input className={input} value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
           </div>
           <div>
-            <label className={label}>Phone</label>
+            <label className={label}>{t("Phone")}</label>
             <input className={input} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
             <TextButtons
               phone={cleanPhone(profile.phone)}
@@ -581,21 +587,21 @@ function ClientProfile({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className={label}>Email</label>
+            <label className={label}>{t("Email")}</label>
             {hasRealEmail(client.email) ? (
               <a className="text-sm font-medium text-teal-700 underline" href={`mailto:${client.email}`}>
                 {client.email}
               </a>
             ) : (
-              <p className="text-sm text-gray-500">No email yet (imported by phone). Merged automatically when they book.</p>
+              <p className="text-sm text-gray-500">{t("No email yet (imported by phone). Merged automatically when they book.")}</p>
             )}
           </div>
           <div className="sm:col-span-2">
-            <label className={label}>Notes about this client</label>
+            <label className={label}>{t("Notes about this client")}</label>
             <textarea
               className={input}
               rows={3}
-              placeholder="e.g. Prefers early mornings, gate code 1234, pays by e-transfer"
+              placeholder={t("e.g. Prefers early mornings, gate code 1234, pays by e-transfer")}
               value={profile.notes}
               onChange={(e) => setProfile({ ...profile, notes: e.target.value })}
             />
@@ -603,19 +609,19 @@ function ClientProfile({
         </div>
         <div className="mt-3 flex items-center gap-3">
           <button type="button" className={primary} onClick={saveProfile} disabled={savingProfile}>
-            {savingProfile ? "Saving…" : "Save client"}
+            {savingProfile ? t("Saving…") : t("Save client")}
           </button>
-          {savedAt && <span className="text-xs text-gray-500">Saved {savedAt}</span>}
+          {savedAt && <span className="text-xs text-gray-500">{t("Saved")} {savedAt}</span>}
         </div>
       </section>
 
       {/* ---------------- pets ---------------- */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-base font-semibold">Pets</h3>
+          <h3 className="text-base font-semibold">{t("Pets")}</h3>
           {!addingPet && (
             <button type="button" className="text-sm font-semibold text-teal-700" onClick={() => setAddingPet(true)}>
-              + Add pet
+              {t("+ Add pet")}
             </button>
           )}
         </div>
@@ -634,7 +640,7 @@ function ClientProfile({
             />
           )}
           {client.pets.length === 0 && !addingPet && (
-            <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">No pets saved yet.</p>
+            <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">{t("No pets saved yet.")}</p>
           )}
         </div>
       </section>
@@ -642,7 +648,7 @@ function ClientProfile({
       {/* ---------------- visits ---------------- */}
       {upcoming.length > 0 && (
         <section>
-          <h3 className="mb-3 text-base font-semibold">Upcoming</h3>
+          <h3 className="mb-3 text-base font-semibold">{t("Upcoming")}</h3>
           <div className="space-y-2">
             {upcoming.map((v) => (
               <VisitRow
@@ -664,9 +670,9 @@ function ClientProfile({
       )}
 
       <section>
-        <h3 className="mb-3 text-base font-semibold">Visit history</h3>
+        <h3 className="mb-3 text-base font-semibold">{t("Visit history")}</h3>
         {past.length === 0 ? (
-          <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">No past visits yet.</p>
+          <p className="rounded-xl border bg-white p-4 text-sm text-gray-500">{t("No past visits yet.")}</p>
         ) : (
           <div className="space-y-2">
             {past.map((v) => (
@@ -678,16 +684,16 @@ function ClientProfile({
 
       {client.cancelled && client.cancelled.length > 0 && (
         <section>
-          <h3 className="mb-3 text-base font-semibold">Cancelled</h3>
+          <h3 className="mb-3 text-base font-semibold">{t("Cancelled")}</h3>
           <ul className="space-y-2">
             {client.cancelled.map((c) => (
               <li key={c.event_uid} className="rounded-xl border bg-white p-3 text-sm">
                 <p className="font-medium text-gray-700">
-                  <span className="line-through">{c.service || "Appointment"}</span>
+                  <span className="line-through">{c.service || t("Appointment")}</span>
                   {c.pet_name && <span className="text-gray-500"> · 🐾 {c.pet_name}</span>}
                 </p>
                 <p className="text-gray-500">
-                  {formatWhen(c.appointment_at, timeZone)} · cancelled {c.cancelled_by === "client" ? "at the client's request" : "by you"}
+                  {formatWhen(c.appointment_at, timeZone)} · {c.cancelled_by === "client" ? t("cancelled at the client's request") : t("cancelled by you")}
                   {c.reason ? ` · “${c.reason}”` : ""}
                 </p>
               </li>
@@ -697,10 +703,9 @@ function ClientProfile({
       )}
 
       <section className="rounded-2xl border border-red-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-gray-900">Remove client</h3>
+        <h3 className="text-sm font-semibold text-gray-900">{t("Remove client")}</h3>
         <p className="mt-1 text-sm text-gray-600">
-          Hides them from your client list. Their past visits stay in your reports, and they come back automatically if
-          they book again.
+          {t("Hides them from your client list. Their past visits stay in your reports, and they come back automatically if they book again.")}
         </p>
         {removeError && <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{removeError}</p>}
         <button
@@ -709,7 +714,7 @@ function ClientProfile({
           disabled={removing}
           className="mt-3 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
         >
-          {removing ? "Removing…" : "Remove client"}
+          {removing ? t("Removing…") : t("Remove client")}
         </button>
       </section>
     </div>
@@ -721,6 +726,7 @@ function ClientProfile({
 ===================================================== */
 
 function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void; onAdded: (email: string) => void }) {
+  const t = useT();
   const only = useContext(OnlySpecies);
   const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "", petName: "", petSpecies: "", petBreed: "" });
   const [busy, setBusy] = useState(false);
@@ -730,8 +736,8 @@ function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void;
 
   async function save() {
     setError("");
-    if (!form.name.trim()) return setError("Please enter the client's name.");
-    if (!form.email.trim() && !form.phone.trim()) return setError("Add an email or a phone number.");
+    if (!form.name.trim()) return setError(t("Please enter the client's name."));
+    if (!form.email.trim() && !form.phone.trim()) return setError(t("Add an email or a phone number."));
     setBusy(true);
     try {
       const res = await api("POST", "", {
@@ -751,57 +757,57 @@ function AddClient({ api, onCancel, onAdded }: { api: Api; onCancel: () => void;
 
   return (
     <section className="rounded-2xl border-2 border-teal-600 bg-white p-5">
-      <h3 className="text-base font-semibold">Add a client</h3>
+      <h3 className="text-base font-semibold">{t("Add a client")}</h3>
       <p className="mt-1 text-sm text-gray-600">
-        For clients who book by phone or text. When they book online with the same email, it all joins up.
+        {t("For clients who book by phone or text. When they book online with the same email, it all joins up.")}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div>
-          <label className={label}>Name *</label>
+          <label className={label}>{t("Name *")}</label>
           <input className={input} value={form.name} onChange={set("name")} placeholder="Priya Sandhu" />
         </div>
         <div>
-          <label className={label}>Phone</label>
+          <label className={label}>{t("Phone")}</label>
           <input className={input} value={form.phone} onChange={set("phone")} placeholder="604-555-0156" />
         </div>
         <div className="sm:col-span-2">
-          <label className={label}>Email</label>
+          <label className={label}>{t("Email")}</label>
           <input className={input} type="email" value={form.email} onChange={set("email")} placeholder="priya@example.com" />
-          <p className="mt-1 text-xs text-gray-500">Email or phone is required. Email lets them get reminders and invoices.</p>
+          <p className="mt-1 text-xs text-gray-500">{t("Email or phone is required. Email lets them get reminders and invoices.")}</p>
         </div>
         <div>
-          <label className={label}>Pet name</label>
+          <label className={label}>{t("Pet name")}</label>
           <input className={input} value={form.petName} onChange={set("petName")} placeholder="Bella" />
         </div>
         <div className="grid grid-cols-2 gap-2">
           {!only && (
             <div>
-              <label className={label}>Type</label>
+              <label className={label}>{t("Type")}</label>
               <select className={input} value={form.petSpecies} onChange={set("petSpecies")}>
-                <option value="">Not set</option>
-                <option value="dog">Dog</option>
-                <option value="cat">Cat</option>
-                <option value="other">Other</option>
+                <option value="">{t("Not set")}</option>
+                <option value="dog">{t("Dog")}</option>
+                <option value="cat">{t("Cat")}</option>
+                <option value="other">{t("Other")}</option>
               </select>
             </div>
           )}
           <div>
-            <label className={label}>Breed</label>
+            <label className={label}>{t("Breed")}</label>
             <input className={input} value={form.petBreed} onChange={set("petBreed")} placeholder="Goldendoodle" />
           </div>
         </div>
         <div className="sm:col-span-2">
-          <label className={label}>Notes</label>
+          <label className={label}>{t("Notes")}</label>
           <textarea className={input} rows={2} value={form.notes} onChange={set("notes")} placeholder="e.g. Gate code 2468, prefers mornings" />
         </div>
       </div>
       {error && <p className="mt-3 rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
       <div className="mt-4 flex gap-2">
         <button type="button" className={primary} onClick={save} disabled={busy}>
-          {busy ? "Adding…" : "Add client"}
+          {busy ? t("Adding…") : t("Add client")}
         </button>
         <button type="button" className={secondary} onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </section>
@@ -827,6 +833,7 @@ function PetCard({
   onCancel?: () => void;
   startEditing?: boolean;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(startEditing);
   // Vaccination records (an older single date shows as one record).
   const [form, setForm] = useState<Pet>({ ...pet, vaccines: petVaccines(pet) });
@@ -839,7 +846,7 @@ function PetCard({
 
   async function save() {
     if (!form.name.trim()) {
-      setError("Please enter the pet's name.");
+      setError(t("Please enter the pet's name."));
       return;
     }
     setBusy(true);
@@ -857,7 +864,7 @@ function PetCard({
   }
 
   async function remove() {
-    if (!pet.id || !confirm(`Remove ${pet.name} from this client?`)) return;
+    if (!pet.id || !confirm(t("Remove {name} from this client?", { name: pet.name }))) return;
     setBusy(true);
     try {
       await api("POST", "", { action: "deletePet", id: pet.id });
@@ -872,12 +879,12 @@ function PetCard({
 
   if (!editing) {
     const facts: [string, string | null][] = [
-      ["Breed", pet.breed],
-      ["Size", pet.size],
-      ["Coat", pet.coat],
-      ["Temperament", pet.temperament],
-      ["Allergies / health", pet.allergies],
-      ["Preferred cut", pet.preferred_cut],
+      [t("Breed"), pet.breed],
+      [t("Size"), pet.size],
+      [t("Coat"), pet.coat],
+      [t("Temperament"), pet.temperament],
+      [t("Allergies / health"), pet.allergies],
+      [t("Preferred cut"), pet.preferred_cut],
     ];
     return (
       <div className="rounded-xl border bg-white p-4">
@@ -888,12 +895,12 @@ function PetCard({
             </p>
             {pet.profileUrl && (
               <a href={pet.profileUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-block text-xs font-semibold text-indigo-700 hover:underline">
-                Full profile (shared with the owner) ↗
+                {t("Full profile (shared with the owner) ↗")}
               </a>
             )}
             {pet.owner_updated_at && (
               <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                Owner updated {new Date(pet.owner_updated_at).toLocaleDateString()}
+                {t("Owner updated")} {new Date(pet.owner_updated_at).toLocaleDateString(ownerLocale(LANG))}
               </span>
             )}
             {records.length > 0 && (
@@ -907,7 +914,7 @@ function PetCard({
                         state === "expired" ? "bg-red-100 text-red-800" : state === "soon" ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600"
                       }`}
                     >
-                      💉 {v.name.replace(/ (.*)$/, "")} {state === "expired" ? "expired" : "until"} {shortDate(v.expires)}
+                      💉 {v.name.replace(/ (.*)$/, "")} {state === "expired" ? t("expired") : t("until")} {shortDate(v.expires)}
                     </li>
                   );
                 })}
@@ -915,7 +922,7 @@ function PetCard({
             )}
           </div>
           <button type="button" className="text-sm font-semibold text-teal-700" onClick={() => setEditing(true)}>
-            Edit
+            {t("Edit")}
           </button>
         </div>
         <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -936,8 +943,8 @@ function PetCard({
 
   const field = (key: keyof Pet, title: string, placeholder = "") => (
     <div>
-      <label className={label}>{title}</label>
-      <input className={input} placeholder={placeholder} value={(form[key] as string) ?? ""} onChange={set(key)} />
+      <label className={label}>{t(title)}</label>
+      <input className={input} placeholder={t(placeholder)} value={(form[key] as string) ?? ""} onChange={set(key)} />
     </div>
   );
 
@@ -947,16 +954,16 @@ function PetCard({
         {field("name", "Name *", "Bella")}
         {!only && (
           <div>
-            <label className={label}>Type</label>
+            <label className={label}>{t("Type")}</label>
             <select
               className={input}
               value={form.species ?? ""}
               onChange={(e) => setForm({ ...form, species: e.target.value || null })}
             >
-              <option value="">Not set</option>
-              <option value="dog">Dog</option>
-              <option value="cat">Cat</option>
-              <option value="other">Other</option>
+              <option value="">{t("Not set")}</option>
+              <option value="dog">{t("Dog")}</option>
+              <option value="cat">{t("Cat")}</option>
+              <option value="other">{t("Other")}</option>
             </select>
           </div>
         )}
@@ -967,7 +974,7 @@ function PetCard({
         {field("allergies", "Allergies / health", "Oatmeal shampoo only")}
         {field("preferred_cut", "Preferred cut", "Teddy bear, #7 blade body")}
         <div className="sm:col-span-2">
-          <label className={label}>Vaccinations (name and expiry date)</label>
+          <label className={label}>{t("Vaccinations (name and expiry date)")}</label>
           <div className="space-y-2">
             {(form.vaccines ?? []).map((v, i) => (
               <div key={i} className="flex items-center gap-2">
@@ -981,17 +988,17 @@ function PetCard({
                 <input
                   type="date"
                   className={`${input.replace("w-full ", "")} w-40 shrink-0`}
-                  aria-label="Expires"
+                  aria-label={t("Expires")}
                   value={v.expires}
                   onChange={(e) => setForm({ ...form, vaccines: (form.vaccines ?? []).map((x, j) => (j === i ? { ...x, expires: e.target.value } : x)) })}
                 />
                 <button
                   type="button"
-                  aria-label="Remove vaccine"
+                  aria-label={t("Remove vaccine")}
                   className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => setForm({ ...form, vaccines: (form.vaccines ?? []).filter((_, j) => j !== i) })}
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               </div>
             ))}
@@ -1013,7 +1020,7 @@ function PetCard({
                 className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                 onClick={() => setForm({ ...form, vaccines: [...(form.vaccines ?? []), { name: "", expires: "" }] })}
               >
-                + Other
+                {t("+ Other")}
               </button>
             </div>
             <datalist id="vaccine-names">
@@ -1024,14 +1031,14 @@ function PetCard({
           </div>
         </div>
         <div className="sm:col-span-2">
-          <label className={label}>Notes</label>
+          <label className={label}>{t("Notes")}</label>
           <textarea className={input} rows={2} value={form.notes ?? ""} onChange={set("notes")} />
         </div>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-600">{t(error)}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" className={primary} onClick={save} disabled={busy}>
-          {busy ? "Saving…" : "Save pet"}
+          {busy ? t("Saving…") : t("Save pet")}
         </button>
         <button
           type="button"
@@ -1042,11 +1049,11 @@ function PetCard({
             onCancel?.();
           }}
         >
-          Cancel
+          {t("Cancel")}
         </button>
         {pet.id && (
           <button type="button" className="ml-auto text-sm text-red-600" onClick={remove} disabled={busy}>
-            Remove pet
+            {t("Remove pet")}
           </button>
         )}
       </div>
@@ -1073,6 +1080,7 @@ function minutesText(m: number) {
 }
 
 function PetCare({ pet, api }: { pet: Pet; api: Api }) {
+  const t = useT();
   const [difficulty, setDifficulty] = useState<Difficulty | null>(pet.difficulty ?? null);
   const [minutes, setMinutes] = useState<number | null>(pet.groom_minutes ?? null);
   const [minutesAt, setMinutesAt] = useState<string | null>(pet.groom_minutes_at ?? null);
@@ -1085,7 +1093,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
     setStatus(null);
     try {
       await api("POST", "", { action: "updatePetCare", id: pet.id, ...patch });
-      setStatus({ tone: "ok", text: "Saved" });
+      setStatus({ tone: "ok", text: t("Saved") });
       setTimeout(() => setStatus((s) => (s?.tone === "ok" ? null : s)), 1500);
     } catch (e) {
       undo();
@@ -1105,8 +1113,8 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Difficulty: three squares, grey until the groomer picks one */}
         <div>
-          <p className="mb-1 text-xs font-medium text-gray-500">Groom difficulty</p>
-          <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Groom difficulty for ${pet.name}`}>
+          <p className="mb-1 text-xs font-medium text-gray-500">{t("Groom difficulty")}</p>
+          <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("Groom difficulty for {name}", { name: pet.name })}>
             {DIFFICULTY.map((d) => {
               const on = difficulty === d.id;
               return (
@@ -1115,25 +1123,25 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  title={on ? `${d.label} (tap to clear)` : d.label}
+                  title={on ? t("{level} (tap to clear)", { level: t(d.label) }) : t(d.label)}
                   onClick={() => pickDifficulty(d.id)}
                   className={`h-7 w-7 rounded-md border-2 transition ${on ? d.on : "border-gray-300 bg-gray-200 hover:bg-gray-300"}`}
                 >
-                  <span className="sr-only">{d.label}</span>
+                  <span className="sr-only">{t(d.label)}</span>
                 </button>
               );
             })}
             <span className={`ml-2 font-semibold ${difficulty === "hard" ? "text-red-600" : difficulty === "medium" ? "text-amber-600" : difficulty === "easy" ? "text-emerald-700" : "text-gray-400"}`}>
-              {DIFFICULTY.find((d) => d.id === difficulty)?.label ?? "Not rated"}
+              {t(DIFFICULTY.find((d) => d.id === difficulty)?.label ?? "Not rated")}
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-gray-400">Green easy · yellow medium · red hard</p>
+          <p className="mt-1 text-[11px] text-gray-400">{t("Green easy · yellow medium · red hard")}</p>
         </div>
 
         {/* Groom time: update it after a visit */}
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500" htmlFor={`groom-time-${pet.id}`}>
-            Groom time
+            {t("Groom time")}
           </label>
           <select
             id={`groom-time-${pet.id}`}
@@ -1150,7 +1158,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
               });
             }}
           >
-            <option value="">Not set</option>
+            <option value="">{t("Not set")}</option>
             {Array.from(new Set([...GROOM_TIMES, ...(minutes ? [minutes] : [])]))
               .sort((a, b) => a - b)
               .map((m) => (
@@ -1160,7 +1168,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
               ))}
           </select>
           <p className="mt-1 text-[11px] text-gray-400">
-            {minutesAt ? `Updated ${formatDay(minutesAt)}. Change it after a visit.` : "How long this pet's groom takes. Update it after a visit."}
+            {minutesAt ? t("Updated {date}. Change it after a visit.", { date: formatDay(minutesAt) }) : t("How long this pet's groom takes. Update it after a visit.")}
           </p>
         </div>
       </div>
@@ -1181,7 +1189,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
           >
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${health ? "left-[18px]" : "left-0.5"}`} />
           </button>
-          <span className={`font-medium ${health ? "text-red-700" : "text-gray-700"}`}>Known health issues</span>
+          <span className={`font-medium ${health ? "text-red-700" : "text-gray-700"}`}>{t("Known health issues")}</span>
         </label>
         {health && (
           <>
@@ -1189,7 +1197,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
               className="mt-2 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none"
               rows={2}
               maxLength={2000}
-              placeholder="e.g. Heart murmur, keep sessions short. Sensitive skin on the back legs."
+              placeholder={t("e.g. Heart murmur, keep sessions short. Sensitive skin on the back legs.")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               onBlur={() => {
@@ -1199,7 +1207,7 @@ function PetCare({ pet, api }: { pet: Pet; api: Api }) {
                 save({ healthNotes: notes }, () => setSavedNotes(before));
               }}
             />
-            {notes !== savedNotes && <p className="text-[11px] text-gray-400">Saves when you click outside the box.</p>}
+            {notes !== savedNotes && <p className="text-[11px] text-gray-400">{t("Saves when you click outside the box.")}</p>}
           </>
         )}
       </div>
@@ -1237,6 +1245,7 @@ function VisitRow({
   upcoming?: boolean;
   onChanged?: () => void;
 }) {
+  const t = useT();
   const [status, setStatus] = useState(visit.status);
   const [depositPaid, setDepositPaid] = useState(visit.depositPaid);
   const [note, setNote] = useState(visit.note ?? "");
@@ -1265,7 +1274,7 @@ function VisitRow({
           {upcoming && <PetCareBadges care={care} />}
           <BringItems items={visit.shopItems} />
           {visit.agreementAt && (
-            <p className="text-xs text-emerald-700">✓ Agreed to your policy on {formatDay(visit.agreementAt, timeZone)}</p>
+            <p className="text-xs text-emerald-700">✓ {t("Agreed to your policy on {date}", { date: formatDay(visit.agreementAt, timeZone) })}</p>
           )}
           {visit.location && (
             <p className="text-sm text-gray-500">
@@ -1278,13 +1287,13 @@ function VisitRow({
               >
                 {visit.location}
               </a>
-              {visit.travelFee && <span> · travel fee {visit.travelFee}</span>}
+              {visit.travelFee && <span> · {t("travel fee")} {visit.travelFee}</span>}
             </p>
           )}
         </div>
         {!upcoming && (
           <select
-            aria-label="Visit status"
+            aria-label={t("Visit status")}
             className={`rounded-lg border px-2 py-1.5 text-sm ${
               status === "done"
                 ? "border-emerald-300 bg-emerald-50 text-emerald-800"
@@ -1299,9 +1308,9 @@ function VisitRow({
               update({ status: next });
             }}
           >
-            <option value="confirmed">Not marked</option>
-            <option value="done">Done</option>
-            <option value="no_show">No-show</option>
+            <option value="confirmed">{t("Not marked")}</option>
+            <option value="done">{t("Done")}</option>
+            <option value="no_show">{t("No-show")}</option>
           </select>
         )}
       </div>
@@ -1319,18 +1328,18 @@ function VisitRow({
               update({ depositPaid: e.target.checked });
             }}
           />
-          {depositPaid ? "Deposit paid" : "Deposit not paid yet"}
+          {depositPaid ? t("Deposit paid") : t("Deposit not paid yet")}
         </label>
       )}
       <textarea
         className={`${input} mt-3`}
         rows={2}
-        placeholder="Visit notes, e.g. used #7 blade, nervous with dryer"
+        placeholder={t("Visit notes, e.g. used #7 blade, nervous with dryer")}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         onBlur={() => note !== savedNote && update({ note })}
       />
-      {note !== savedNote && <p className="mt-1 text-xs text-gray-400">Saves when you click outside the box.</p>}
+      {note !== savedNote && <p className="mt-1 text-xs text-gray-400">{t("Saves when you click outside the box.")}</p>}
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
       {/* Past visits: get paid (pay link / QR, tips) or charge a no-show fee */}
       {owner && !upcoming && (
@@ -1342,7 +1351,7 @@ function VisitRow({
           siteId={owner.siteId}
           editToken={owner.editToken}
           eventUID={visit.eventUID}
-          what={`${visit.service}${visit.petName ? ` for ${visit.petName}` : ""} on ${formatWhen(visit.appointmentAt, timeZone)}`}
+          what={`${visit.service}${visit.petName ? ` ${t("for")} ${visit.petName}` : ""}, ${formatWhen(visit.appointmentAt, timeZone)}`}
           cancelRequest={visit.cancelRequested ? { note: null } : null}
           onCancelled={() => onChanged?.()}
         />

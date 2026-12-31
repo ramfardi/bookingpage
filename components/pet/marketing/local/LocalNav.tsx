@@ -49,9 +49,12 @@ export function LocalNavbar({ site }: { site: MarketingSite }) {
           <Link href={siteHome(site)} className="text-xl font-extrabold text-gray-900">
             Simple<span className="text-indigo-600">BookMe</span>
           </Link>
-          <span className="hidden whitespace-nowrap rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 sm:inline">
+          <Link
+            href={siteHome(site)}
+            className="hidden whitespace-nowrap rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 sm:inline"
+          >
             {t.footerProduct}
-          </span>
+          </Link>
         </div>
 
         <div className="hidden lg:flex items-center gap-6 xl:gap-8">

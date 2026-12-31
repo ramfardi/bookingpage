@@ -1,4 +1,6 @@
 "use client";
+import { rich, useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale } from "@/app/lib/i18n/owner";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -21,6 +23,8 @@ export default function AccountSettings({
   businessName: string;
   canExport: boolean; // pet grooming
 }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
   const [status, setStatus] = useState<{ pending: boolean; deleteAfter: string | null } | null>(null);
   const [verifyFor, setVerifyFor] = useState<"export" | "delete" | null>(null);
   const [confirm, setConfirm] = useState("");
@@ -83,29 +87,29 @@ export default function AccountSettings({
   }
 
   const when = status?.deleteAfter
-    ? new Date(status.deleteAfter).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+    ? new Date(status.deleteAfter).toLocaleDateString(ownerLocale(lang), { weekday: "long", month: "long", day: "numeric" })
     : "";
 
   return (
     <section className="space-y-6">
       {status?.pending && (
         <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-          <p className="font-semibold">Your account will be deleted on {when}.</p>
-          <p className="mt-1">Your website stays online until then. After that, everything is deleted for good.</p>
+          <p className="font-semibold">{t("Your account will be deleted on {date}.", { date: when })}</p>
+          <p className="mt-1">{t("Your website stays online until then. After that, everything is deleted for good.")}</p>
           <button
             type="button"
             onClick={() => post("cancel")}
             disabled={busy !== null}
             className="mt-3 rounded-xl bg-red-700 px-4 py-2 font-semibold text-white disabled:opacity-60"
           >
-            {busy === "cancel" ? "Cancelling…" : "Keep my account"}
+            {busy === "cancel" ? t("Cancelling…") : t("Keep my account")}
           </button>
         </div>
       )}
 
       {verifyFor && (
         <div className="rounded-2xl border bg-white p-4">
-          <p className="mb-3 text-sm text-gray-700">For your security, please confirm it&apos;s you first.</p>
+          <p className="mb-3 text-sm text-gray-700">{t("For your security, please confirm it's you first.")}</p>
           <OwnerVerify
             siteId={siteId}
             onVerified={() => {
@@ -117,14 +121,13 @@ export default function AccountSettings({
         </div>
       )}
 
-      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
       {canExport && (
         <div className="rounded-2xl border bg-white p-4">
-          <h3 className="font-medium">📦 Download my data</h3>
+          <h3 className="font-medium">{t("📦 Download my data")}</h3>
           <p className="mt-1 text-sm text-gray-600">
-            One zip file with CSV files for your clients, pets, appointments, invoices, payments and waitlist, plus your website settings.
-            Opens in Excel, Google Sheets or Numbers.
+            {t("One zip file with CSV files for your clients, pets, appointments, invoices, payments and waitlist, plus your website settings. Opens in Excel, Google Sheets or Numbers.")}
           </p>
           <button
             type="button"
@@ -132,27 +135,26 @@ export default function AccountSettings({
             disabled={busy !== null}
             className="mt-3 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60"
           >
-            {busy === "export" ? "Preparing…" : "Download my data (.zip)"}
+            {busy === "export" ? t("Preparing…") : t("Download my data (.zip)")}
           </button>
         </div>
       )}
 
       {!status?.pending && (
         <div className="rounded-2xl border border-red-200 bg-white p-4">
-          <h3 className="font-medium text-red-800">Delete my account</h3>
+          <h3 className="font-medium text-red-800">{t("Delete my account")}</h3>
           <p className="mt-1 text-sm text-gray-600">
-            Deletes your website and everything in it: bookings, clients, pets, photos, invoices and settings. Your paid plan is
-            cancelled. You have 7 days to change your mind; then it can&apos;t be undone.
-            {canExport && " Download your data first if you want to keep a copy."}
+            {t("Deletes your website and everything in it: bookings, clients, pets, photos, invoices and settings. Your paid plan is cancelled. You have 7 days to change your mind; then it can't be undone.")}
+            {canExport && " " + t("Download your data first if you want to keep a copy.")}
           </p>
           {!askDelete ? (
             <button type="button" onClick={() => setAskDelete(true)} className="mt-3 rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">
-              Delete my account…
+              {t("Delete my account…")}
             </button>
           ) : (
             <div className="mt-3 space-y-2">
               <label className="block text-sm text-gray-700">
-                Type <strong>{businessName}</strong> to confirm
+                {rich(t("Type **{name}** to confirm", { name: businessName }))}
                 <input
                   type="text"
                   value={confirm}
@@ -168,10 +170,10 @@ export default function AccountSettings({
                   disabled={busy !== null || confirm.trim().toLowerCase() !== businessName.trim().toLowerCase()}
                   className="rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                  {busy === "delete" ? "Please wait…" : "Delete in 7 days"}
+                  {busy === "delete" ? t("Please wait…") : t("Delete in 7 days")}
                 </button>
                 <button type="button" onClick={() => setAskDelete(false)} className="rounded-xl border px-4 py-2 text-sm">
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </div>
             </div>
@@ -180,7 +182,7 @@ export default function AccountSettings({
       )}
 
       <p className="text-xs text-gray-500">
-        See our <a href="/privacy" className="underline">Privacy Policy</a> for what we keep and why. Questions:{" "}
+        {t("See our")} <a href="/privacy" className="underline">{t("Privacy Policy")}</a> {t("for what we keep and why. Questions:")}{" "}
         <a href="mailto:support@simplebookme.com" className="underline">support@simplebookme.com</a>.
       </p>
     </section>

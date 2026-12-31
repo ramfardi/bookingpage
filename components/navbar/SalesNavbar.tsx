@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIndustryContext } from "@/components/navbar/useIndustryContext";
 import { LocalNavbar } from "@/components/pet/marketing/local/LocalNav";
-import { marketingSiteFromPath } from "@/app/lib/marketing";
+import { MARKETING_SITES, marketingSiteFromPath } from "@/app/lib/marketing";
+
+/* Setup in French / Spanish (app/setup/SetupClient.tsx) announces its language with this event. */
+export const SETUP_LANG_EVENT = "sbm-setup-lang";
 import {
+  getIndustry,
   aboutHref,
   pricingHref,
   setupHref,
@@ -39,10 +43,27 @@ export default function SalesNavbar() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
 
+  // /setup from the French / Spanish site (?lang=fr|es): that site's menu, following
+  // the English / Français switch at the top of setup.
+  const [setupLang, setSetupLang] = useState<string | null>(null);
+  const [setupIndustry, setSetupIndustry] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pathname.startsWith("/setup")) {
+      setSetupLang(null);
+      return;
+    }
+    const p = new URLSearchParams(window.location.search);
+    setSetupLang(p.get("lang") ?? (p.get("src") === "es" ? "es" : null));
+    setSetupIndustry(p.get("industry"));
+    const onLang = (e: Event) => setSetupLang((e as CustomEvent<string>).detail);
+    window.addEventListener(SETUP_LANG_EVENT, onLang);
+    return () => window.removeEventListener(SETUP_LANG_EVENT, onLang);
+  }, [pathname]);
+
   // Arrived from an industry landing page (/detailing, /pet-grooming...):
   // Pricing and Get started keep going to that industry's pricing and
   // setup, also on shared pages like /tools and /guide.
-  const industry = useIndustryContext(pathname);
+  const industry = useIndustryContext(pathname) ?? (pathname.startsWith("/setup") ? getIndustry(setupIndustry) : null);
   const menu = industry
     ? MENU.map((item) =>
         item.href === "/pricing"
@@ -66,7 +87,9 @@ export default function SalesNavbar() {
   }
 
   // Translated pet grooming sites (/fr/toilettage, /es/estetica-canina) have their own menu.
-  const localSite = marketingSiteFromPath(pathname);
+  const localSite =
+    marketingSiteFromPath(pathname) ??
+    (setupLang === "fr" || setupLang === "es" ? Object.values(MARKETING_SITES).find((s) => s.clientLang === setupLang) ?? null : null);
   if (localSite) return <LocalNavbar site={localSite} />;
 
   return (

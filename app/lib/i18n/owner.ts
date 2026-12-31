@@ -20,6 +20,8 @@ import { WELCOME_EMAIL_TEXT } from "./owner/welcomeEmailText";
 import { EDITOR_TEXT } from "./owner/editorText";
 import { PANELS_TEXT } from "./owner/panelsText";
 import { OWNER_EMAILS_TEXT } from "./owner/ownerEmailsText";
+import { SETTINGS_TEXT } from "./owner/settingsText";
+import { CLIENTS_TEXT } from "./owner/clientsText";
 
 export const OWNER_LANGUAGES = ["en", "fr", "es"] as const;
 export type OwnerLanguage = (typeof OWNER_LANGUAGES)[number];
@@ -57,10 +59,28 @@ export function ownerHour(h: number, lang: OwnerLanguage): string {
   return lang === "es" ? `${h12} ${h % 24 >= 12 ? "p. m." : "a. m."}` : `${h12} ${h % 24 >= 12 ? "PM" : "AM"}`;
 }
 
+/* "2 years" / "2 ans" / "2 años": how long someone has been a client. */
+export function ownerClientFor(firstVisit: string, lang: OwnerLanguage): string {
+  const days = Math.floor((Date.now() - new Date(firstVisit).getTime()) / 86_400_000);
+  const t = (en: string, n?: number) => ownerText(lang, en, n === undefined ? undefined : { n });
+  if (days >= 730) return t("{n} years", Math.floor(days / 365));
+  if (days >= 365) return t("1 year");
+  if (days >= 60) return t("{n} months", Math.floor(days / 30));
+  if (days >= 14) return t("{n} weeks", Math.floor(days / 7));
+  return days <= 1 ? t("1 day") : t("{n} days", days);
+}
+
+/* "Mar 2025" / "mars 2025" / "mar 2025". */
+export function ownerMonthYear(iso: string | null, lang: OwnerLanguage): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(ownerLocale(lang), { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 /* English text -> its French and Spanish. */
 export type OwnerDict = Record<string, { fr: string; es: string }>;
 
-const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT, ...EDITOR_TEXT, ...PANELS_TEXT, ...OWNER_EMAILS_TEXT };
+const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT, ...EDITOR_TEXT, ...PANELS_TEXT, ...OWNER_EMAILS_TEXT, ...SETTINGS_TEXT, ...CLIENTS_TEXT };
 
 export type TextVars = Record<string, string | number>;
 

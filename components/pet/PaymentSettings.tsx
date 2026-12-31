@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { cleanMethods } from "@/app/lib/payMethods";
 import { useCallback, useEffect, useState } from "react";
@@ -33,6 +34,7 @@ export default function PaymentSettings({
   locked?: boolean;
   onUpgrade?: () => void;
 }) {
+  const t = useT();
   const p: Payments = payments ?? {};
   // "How you get paid" (PayMethodsPicker): Stripe only with "Card online";
   // the own-link field lives in the picker once methods are chosen.
@@ -89,20 +91,19 @@ export default function PaymentSettings({
   return (
     <div className="space-y-3 rounded-2xl border bg-white p-4">
       <div>
-        <h3 className="font-semibold">{showStripe ? "Card payments, invoices & taxes" : "Invoices & taxes"}</h3>
+        <h3 className="font-semibold">{showStripe ? t("Card payments, invoices & taxes") : t("Invoices & taxes")}</h3>
         <p className="mt-1 text-sm text-gray-500">
           {showStripe
-            ? "Get paid by card after each visit: email a pay link or show a QR code, and clients can add a tip. Optional: clients save a card when booking so you can charge a no-show fee. Money goes straight to your own Stripe account; SimpleBookMe takes no cut."
-            : "Review and send an invoice after each visit. It shows the total and the ways to pay you chose above. To take card payments online, tick \"Card online with SimpleBookMe\" above."}
+            ? t("Get paid by card after each visit: email a pay link or show a QR code, and clients can add a tip. Optional: clients save a card when booking so you can charge a no-show fee. Money goes straight to your own Stripe account; SimpleBookMe takes no cut.") : t("Review and send an invoice after each visit. It shows the total and the ways to pay you chose above. To take card payments online, tick \"Card online with SimpleBookMe\" above.")}
         </p>
       </div>
 
       {locked ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          <span>🔒 Card payments are a Pro feature.</span>
+          <span>{t("🔒 Card payments are a Pro feature.")}</span>
           {onUpgrade && (
             <button type="button" onClick={onUpgrade} className="font-semibold underline">
-              Upgrade to Pro
+              {t("Upgrade to Pro")}
             </button>
           )}
         </div>
@@ -112,13 +113,13 @@ export default function PaymentSettings({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div className="text-sm">
               {!status ? (
-                <span className="text-gray-500">Checking…</span>
+                <span className="text-gray-500">{t("Checking…")}</span>
               ) : status.chargesEnabled ? (
-                <span className="font-semibold text-emerald-700">✓ Stripe connected{status.currency ? ` (${status.currency.toUpperCase()})` : ""}</span>
+                <span className="font-semibold text-emerald-700">{t("✓ Stripe connected")}{status.currency ? ` (${status.currency.toUpperCase()})` : ""}</span>
               ) : status.connected ? (
-                <span className="text-amber-800">Stripe setup isn&apos;t finished yet.</span>
+                <span className="text-amber-800">{t("Stripe setup isn't finished yet.")}</span>
               ) : (
-                <span className="text-gray-700">Not connected</span>
+                <span className="text-gray-700">{t("Not connected")}</span>
               )}
             </div>
             {!status?.chargesEnabled && (
@@ -128,7 +129,7 @@ export default function PaymentSettings({
                 disabled={busy}
                 className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
               >
-                {busy ? "Opening Stripe…" : status?.connected ? "Finish Stripe setup" : "Connect Stripe"}
+                {busy ? t("Opening Stripe…") : status?.connected ? t("Finish Stripe setup") : t("Connect Stripe")}
               </button>
             )}
           </div>
@@ -139,28 +140,28 @@ export default function PaymentSettings({
               <label className="flex items-start gap-3 text-sm">
                 <input type="checkbox" className="mt-0.5" checked={Boolean(p.cardOnFile)} onChange={(e) => onChange({ ...p, cardOnFile: e.target.checked })} />
                 <span>
-                  Ask clients to save a card after they request a booking (no-show protection)
-                  <span className="block text-xs text-gray-500">Optional for the client. Nothing is charged unless you charge a no-show fee.</span>
+                  {t("Ask clients to save a card after they request a booking (no-show protection)")}
+                  <span className="block text-xs text-gray-500">{t("Optional for the client. Nothing is charged unless you charge a no-show fee.")}</span>
                 </span>
               </label>
               <div className="flex items-center gap-2 text-sm">
-                <span className="shrink-0 whitespace-nowrap text-gray-700">No-show fee</span>
+                <span className="shrink-0 whitespace-nowrap text-gray-700">{t("No-show fee")}</span>
                 <input
                   className="w-24 shrink-0 rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none"
                   type="number"
                   min={0}
                   step="1"
-                  placeholder="e.g. 40"
+                  placeholder={t("e.g. 40")}
                   value={p.noShowFee ?? ""}
                   onChange={(e) => onChange({ ...p, noShowFee: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })}
                 />
-                <span className="text-xs text-gray-500">{status.currency?.toUpperCase() ?? ""} · mention it in your grooming policy</span>
+                <span className="text-xs text-gray-500">{status.currency?.toUpperCase() ?? ""} · {t("mention it in your grooming policy")}</span>
               </div>
             </div>
           )}
           {/* Invoices: owner reviews and sends after each visit */}
           <div className="space-y-2 rounded-xl border p-3">
-            <p className="text-sm font-semibold text-gray-900">Invoices</p>
+            <p className="text-sm font-semibold text-gray-900">{t("Invoices")}</p>
             <label className="flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
@@ -169,34 +170,34 @@ export default function PaymentSettings({
                 onChange={(e) => onChange({ ...p, invoiceEmail: e.target.checked })}
               />
               <span>
-                Email me the invoice to review when each appointment ends
+                {t("Email me the invoice to review when each appointment ends")}
                 <span className="block text-xs text-gray-500">
-                  Add or remove items and adjust the price, then send it to the client with one click.
+                  {t("Add or remove items and adjust the price, then send it to the client with one click.")}
                 </span>
               </span>
             </label>
             {!methods && !status?.chargesEnabled && (
               <div>
-                <span className="mb-1 block text-xs font-medium text-gray-600">Your payment link (used while Stripe isn&apos;t connected)</span>
+                <span className="mb-1 block text-xs font-medium text-gray-600">{t("Your payment link (used while Stripe isn't connected)")}</span>
                 <input
                   className={input}
                   inputMode="url"
-                  placeholder="https://paypal.me/yourname (gets the exact amount) or your Square / Stripe link"
+                  placeholder={t("https://paypal.me/yourname (gets the exact amount) or your Square / Stripe link")}
                   value={p.invoiceLink ?? ""}
                   onChange={(e) => onChange({ ...p, invoiceLink: e.target.value })}
                 />
-                <p className="mt-1 text-xs text-gray-500">Leave empty to use your deposit link.</p>
+                <p className="mt-1 text-xs text-gray-500">{t("Leave empty to use your deposit link.")}</p>
               </div>
             )}
             <div>
               <span className="mb-1 block text-xs font-medium text-gray-600">
-                {methods ? "Extra payment note (optional, shown on invoices)" : "Other ways to pay (optional, shown on invoices)"}
+                {methods ? t("Extra payment note (optional, shown on invoices)") : t("Other ways to pay (optional, shown on invoices)")}
               </span>
               <textarea
                 className={input}
                 rows={2}
                 maxLength={300}
-                placeholder="e.g. Interac e-Transfer to pay@happypaws.ca, or cash at the van"
+                placeholder={t("e.g. Interac e-Transfer to pay@happypaws.ca, or cash at the van")}
                 value={p.payInstructions ?? ""}
                 onChange={(e) => onChange({ ...p, payInstructions: e.target.value })}
               />
@@ -204,17 +205,17 @@ export default function PaymentSettings({
           </div>
           {/* Sales taxes added to invoices */}
           <div className="space-y-2 rounded-xl border p-3">
-            <p className="text-sm font-semibold text-gray-900">Taxes on invoices</p>
+            <p className="text-sm font-semibold text-gray-900">{t("Taxes on invoices")}</p>
             <p className="text-xs text-gray-500">
-              Only if you&apos;re registered to collect them. Added to each invoice from your prices and fees.
+              {t("Only if you're registered to collect them. Added to each invoice from your prices and fees.")}
             </p>
-            {(p.taxes ?? []).map((t, i) => (
+            {(p.taxes ?? []).map((tax, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input
                   className={`${input.replace("w-full ", "")} min-w-0 flex-1`}
                   placeholder="GST"
                   maxLength={20}
-                  value={t.name}
+                  value={tax.name}
                   onChange={(e) => onChange({ ...p, taxes: (p.taxes ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })}
                 />
                 <input
@@ -223,37 +224,37 @@ export default function PaymentSettings({
                   step="0.001"
                   min="0"
                   max="30"
-                  aria-label="Rate in percent"
-                  value={Number.isFinite(t.rate) ? t.rate : ""}
+                  aria-label={t("Rate in percent")}
+                  value={Number.isFinite(tax.rate) ? tax.rate : ""}
                   onChange={(e) => onChange({ ...p, taxes: (p.taxes ?? []).map((x, j) => (j === i ? { ...x, rate: Number(e.target.value) } : x)) })}
                 />
                 <span className="text-sm text-gray-500">%</span>
                 <button
                   type="button"
-                  aria-label="Remove tax"
+                  aria-label={t("Remove tax")}
                   className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => onChange({ ...p, taxes: (p.taxes ?? []).filter((_, j) => j !== i) })}
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               </div>
             ))}
             {(p.taxes ?? []).length < 3 && (
               <div className="flex flex-wrap gap-1.5">
-                {TAX_PRESETS.filter((t) => !(p.taxes ?? []).some((x) => x.name === t.name)).map((t) => (
+                {TAX_PRESETS.filter((tp) => !(p.taxes ?? []).some((x) => x.name === tp.name)).map((tp) => (
                   <button
-                    key={t.name}
+                    key={tp.name}
                     type="button"
                     className="rounded-full border border-teal-600 px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-50"
-                    onClick={() => onChange({ ...p, taxes: [...(p.taxes ?? []), t] })}
+                    onClick={() => onChange({ ...p, taxes: [...(p.taxes ?? []), tp] })}
                   >
-                    + {t.name} {t.rate}%
+                    + {tp.name} {tp.rate}%
                   </button>
                 ))}
               </div>
             )}
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-600">{t(error)}</p>}
         </>
       )}
     </div>

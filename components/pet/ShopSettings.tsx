@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useState } from "react";
 import imageCompression from "browser-image-compression";
@@ -36,6 +37,7 @@ export default function ShopSettings({
   onUpgrade: () => void;
   onMessage: (text: string, tone?: "success" | "error") => void;
 }) {
+  const t = useT();
   const cfg: ShopConfig = shop ?? { enabled: false, items: [] };
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const set = (patch: Partial<ShopConfig>) => onChange({ ...cfg, ...patch });
@@ -49,7 +51,7 @@ export default function ShopSettings({
   };
 
   async function upload(file: File, id: string) {
-    if (!file.type.startsWith("image/")) return onMessage("Please choose an image file.", "error");
+    if (!file.type.startsWith("image/")) return onMessage(t("Please choose an image file."), "error");
     setUploadingId(id);
     try {
       const compressed = await imageCompression(file, { maxSizeMB: 0.25, maxWidthOrHeight: 800 });
@@ -60,7 +62,7 @@ export default function ShopSettings({
       setItem(id, { imageUrl: data.publicUrl });
     } catch (e) {
       console.error(e);
-      onMessage("Photo upload failed. Please try again.", "error");
+      onMessage(t("Photo upload failed. Please try again."), "error");
     } finally {
       setUploadingId(null);
     }
@@ -69,13 +71,12 @@ export default function ShopSettings({
   return (
     <div className="rounded-2xl border bg-white p-4">
       <h3 className="font-medium text-gray-900">
-        🛍 Shop
-        {locked && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">Pro 🔒</span>}
+        {t("🛍 Shop")}
+
+        {locked && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">{t("Pro 🔒")}</span>}
       </h3>
       <p className="mt-1 text-sm text-gray-600">
-        Sell a few products you love: shampoo, bandanas, brushes, treats. Clients add them when they book or to their next
-        groom, and you bring them to the visit. They&apos;re added to the invoice. Pick services for a product and it&apos;s
-        suggested in those clients&apos; reminder email, with a one-tap &quot;Add to my appointment&quot; button.
+        {t("Sell a few products you love: shampoo, bandanas, brushes, treats. Clients add them when they book or to their next groom, and you bring them to the visit. They're added to the invoice. Pick services for a product and it's suggested in those clients' reminder email, with a one-tap \"Add to my appointment\" button.")}
       </p>
 
       {locked ? (
@@ -84,7 +85,7 @@ export default function ShopSettings({
           onClick={onUpgrade}
           className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
         >
-          Upgrade to Pro to open your shop
+          {t("Upgrade to Pro to open your shop")}
         </button>
       ) : (
         <>
@@ -95,29 +96,29 @@ export default function ShopSettings({
               if (on && starter && !cfg.items.some((i) => i.name.trim())) {
                 const d = starter();
                 set({ enabled: true, title: cfg.title?.trim() || d.title, intro: cfg.intro?.trim() || d.intro, items: d.items });
-                onMessage(`We added ${d.items.length} example products. Change the prices, photos or text, or delete any you don't sell.`);
+                onMessage(t("We added {n} example products. Change the prices, photos or text, or delete any you don't sell.", { n: d.items.length }));
                 return;
               }
               set({ enabled: on });
             }} />
-            Show my shop on my website
+            {t("Show my shop on my website")}
           </label>
           <p className="ml-6 text-xs text-gray-500">
-            Adds a Shop page, and an &quot;Add items to your booking&quot; button on your Services page.
+            {t("Adds a Shop page, and an \"Add items to your booking\" button on your Services page.")}
           </p>
 
           {cfg.enabled && (
             <div className="mt-4 space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-500">Shop title</label>
-                  <input className={input} placeholder="Shop" value={cfg.title ?? ""} onChange={(e) => set({ title: e.target.value })} />
+                  <label className="mb-1 block text-xs font-medium text-gray-500">{t("Shop title")}</label>
+                  <input className={input} placeholder={t("Shop")} value={cfg.title ?? ""} onChange={(e) => set({ title: e.target.value })} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-500">Short intro (optional)</label>
+                  <label className="mb-1 block text-xs font-medium text-gray-500">{t("Short intro (optional)")}</label>
                   <input
                     className={input}
-                    placeholder="The products I use and love. I'll bring them on your next visit."
+                    placeholder={t("The products I use and love. I'll bring them on your next visit.")}
                     value={cfg.intro ?? ""}
                     onChange={(e) => set({ intro: e.target.value })}
                   />
@@ -136,9 +137,9 @@ export default function ShopSettings({
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
                         ) : uploadingId === item.id ? (
-                          "Uploading…"
+                          t("Uploading…")
                         ) : (
-                          "📷 Add photo"
+                          t("📷 Add photo")
                         )}
                         <input
                           type="file"
@@ -156,13 +157,13 @@ export default function ShopSettings({
                         <div className="flex gap-2">
                           <input
                             className={`min-w-0 flex-1 ${field}`}
-                            placeholder="Product name, e.g. Oatmeal shampoo"
+                            placeholder={t("Product name, e.g. Oatmeal shampoo")}
                             value={item.name}
                             onChange={(e) => setItem(item.id, { name: e.target.value })}
                           />
                           <input
                             className={`w-24 shrink-0 ${field}`}
-                            placeholder="Price"
+                            placeholder={t("Price")}
                             value={item.price}
                             onChange={(e) => setItem(item.id, { price: e.target.value })}
                           />
@@ -170,7 +171,7 @@ export default function ShopSettings({
                         <textarea
                           className={input}
                           rows={2}
-                          placeholder="Short description (optional), e.g. Gentle for sensitive skin, 500 ml"
+                          placeholder={t("Short description (optional), e.g. Gentle for sensitive skin, 500 ml")}
                           value={item.description ?? ""}
                           onChange={(e) => setItem(item.id, { description: e.target.value })}
                         />
@@ -178,22 +179,22 @@ export default function ShopSettings({
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      <span className="text-gray-700">🏷 Sale</span>
+                      <span className="text-gray-700">{t("🏷 Sale")}</span>
                       <select
                         className="rounded-md border p-1.5 text-sm"
                         value={pct}
                         onChange={(e) => setItem(item.id, { discountPercent: Number(e.target.value) || undefined })}
                       >
-                        <option value={0}>No sale</option>
+                        <option value={0}>{t("No sale")}</option>
                         {SALE_OPTIONS.map((p) => (
                           <option key={p} value={p}>
-                            {p}% off
+                            {t("{p}% off", { p })}
                           </option>
                         ))}
                       </select>
                       {pct > 0 && hasNumber && (
                         <span className="text-gray-600">
-                          Shows as <s className="text-gray-400">{item.price}</s>{" "}
+                          {t("Shows as")} <s className="text-gray-400">{item.price}</s>{" "}
                           <span className="font-semibold text-rose-600">{salePriceText(item.price, pct)}</span>
                         </span>
                       )}
@@ -203,7 +204,7 @@ export default function ShopSettings({
                     {services.length > 0 && (
                       <div className="mt-2">
                         <p className="text-xs font-medium text-gray-500">
-                          Suggest with these services <span className="font-normal">(in the client&apos;s reminder email)</span>
+                          {t("Suggest with these services")} <span className="font-normal">{t("(in the client's reminder email)")}</span>
                         </p>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {services.map((name) => {
@@ -234,17 +235,17 @@ export default function ShopSettings({
                     <div className="mt-2">
                       <input
                         className={`${input} ${badLink ? "border-red-400" : ""}`}
-                        placeholder="Buy now link (optional): your Stripe, Square or PayPal link for this product"
+                        placeholder={t("Buy now link (optional): your Stripe, Square or PayPal link for this product")}
                         value={item.buyUrl ?? ""}
                         onChange={(e) => setItem(item.id, { buyUrl: e.target.value })}
                       />
-                      {badLink && <p className="mt-1 text-xs text-red-600">The link must start with https://</p>}
+                      {badLink && <p className="mt-1 text-xs text-red-600">{t("The link must start with https://")}</p>}
                     </div>
 
                     <div className="mt-2 flex items-center justify-between text-sm">
                       <div className="flex gap-3 text-gray-500">
                         <button type="button" disabled={index === 0} onClick={() => move(index, -1)} className="hover:text-gray-900 disabled:opacity-30">
-                          ↑ Up
+                          {t("↑ Up")}
                         </button>
                         <button
                           type="button"
@@ -252,7 +253,7 @@ export default function ShopSettings({
                           onClick={() => move(index, 1)}
                           className="hover:text-gray-900 disabled:opacity-30"
                         >
-                          ↓ Down
+                          {t("↓ Down")}
                         </button>
                       </div>
                       <button
@@ -260,11 +261,11 @@ export default function ShopSettings({
                         onClick={() => set({ items: cfg.items.filter((i) => i.id !== item.id) })}
                         className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Remove
+                        {t("Remove")}
                       </button>
                     </div>
                     {!item.name.trim() || !hasNumber ? (
-                      <p className="mt-1 text-xs text-amber-700">Add a name and a price to show this product.</p>
+                      <p className="mt-1 text-xs text-amber-700">{t("Add a name and a price to show this product.")}</p>
                     ) : null}
                   </div>
                 );
@@ -276,10 +277,10 @@ export default function ShopSettings({
                   onClick={() => set({ items: [...cfg.items, newItem()] })}
                   className="text-sm font-semibold text-indigo-600 hover:text-indigo-800"
                 >
-                  + Add a product
+                  {t("+ Add a product")}
                 </button>
               ) : (
-                <p className="text-xs text-gray-500">You can have up to {MAX_SHOP_ITEMS} products.</p>
+                <p className="text-xs text-gray-500">{t("You can have up to {n} products.", { n: MAX_SHOP_ITEMS })}</p>
               )}
             </div>
           )}

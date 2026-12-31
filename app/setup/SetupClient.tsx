@@ -32,6 +32,7 @@ import { CLIENT_LANGUAGES, LANGUAGE_INFO, isClientLanguage, type ClientLanguage 
 import { setupDefaults, type StarterTexts } from "@/app/lib/i18n/text/setupDefaults";
 import { OWNER_LANGUAGE_NAMES, isOwnerLanguage, ownerT, type OwnerLanguage } from "@/app/lib/i18n/owner";
 import { OwnerLanguageProvider, rich } from "@/components/OwnerLanguage";
+import { SETUP_LANG_EVENT } from "@/components/navbar/SalesNavbar";
 import { parsePrice, salePriceText, SALE_OPTIONS, withCurrency } from "@/app/lib/servicePrice";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -419,6 +420,11 @@ const [petQuote, setPetQuote] =
   const [ownerLang, setOwnerLang] = useState<OwnerLanguage>("en");
   const [offerLang, setOfferLang] = useState<OwnerLanguage | null>(null);
   const t = ownerT(templateId === "pet" ? ownerLang : "en");
+  // The top menu follows the switch (components/navbar/SalesNavbar.tsx): French / Spanish site menu, or English.
+  useEffect(() => {
+    if (!offerLang) return;
+    window.dispatchEvent(new CustomEvent(SETUP_LANG_EVENT, { detail: templateId === "pet" ? ownerLang : "en" }));
+  }, [ownerLang, offerLang, templateId]);
   // Arabic site in the Gulf / Arab world: price estimates in the local
   // currency (Asia/Dubai -> AED) instead of the US-dollar default.
   useEffect(() => {

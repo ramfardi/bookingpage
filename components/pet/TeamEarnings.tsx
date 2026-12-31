@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useCallback, useState } from "react";
 
@@ -23,6 +24,7 @@ function monthStart(offset = 0) {
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default function TeamEarnings({ siteId, editToken }: { siteId: string; editToken: string }) {
+  const t = useT();
   const [from, setFrom] = useState(iso(monthStart()));
   const [to, setTo] = useState(iso(new Date()));
   const [data, setData] = useState<Earnings | null>(null);
@@ -85,7 +87,7 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
 
   return (
     <section className="rounded-2xl border bg-white p-4">
-      <h4 className="font-medium">💵 Earnings &amp; payroll</h4>
+      <h4 className="font-medium">{t("💵 Earnings & payroll")}</h4>
       <p className="mt-1 text-sm text-gray-600">
         Each groomer&apos;s visits, commission and card tips. Commission uses the rate that applied on each visit&apos;s date, on your
         listed service price (not travel fees, products or tax).
@@ -99,29 +101,29 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
         <>
           <div className="mt-3 flex flex-wrap items-end gap-2 text-sm">
             <label className="flex flex-col">
-              From
+              {t("From")}
               <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-1.5" />
             </label>
             <label className="flex flex-col">
-              To
+              {t("To")}
               <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-lg border p-1.5" />
             </label>
             <button type="button" onClick={() => preset(monthStart(), new Date())} className="rounded-lg border px-2.5 py-1.5">
-              This month
+              {t("This month")}
             </button>
             <button
               type="button"
               onClick={() => preset(monthStart(-1), new Date(monthStart().getTime() - 86_400_000))}
               className="rounded-lg border px-2.5 py-1.5"
             >
-              Last month
+              {t("Last month")}
             </button>
             <button type="button" onClick={load} disabled={loading} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white disabled:opacity-60">
-              {loading ? "Loading…" : "Show"}
+              {loading ? t("Loading…") : t("Show")}
             </button>
             {data && (
               <button type="button" onClick={downloadCsv} className="rounded-lg border px-3 py-1.5 font-semibold">
-                Download CSV
+                {t("Download CSV")}
               </button>
             )}
           </div>
@@ -133,14 +135,14 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
               <table className="w-full text-left text-sm">
                 <thead className="text-xs uppercase text-gray-500">
                   <tr>
-                    <th className="py-1.5 pr-2">Groomer</th>
-                    <th className="py-1.5 pr-2 text-right">Visits</th>
-                    <th className="py-1.5 pr-2 text-right">Services</th>
-                    <th className="py-1.5 pr-2 text-right">Commission</th>
-                    <th className="py-1.5 pr-2 text-right">Tips</th>
-                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">Hours</th>}
-                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">Hourly pay</th>}
-                    <th className="py-1.5 text-right">To pay</th>
+                    <th className="py-1.5 pr-2">{t("Groomer")}</th>
+                    <th className="py-1.5 pr-2 text-right">{t("Visits")}</th>
+                    <th className="py-1.5 pr-2 text-right">{t("Services")}</th>
+                    <th className="py-1.5 pr-2 text-right">{t("Commission")}</th>
+                    <th className="py-1.5 pr-2 text-right">{t("Tips")}</th>
+                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">{t("Hours")}</th>}
+                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">{t("Hourly pay")}</th>}
+                    <th className="py-1.5 text-right">{t("To pay")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -150,8 +152,8 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
                 </tbody>
               </table>
               <p className="mt-2 text-xs text-gray-500">
-                Tips are card tips paid through your pay links. Cash tips aren&apos;t counted. You (the owner) are shown without commission.
-                {TIME_CLOCK && " Hours are finished shifts (see Hours above); “To pay” includes hourly pay."}
+                {t("Tips are card tips paid through your pay links. Cash tips aren't counted. You (the owner) are shown without commission.")}
+                {TIME_CLOCK && " " + t("Hours are finished shifts (see Hours above); “To pay” includes hourly pay.")}
               </p>
             </div>
           )}
@@ -172,6 +174,7 @@ function FragmentRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const t = useT();
   return (
     <>
       <tr className="border-t">
@@ -179,14 +182,14 @@ function FragmentRow({
           <button type="button" onClick={onToggle} aria-expanded={open} className="inline-flex items-center gap-2 font-medium">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: g.color }} />
             {g.name}
-            {g.owner && <span className="text-xs font-normal text-gray-500">(you)</span>}
-            {g.removed && <span className="text-xs font-normal text-gray-500">(removed)</span>}
+            {g.owner && <span className="text-xs font-normal text-gray-500">{t("(you)")}</span>}
+            {g.removed && <span className="text-xs font-normal text-gray-500">{t("(removed)")}</span>}
             <span className="text-xs text-gray-400">{open ? "▲" : "▼"}</span>
           </button>
-          {g.missingRates > 0 && <p className="text-xs text-amber-700">No rate set for {g.missingRates} visit{g.missingRates === 1 ? "" : "s"}</p>}
-          {g.missingPrices > 0 && <p className="text-xs text-amber-700">{g.missingPrices} without a price</p>}
-          {g.openShifts > 0 && <p className="text-xs text-amber-700">Still clocked in: {g.openShifts} shift{g.openShifts === 1 ? "" : "s"} not counted</p>}
-          {g.missingHourly > 0 && g.hourlyPay > 0 && <p className="text-xs text-amber-700">No hourly rate for {g.missingHourly} shift{g.missingHourly === 1 ? "" : "s"}</p>}
+          {g.missingRates > 0 && <p className="text-xs text-amber-700">{t(g.missingRates === 1 ? "No rate set for 1 visit" : "No rate set for {n} visits", { n: g.missingRates })}</p>}
+          {g.missingPrices > 0 && <p className="text-xs text-amber-700">{t("{n} without a price", { n: g.missingPrices })}</p>}
+          {g.openShifts > 0 && <p className="text-xs text-amber-700">{t(g.openShifts === 1 ? "Still clocked in: 1 shift not counted" : "Still clocked in: {n} shifts not counted", { n: g.openShifts })}</p>}
+          {g.missingHourly > 0 && g.hourlyPay > 0 && <p className="text-xs text-amber-700">{t(g.missingHourly === 1 ? "No hourly rate for 1 shift" : "No hourly rate for {n} shifts", { n: g.missingHourly })}</p>}
         </td>
         <td className="py-2 pr-2 text-right">{g.visits}</td>
         <td className="py-2 pr-2 text-right">{money(g.services)}</td>

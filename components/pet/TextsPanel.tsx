@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import OwnerVerify from "./OwnerVerify";
@@ -27,12 +28,13 @@ function when(iso: string) {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-function preview(m: Msg) {
-  if (m.kind === "reminder") return m.status === "scheduled" ? "⏰ Reminder scheduled" : "⏰ Reminder sent";
-  return (m.direction === "out" ? "You: " : "") + (m.body ?? "");
+function preview(m: Msg, t: (en: string) => string = (s) => s) {
+  if (m.kind === "reminder") return m.status === "scheduled" ? t("⏰ Reminder scheduled") : t("⏰ Reminder sent");
+  return (m.direction === "out" ? `${t("You:")} ` : "") + (m.body ?? "");
 }
 
 export default function TextsPanel({ siteId, editToken, onClose }: { siteId: string; editToken: string; onClose: () => void }) {
+  const t = useT();
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [canSend, setCanSend] = useState(false);
@@ -143,7 +145,7 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
   const left = usage ? Math.max(0, usage.cap - usage.used) : null;
 
   return (
-    <div className="fixed inset-0 z-[10001] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Texts">
+    <div className="fixed inset-0 z-[10001] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Texts")}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-5 py-3">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-semibold">💬 Texts</h2>
@@ -152,14 +154,14 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 left === 0 ? "bg-red-50 text-red-700" : usage.used >= usage.cap * 0.8 ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-700"
               }`}
-              title="Reminders, confirmations and your replies count; a long text counts as 2 or 3. Texts clients send you are free. Resets on the 1st."
+              title={t("Reminders, confirmations and your replies count; a long text counts as 2 or 3. Texts clients send you are free. Resets on the 1st.")}
             >
-              {Math.min(100, Math.round((usage.used / Math.max(1, usage.cap)) * 100))}% of this month&apos;s texts used
+              {t("{p}% of this month's texts used", { p: Math.min(100, Math.round((usage.used / Math.max(1, usage.cap)) * 100)) })}
             </span>
           )}
         </div>
         <button type="button" onClick={onClose} className={secondary}>
-          Close
+          {t("Close")}
         </button>
       </header>
 
@@ -171,11 +173,11 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
         <div className="flex min-h-0 flex-1">
           {/* Conversations (hidden on phones while a conversation is open) */}
           <aside className={`${phone ? "hidden md:flex" : "flex"} w-full flex-col overflow-y-auto border-r bg-white md:w-80`}>
-            {conversations === null && <p className="p-4 text-sm text-gray-500">Loading…</p>}
+            {conversations === null && <p className="p-4 text-sm text-gray-500">{t("Loading…")}</p>}
             {conversations?.length === 0 && (
               <div className="space-y-2 p-5 text-sm text-gray-600">
-                <p className="font-semibold text-gray-800">No texts yet</p>
-                <p>When a client replies to a reminder text, the conversation shows up here and we email you.</p>
+                <p className="font-semibold text-gray-800">{t("No texts yet")}</p>
+                <p>{t("When a client replies to a reminder text, the conversation shows up here and we email you.")}</p>
               </div>
             )}
             {conversations?.map((c) => (
@@ -192,7 +194,7 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
                   <span className="shrink-0 text-xs text-gray-400">{when(c.last.at)}</span>
                 </span>
                 <span className="flex items-center justify-between gap-2">
-                  <span className={`truncate text-xs ${c.unread ? "text-gray-800" : "text-gray-500"}`}>{preview(c.last)}</span>
+                  <span className={`truncate text-xs ${c.unread ? "text-gray-800" : "text-gray-500"}`}>{preview(c.last, t)}</span>
                   {c.unread > 0 && (
                     <span className="shrink-0 rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold text-white">{c.unread}</span>
                   )}
@@ -204,12 +206,12 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
           {/* Conversation */}
           <section className={`${phone ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
             {!phone ? (
-              <p className="m-auto p-6 text-sm text-gray-500">Pick a conversation.</p>
+              <p className="m-auto p-6 text-sm text-gray-500">{t("Pick a conversation.")}</p>
             ) : (
               <>
                 <div className="flex items-center gap-3 border-b bg-white px-4 py-2.5">
                   <button type="button" onClick={() => setPhone(null)} className={`${secondary} md:hidden`}>
-                    ← Back
+                    {t("← Back")}
                   </button>
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{title}</p>
@@ -221,11 +223,11 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
                 </div>
 
                 <div className="flex-1 space-y-2 overflow-y-auto p-4">
-                  {!thread && <p className="text-sm text-gray-500">Loading…</p>}
+                  {!thread && <p className="text-sm text-gray-500">{t("Loading…")}</p>}
                   {thread?.messages.map((m) =>
                     m.kind === "reminder" ? (
                       <div key={m.id} className="mx-auto max-w-md rounded-xl bg-gray-100 px-3 py-2 text-center text-xs text-gray-600">
-                        ⏰ {m.status === "scheduled" ? "Reminder scheduled for" : "Reminder sent"} {when(m.at)}
+                        ⏰ {m.status === "scheduled" ? t("Reminder scheduled for") : t("Reminder sent")} {when(m.at)}
                         {m.body && <span className="mt-1 block text-gray-500">{m.body}</span>}
                       </div>
                     ) : (
@@ -238,7 +240,7 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
                           {m.body}
                           <span className={`mt-1 block text-[11px] ${m.direction === "out" ? "text-indigo-100" : "text-gray-400"}`}>
                             {when(m.at)}
-                            {m.status === "failed" ? " · not sent" : ""}
+                            {m.status === "failed" ? ` · ${t("not sent")}` : ""}
                           </span>
                         </div>
                       </div>
@@ -259,11 +261,11 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
                           if (e.key === "Enter" && !e.shiftKey) send(e);
                         }}
                         rows={2}
-                        placeholder="Write a text…"
+                        placeholder={t("Write a text…")}
                         className="w-full resize-none rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                       />
                       <p className="mt-0.5 text-[11px] text-gray-400">
-                        {draft.length}/{MAX} · counts as 1 of your monthly texts
+                        {draft.length}/{MAX} · {t("counts as 1 of your monthly texts")}
                       </p>
                     </div>
                     <button
@@ -271,12 +273,12 @@ export default function TextsPanel({ siteId, editToken, onClose }: { siteId: str
                       disabled={sending || !draft.trim() || left === 0}
                       className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                     >
-                      {sending ? "Sending…" : "Send"}
+                      {sending ? t("Sending…") : t("Send")}
                     </button>
                   </form>
                 ) : (
                   <p className="border-t bg-white p-3 text-sm text-gray-600">
-                    Replying from here is part of Pro Plus. You can still call or text this client from your own phone.
+                    {t("Replying from here is part of Pro Plus. You can still call or text this client from your own phone.")}
                   </p>
                 )}
               </>

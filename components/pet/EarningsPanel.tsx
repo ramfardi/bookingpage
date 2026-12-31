@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale } from "@/app/lib/i18n/owner";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -17,6 +19,8 @@ function todayLocal() {
 }
 
 export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: string; editToken: string; onClose: () => void }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
   const [period, setPeriod] = useState<Period>("month");
   const [data, setData] = useState<RevenueReport | null>(null);
   const [error, setError] = useState("");
@@ -74,7 +78,7 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
   }
 
   const money = (n: number) =>
-    `${n < 0 ? "-" : ""}${data?.currency ?? "$"}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    `${n < 0 ? "-" : ""}${data?.currency ?? "$"}${Math.abs(n).toLocaleString(ownerLocale(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const buckets = data?.buckets ?? [];
   const current = buckets[buckets.length - 1];
   const previous = buckets[buckets.length - 2];
@@ -82,17 +86,17 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
   const name = period === "week" ? "week" : period === "month" ? "month" : "year";
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Earnings">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Earnings")}>
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">💰 Earnings</h2>
+        <h2 className="text-lg font-semibold">{t("💰 Earnings")}</h2>
         <div className="flex gap-2">
           {!needsVerify && (
             <button type="button" onClick={load} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-              Refresh
+              {t("Refresh")}
             </button>
           )}
           <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-            Close
+            {t("Close")}
           </button>
         </div>
       </header>
@@ -112,32 +116,32 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                     onClick={() => setPeriod(p)}
                     className={`rounded-full px-4 py-1 font-medium ${period === p ? "bg-slate-900 text-white" : "text-gray-700"}`}
                   >
-                    {p === "week" ? "Week" : p === "month" ? "Month" : "Year"}
+                    {t(p === "week" ? "Week" : p === "month" ? "Month" : "Year")}
                   </button>
                 ))}
               </div>
 
-              {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-              {loading && !data && <p className="text-sm text-gray-500">Loading…</p>}
+              {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
+              {loading && !data && <p className="text-sm text-gray-500">{t("Loading…")}</p>}
 
               {data && current && (
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">This {name} so far</p>
+                    <p className="text-sm text-gray-500">{t(period === "week" ? "This week so far" : period === "month" ? "This month so far" : "This year so far")}</p>
                     <p className="text-2xl font-bold text-teal-700">{money(current.total)}</p>
-                    <p className="text-xs text-gray-500">{current.visits} visit{current.visits === 1 ? "" : "s"}</p>
+                    <p className="text-xs text-gray-500">{t(current.visits === 1 ? "1 visit" : "{n} visits", { n: current.visits })}</p>
                   </div>
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">Last {name}</p>
+                    <p className="text-sm text-gray-500">{t(period === "week" ? "Last week" : period === "month" ? "Last month" : "Last year")}</p>
                     <p className="text-2xl font-bold text-gray-900">{previous ? money(previous.total) : "—"}</p>
                     {previous && previous.total > 0 && (
                       <p className={`text-xs ${current.total >= previous.total ? "text-emerald-700" : "text-gray-500"}`}>
-                        {current.total >= previous.total ? "▲" : "▼"} {Math.abs(Math.round(((current.total - previous.total) / previous.total) * 100))}% so far
+                        {current.total >= previous.total ? "▲" : "▼"} {Math.abs(Math.round(((current.total - previous.total) / previous.total) * 100))}% {t("so far")}
                       </p>
                     )}
                   </div>
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">Total shown ({buckets.length} {name}s)</p>
+                    <p className="text-sm text-gray-500">{t(period === "week" ? "Total shown ({n} weeks)" : period === "month" ? "Total shown ({n} months)" : "Total shown ({n} years)", { n: buckets.length })}</p>
                     <p className="text-2xl font-bold text-gray-900">{money(current.cumulative)}</p>
                   </div>
                 </div>
@@ -148,15 +152,15 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                   <table className="w-full min-w-[720px] text-left text-sm">
                     <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                       <tr>
-                        <th className="px-3 py-2">{period === "week" ? "Week" : period === "month" ? "Month" : "Year"}</th>
-                        <th className="px-3 py-2 text-right">Visits</th>
-                        <th className="px-3 py-2 text-right">Services</th>
-                        <th className="px-3 py-2 text-right">Travel</th>
-                        <th className="px-3 py-2 text-right">Shop</th>
-                        <th className="px-3 py-2 text-right">Tips</th>
+                        <th className="px-3 py-2">{t(period === "week" ? "Week" : period === "month" ? "Month" : "Year")}</th>
+                        <th className="px-3 py-2 text-right">{t("Visits")}</th>
+                        <th className="px-3 py-2 text-right">{t("Services")}</th>
+                        <th className="px-3 py-2 text-right">{t("Travel")}</th>
+                        <th className="px-3 py-2 text-right">{t("Shop")}</th>
+                        <th className="px-3 py-2 text-right">{t("Tips")}</th>
                         <th className="px-3 py-2 text-right">+/-</th>
-                        <th className="px-3 py-2 text-right">Total</th>
-                        <th className="px-3 py-2 text-right">Running total</th>
+                        <th className="px-3 py-2 text-right">{t("Total")}</th>
+                        <th className="px-3 py-2 text-right">{t("Running total")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -165,7 +169,7 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                           <td className="px-3 py-2">
                             <span className="font-medium">{b.label}</span>
                             <span className="mt-1 block h-1.5 rounded-full bg-teal-500" style={{ width: `${Math.round((Math.max(0, b.total) / max) * 100)}%` }} />
-                            {b.missingPrices > 0 && <span className="block text-xs text-amber-700">{b.missingPrices} without a price</span>}
+                            {b.missingPrices > 0 && <span className="block text-xs text-amber-700">{t("{n} without a price", { n: b.missingPrices })}</span>}
                           </td>
                           <td className="px-3 py-2 text-right">{b.visits}</td>
                           <td className="px-3 py-2 text-right">{money(b.services)}</td>
@@ -184,24 +188,22 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
 
               {data && (
                 <p className="text-xs text-gray-500">
-                  From visits that have taken place (no-shows and cancelled visits don&apos;t count): your listed service price (with any
-                  sale), travel fee and shop items, before tax. Tips are card tips paid through your pay links. Running total: from the
-                  oldest {name} shown.
+                  {t("From visits that have taken place (no-shows and cancelled visits don't count): your listed service price (with any sale), travel fee and shop items, before tax. Tips are card tips paid through your pay links. Running total: from the oldest period shown.")}
                 </p>
               )}
 
               {/* Add or subtract an amount */}
               {data && (
                 <section className="rounded-2xl border bg-white p-4">
-                  <h3 className="font-semibold">Add or subtract an amount</h3>
-                  <p className="text-sm text-gray-500">Cash tips, a walk-in paid in cash, a refund, a discount you gave… It counts on its date.</p>
+                  <h3 className="font-semibold">{t("Add or subtract an amount")}</h3>
+                  <p className="text-sm text-gray-500">{t("Cash tips, a walk-in paid in cash, a refund, a discount you gave… It counts on its date.")}</p>
                   {!data.adjustmentsReady ? (
                     <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Run supabase/revenue_adjustments.sql in Supabase to add amounts.</p>
                   ) : (
                     <>
                       <div className="mt-3 flex flex-wrap items-end gap-2 text-sm">
                         <label className="flex flex-col">
-                          Date
+                          {t("Date")}
                           <input type="date" value={adj.date} max={todayLocal()} onChange={(e) => setAdj({ ...adj, date: e.target.value })} className="rounded-lg border p-1.5" />
                         </label>
                         <div className="inline-flex overflow-hidden rounded-lg border">
@@ -213,17 +215,17 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                               onClick={() => setAdj({ ...adj, sign: sgn })}
                               className={`px-3 py-1.5 font-bold ${adj.sign === sgn ? (sgn === "+" ? "bg-emerald-600 text-white" : "bg-red-600 text-white") : "bg-white"}`}
                             >
-                              {sgn === "+" ? "+ Add" : "− Subtract"}
+                              {sgn === "+" ? t("+ Add") : t("− Subtract")}
                             </button>
                           ))}
                         </div>
                         <label className="flex flex-col">
-                          Amount
+                          {t("Amount")}
                           <input type="number" min={0} step="0.01" value={adj.amount} placeholder="40" onChange={(e) => setAdj({ ...adj, amount: e.target.value })} className="w-28 rounded-lg border p-1.5" />
                         </label>
                         <label className="flex min-w-[12rem] flex-1 flex-col">
-                          Note
-                          <input value={adj.note} maxLength={200} placeholder="e.g. Cash tip from Ann" onChange={(e) => setAdj({ ...adj, note: e.target.value })} className="rounded-lg border p-1.5" />
+                          {t("Note")}
+                          <input value={adj.note} maxLength={200} placeholder={t("e.g. Cash tip from Ann")} onChange={(e) => setAdj({ ...adj, note: e.target.value })} className="rounded-lg border p-1.5" />
                         </label>
                         <button
                           type="button"
@@ -234,7 +236,7 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                           }}
                           className="rounded-lg bg-indigo-600 px-4 py-1.5 font-semibold text-white disabled:opacity-50"
                         >
-                          {saving ? "Saving…" : "Save"}
+                          {saving ? t("Saving…") : t("Save")}
                         </button>
                       </div>
                       {data.adjustments.length > 0 && (
@@ -247,10 +249,10 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                               </span>
                               <button
                                 type="button"
-                                onClick={() => window.confirm("Remove this amount?") && post({ action: "remove", id: a.id })}
+                                onClick={() => window.confirm(t("Remove this amount?")) && post({ action: "remove", id: a.id })}
                                 className="text-xs font-semibold text-red-700 underline"
                               >
-                                Remove
+                                {t("Remove")}
                               </button>
                             </li>
                           ))}
