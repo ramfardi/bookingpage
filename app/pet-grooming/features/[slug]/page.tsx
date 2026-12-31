@@ -113,9 +113,13 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
       {/* How it works, step by step */}
       <section className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-20">
-          {f.sections.map((s, i) => (
-            <div key={s.title} className={`flex flex-wrap items-center gap-12 ${i % 2 ? "flex-row-reverse" : ""}`}>
-              <div className={`min-w-0 flex-[1_1_400px] ${s.shot && hasShot(s.shot.file) ? "" : "max-w-3xl"}`}>
+          {f.sections.map((s, i) => {
+            // Two screenshots: text on top, the screenshots side by side (not stacked in a narrow column).
+            const shot = s.shot && hasShot(s.shot.file) ? s.shot : null;
+            const extra = shot && s.extra && hasShot(s.extra.file) ? s.extra : null;
+            return (
+            <div key={s.title} className={extra ? "flex flex-col gap-10" : `flex flex-wrap items-center gap-12 ${i % 2 && shot ? "flex-row-reverse" : ""}`}>
+              <div className={`min-w-0 ${extra ? "max-w-3xl" : `flex-[1_1_400px] ${shot ? "" : "max-w-3xl"}`}`}>
                 <span className="text-sm font-semibold uppercase tracking-widest text-teal-700">Step {i + 1}</span>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-balance">{s.title}</h2>
                 <p className="mt-3 text-lg text-slate-700">{s.text}</p>
@@ -130,14 +134,21 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
                   ))}
                 </ul>
               </div>
-              {s.shot && hasShot(s.shot.file) && (
-                <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
-                  <FeatureShot file={s.shot.file} alt={s.shot.alt} />
-                  {s.extra && hasShot(s.extra.file) && <FeatureShot file={s.extra.file} alt={s.extra.alt} />}
+              {extra ? (
+                <div className="grid items-center gap-8 sm:grid-cols-2">
+                  <FeatureShot file={shot!.file} alt={shot!.alt} />
+                  <FeatureShot file={extra.file} alt={extra.alt} />
                 </div>
+              ) : (
+                shot && (
+                  <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6">
+                    <FeatureShot file={shot.file} alt={shot.alt} />
+                  </div>
+                )
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
