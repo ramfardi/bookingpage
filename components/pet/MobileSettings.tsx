@@ -23,7 +23,7 @@ import {
  */
 
 type Mobile = NonNullable<CustomerConfig["mobile"]>;
-type Where = "salon" | "mobile" | "both";
+export type Where = "salon" | "mobile" | "both";
 
 const input =
   "w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-600 focus:outline-none";
@@ -44,7 +44,10 @@ export default function MobileSettings({
   onUpgrade,
   services,
   askFresh = false,
+  onWhere,
 }: {
+  /* Setup: told the answer (salon only / mobile only / both), for the starter texts. */
+  onWhere?: (where: Where) => void;
   /* Setup: nothing chosen yet, the groomer answers the question. */
   askFresh?: boolean;
   /* Packages and the services in them (a package is mobile if any of them is). */
@@ -69,12 +72,17 @@ export default function MobileSettings({
   );
   // Setup: a saved draft restored after the page opened already has an answer.
   useEffect(() => {
-    if (where === null && m.enabled) setWhere(Object.values(m.serviceModes ?? {}).some((v) => v !== "mobile") ? "both" : "mobile");
+    if (where === null && m.enabled) {
+      const w = Object.values(m.serviceModes ?? {}).some((v) => v !== "mobile") ? "both" : "mobile";
+      setWhere(w);
+      onWhere?.(w);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.enabled]);
 
   function choose(next: Where) {
     setWhere(next);
+    onWhere?.(next);
     if (next === "salon") set({ enabled: false });
     else if (next === "mobile") set({ enabled: true, serviceModes: {} });
     else set({ enabled: true });

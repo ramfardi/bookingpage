@@ -18,7 +18,10 @@ import {
 } from "@/app/lib/industries";
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
-import MobileSettings from "@/components/pet/MobileSettings";
+import MobileSettings, { type Where as MobileWhere } from "@/components/pet/MobileSettings";
+
+/* Which starter homepage/About texts a new pet site gets (app/lib/i18n/text/salonStarter.ts). */
+type StarterKind = "salon" | "mobile";
 import MessagingSettings from "@/components/pet/MessagingSettings";
 import PetsGroomedSetting from "@/components/pet/PetsGroomedSetting";
 import { isCatService, isDogService, type PetsGroomed } from "@/app/lib/petKinds";
@@ -30,6 +33,7 @@ import { DEFAULT_AGREEMENT_TEXT, DEFAULT_AGREEMENT_TITLE } from "@/app/lib/agree
 import { capitalizeWords } from "@/app/lib/textFormat";
 import { CLIENT_LANGUAGES, LANGUAGE_INFO, isClientLanguage, type ClientLanguage } from "@/app/lib/i18n";
 import { setupDefaults, type StarterTexts } from "@/app/lib/i18n/text/setupDefaults";
+import { salonStarter } from "@/app/lib/i18n/text/salonStarter";
 import { OWNER_LANGUAGE_NAMES, isOwnerLanguage, ownerT, type OwnerLanguage } from "@/app/lib/i18n/owner";
 import { OwnerLanguageProvider, rich } from "@/components/OwnerLanguage";
 import { SETUP_LANG_EVENT } from "@/components/navbar/SalesNavbar";
@@ -83,6 +87,13 @@ function buildTimeSlots(startHour: string, endHour: string) {
   }
 
   return slots;
+}
+
+const emptyWeek = (): Record<string, string[]> => ({ Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] });
+/* Pet grooming's starting schedule: Monday to Friday, 9:00 to 17:00. */
+function petDefaultWeek(): Record<string, string[]> {
+  const day = buildTimeSlots("09:00", "17:00");
+  return { ...emptyWeek(), Mon: [...day], Tue: [...day], Wed: [...day], Thu: [...day], Fri: [...day] };
 }
 
 
@@ -402,16 +413,16 @@ const [instantQuote, setInstantQuote] = useState({
   enabled: false,
 });
 
-// Pet grooming tools (only saved for the "pet" template). On by default.
+// Pet grooming tools (only saved for the "pet" template). Off by default: the groomer ticks what they want.
 const [rebookReminder, setRebookReminder] =
-  useState<RebookReminderConfig>(DEFAULT_REBOOK_REMINDER);
+  useState<RebookReminderConfig>({ ...DEFAULT_REBOOK_REMINDER, enabled: false });
 const [petQuote, setPetQuote] =
-  useState<PetQuoteConfig>(DEFAULT_PET_QUOTE);
+  useState<PetQuoteConfig>({ ...DEFAULT_PET_QUOTE, enabled: false });
 
 
   const [deposit, setDeposit] = useState(template.defaultData.deposit);
   // Pet grooming: how the groomer gets paid (app/lib/payMethods.ts).
-  const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: [] });
+  const [payments, setPayments] = useState<NonNullable<CustomerConfig["payments"]>>({ methods: ["cash", "card_reader"] });
   // Pet grooming: the language the site's clients see (English by default).
   const [clientLang, setClientLang] = useState<ClientLanguage>("en");
   // Pet grooming: the language the GROOMER reads (setup, welcome email), from
@@ -456,6 +467,8 @@ const [petQuote, setPetQuote] =
     services: [],
     showArea: true,
   });
+  // The answer to "Do you ever groom at clients' homes?" (null: not answered yet = salon texts).
+  const [mobileWhere, setMobileWhere] = useState<MobileWhere | null>(null);
 
   // Email / text for clients and the owner (pet grooming, app/lib/messaging.ts).
   const [messaging, setMessaging] = useState<NonNullable<CustomerConfig["messaging"]>>({});
@@ -637,7 +650,37 @@ const [petQuote, setPetQuote] =
       ])
     ),
   };
-  const starterTexts = (lang: ClientLanguage): StarterTexts => (lang === "en" ? englishStarter : setupDefaults[lang]);
+  /* Starter homepage + About texts: the van ones only for mobile-only groomers
+     (MobileSettings answer), salon ones otherwise (also "Both"). */
+  const starterKind: StarterKind = templateId === "pet" && mobileWhere === "mobile" ? "mobile" : "salon";
+  const starterTexts = (lang: ClientLanguage, kind: StarterKind = starterKind): StarterTexts => {
+    const base = lang === "en" ? englishStarter : setupDefaults[lang];
+    return templateId === "pet" && kind === "salon" ? { ...base, ...salonStarter[lang] } : base;
+  };
+
+  /* Salon <-> mobile answer changed: starter texts still as we wrote them follow it. */
+  const shownKind = useRef<StarterKind>("salon");
+  useEffect(() => {
+    const prev = shownKind.current;
+    shownKind.current = starterKind;
+    if (templateId !== "pet" || prev === starterKind) return;
+    const a = starterTexts(clientLang, prev);
+    const b = starterTexts(clientLang, starterKind);
+    setLanding((cur) => {
+      const out = { ...cur };
+      for (const k of ["header1", "header2", "subheader1", "subheader2"] as const) {
+        if (cur[k] === a.landing[k]) out[k] = b.landing[k];
+      }
+      return out;
+    });
+    setAbout((cur) => ({
+      ...cur,
+      ...(cur.title === a.about.title ? { title: b.about.title } : {}),
+      ...(cur.description === a.about.description ? { description: b.about.description } : {}),
+      ...(JSON.stringify(cur.highlights ?? []) === JSON.stringify(a.about.highlights) ? { highlights: [...b.about.highlights] } : {}),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [starterKind]);
 
   /* A starter service in another language. Only text still as we wrote it changes; the groomer's own edits stay. */
   function localizeService<T extends { name: string; description?: string; price?: string; includes?: string[] }>(
@@ -692,7 +735,7 @@ useEffect(() => {
     skipTemplateReset.current = null;
     return;
   }
-  const local = templateId === "pet" && clientLang !== "en" ? starterTexts(clientLang) : null;
+  const local = templateId === "pet" ? starterTexts(clientLang) : null;
   setLanding(local ? { ...template.defaultData.landing, ...local.landing } : template.defaultData.landing);
 
   setHeroImage(template.defaultData.heroImage);
@@ -708,9 +751,17 @@ useEffect(() => {
   }));
 
 
+    // Pet grooming: Monday to Friday, 9 to 5 available to start with (the
+    // groomer changes it on the Schedule step). Other templates start empty.
+    setSchedule((cur) => {
+      const petWeek = petDefaultWeek();
+      if (templateId === "pet") return { ...cur, days: petWeek };
+      return JSON.stringify(cur.days) === JSON.stringify(petWeek) ? { ...cur, days: emptyWeek() } : cur;
+    });
+
     // Pet grooming starts with a complete, priced menu (and icons);
     // other templates with a plain unticked list.
-    const details = (template.defaultData as { serviceDetails?: TemplateService[] }).serviceDetails;
+    const details =(template.defaultData as { serviceDetails?: TemplateService[] }).serviceDetails;
     setServices(
       details
         ? details.map((s) => localizeService({
@@ -1856,7 +1907,7 @@ if (createdSiteId && createdSubdomain) {
         onChange={(e) => {
           setUseDefaultHero(e.target.checked);
           if (e.target.checked) {
-            setLanding(template.defaultData.landing);
+            setLanding(templateId === "pet" ? { ...template.defaultData.landing, ...starterTexts(clientLang).landing } : template.defaultData.landing);
           }
         }}
       />
@@ -1981,6 +2032,7 @@ if (createdSiteId && createdSubdomain) {
           if (e.target.checked) {
             setAbout((prev) => ({
               ...template.defaultData.about,
+              ...(templateId === "pet" ? { ...starterTexts(clientLang).about, highlights: [...starterTexts(clientLang).about.highlights] } : {}),
               gallery: [],
               ownerPhoto: prev.ownerPhoto,
               ownerName: prev.ownerName,
@@ -2642,6 +2694,7 @@ if (createdSiteId && createdSubdomain) {
 			/>
 			<MobileSettings
 			  askFresh
+			  onWhere={setMobileWhere}
 			  mobile={mobile}
 			  services={services.filter((s) => s.enabled && s.name.trim()).map((s) => s.name)}
 			  onChange={setMobile}
