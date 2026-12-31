@@ -25,7 +25,10 @@ export default function ShopSettings({
   onUpgrade,
   onMessage,
   services = [],
+  starter,
 }: {
+  // Starter products (app/lib/shopDefaults.ts), added when the shop is switched on with none yet.
+  starter?: () => Pick<ShopConfig, "title" | "intro" | "items">;
   services?: string[]; // service + package names, for "Suggest with"
   shop?: ShopConfig;
   onChange: (shop: ShopConfig) => void;
@@ -86,7 +89,17 @@ export default function ShopSettings({
       ) : (
         <>
           <label className="mt-4 flex items-center gap-2 text-sm font-medium text-gray-800">
-            <input type="checkbox" className="h-4 w-4" checked={cfg.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+            <input type="checkbox" className="h-4 w-4" checked={cfg.enabled} onChange={(e) => {
+              const on = e.target.checked;
+              // First time on, no products yet: the demo's starter products, ready to edit.
+              if (on && starter && !cfg.items.some((i) => i.name.trim())) {
+                const d = starter();
+                set({ enabled: true, title: cfg.title?.trim() || d.title, intro: cfg.intro?.trim() || d.intro, items: d.items });
+                onMessage(`We added ${d.items.length} example products. Change the prices, photos or text, or delete any you don't sell.`);
+                return;
+              }
+              set({ enabled: on });
+            }} />
             Show my shop on my website
           </label>
           <p className="ml-6 text-xs text-gray-500">

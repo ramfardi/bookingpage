@@ -40,6 +40,7 @@ import ServiceRulesSettings from "@/components/pet/ServiceRulesSettings";
 import { MAX_FAQ } from "@/components/pet/FaqSection";
 import DayPlanSettings from "@/components/pet/DayPlanSettings";
 import TeamSettings from "@/components/pet/TeamSettings";
+import { defaultShop } from "@/app/lib/shopDefaults";
 import OwnerVerify from "@/components/pet/OwnerVerify";
 import AccountSettings from "@/components/AccountSettings";
 import { staffOffered, visibleMembers } from "@/app/lib/staff";
@@ -2142,6 +2143,7 @@ const galleryImages = (
         locked={!hasPro}
         onUpgrade={() => setBillingOpen(true)}
         onMessage={notify}
+        starter={() => defaultShop(customer)}
         services={normalizedItems.map((i: { label?: string }) => i.label?.trim() ?? "").filter(Boolean)}
       />
     </section>
