@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { ownerLanguage, ownerText } from "@/app/lib/i18n/owner";
 import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
 import { emails } from "@/app/lib/i18n/text/emails";
 import {
@@ -104,29 +105,33 @@ export function cancelRequestToOwnerEmail(info: {
   depositPaid?: boolean;
 }): Email {
   const { customer } = info;
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
   const who = info.clientName?.trim() || info.clientEmail;
-  const when = `${formatDate(info.date)} at ${formatTime(info.time)}`;
+  const when = ot("{date} at {time}", { date: formatDate(info.date, lang), time: formatTime(info.time, lang) });
+  const day = shortDay(info.date, lang);
 
-  const e = new EmailBuilder(themeFor(customer), `${who} would like to cancel ${info.service} on ${shortDay(info.date)}.`);
-  e.heading("Cancellation request");
-  e.paragraph(bold(`**${who}** would like to cancel their appointment.`));
+  const e = new EmailBuilder(themeFor(customer), ot("{who} would like to cancel {service} on {date}.", { who, service: info.service, date: day }));
+  e.heading(ot("Cancellation request"));
+  e.paragraph(bold(ot("**{who}** would like to cancel their appointment.", { who })));
   e.details([
-    ["Client", info.clientName],
-    ["Email", info.clientEmail],
-    ["Pet", info.petName],
-    ["Service", info.service],
-    ["When", when],
-    ["Deposit", info.depositPaid ? "Paid" : undefined],
+    [ot("Client"), info.clientName],
+    [ot("Email"), info.clientEmail],
+    [ot("Pet"), info.petName],
+    [ot("Service"), info.service],
+    [ot("When"), when],
+    [ot("Deposit"), info.depositPaid ? ot("Paid") : undefined],
   ]);
-  if (info.reason?.trim()) e.callout(info.reason.trim(), "info", "Their reason");
-  e.button("Review and cancel", info.cancelUrl);
+  if (info.reason?.trim()) e.callout(info.reason.trim(), "info", ot("Their reason"));
+  e.button(ot("Review and cancel"), info.cancelUrl);
   e.small(
-    "Cancelling frees the time on your booking page, stops the client's reminders and emails them that it's cancelled. Until you do, the appointment stays on your calendar. You can also cancel it from Upcoming in your editor."
+    ot("Cancelling frees the time on your booking page, stops the client's reminders and emails them that it's cancelled. Until you do, the appointment stays on your calendar. You can also cancel it from Upcoming in your editor.")
   );
-  if (info.depositPaid) e.small("They paid a deposit: refund it (or not) following your policy.");
+  if (info.depositPaid) e.small(ot("They paid a deposit: refund it (or not) following your policy."));
 
   return {
-    subject: clean(`Cancellation request: ${info.service} – ${who} – ${shortDay(info.date)}`),
-    ...e.build({ footer: ["You're receiving this because a client used the link in their appointment email.", POWERED_BY] }),
+    subject: clean(ot("Cancellation request: {service} – {who} – {date}", { service: info.service, who, date: day })),
+    ...e.build({ lang, footer: [ot("You're receiving this because a client used the link in their appointment email."), POWERED_BY] }),
   };
 }

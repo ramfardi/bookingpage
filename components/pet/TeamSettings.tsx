@@ -709,14 +709,14 @@ function HourlyEditor({ hourly, onChange }: { hourly: HourlyRate[] | undefined; 
   return (
     <div>
       <p className="text-sm font-medium text-gray-700">
-        Hourly pay {current !== null && <span className="font-normal text-gray-500">(now {current}/h)</span>}
+        {t("Hourly pay")} {current !== null && <span className="font-normal text-gray-500">({t("now")} {current}/h)</span>}
       </p>
       {list.length > 0 && (
         <ul className="mt-1 space-y-1 text-sm">
           {list.map((r) => (
             <li key={r.from} className="flex items-center justify-between rounded-lg bg-gray-50 px-2 py-1">
               <span>
-                {r.rate}/h from {r.from}
+                {t("{rate}/h from {date}", { rate: r.rate, date: r.from })}
               </span>
               <button
                 type="button"
@@ -734,7 +734,7 @@ function HourlyEditor({ hourly, onChange }: { hourly: HourlyRate[] | undefined; 
       )}
       <div className="mt-2 flex flex-wrap items-end gap-2 text-sm">
         <label className="flex flex-col">
-          Per hour
+          {t("Per hour")}
           <input
             type="number"
             min={0}
@@ -753,7 +753,7 @@ function HourlyEditor({ hourly, onChange }: { hourly: HourlyRate[] | undefined; 
           {list.length ? t("Add new rate") : t("Set rate")}
         </button>
       </div>
-      <p className="mt-1 text-xs text-gray-500">Optional. Paid on clocked hours, on top of any commission. Leave empty for commission only.</p>
+      <p className="mt-1 text-xs text-gray-500">{t("Optional. Paid on clocked hours, on top of any commission. Leave empty for commission only.")}</p>
     </div>
   );
 }

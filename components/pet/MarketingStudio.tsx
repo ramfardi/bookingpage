@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -96,6 +97,7 @@ export default function MarketingStudio({
   hasPro: boolean;
   onMakeGrid?: (dataUrl: string) => void; // "Turn into a profile grid": the post drawn big, for the grid maker
 }) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawId = useRef(0); // only the latest drawing is shown
   const [template, setTemplate] = useState<Template>("sale");
@@ -456,17 +458,16 @@ export default function MarketingStudio({
 
   return (
     <section className="mb-8 rounded-2xl border bg-white p-4">
-      <h3 className="font-medium">Instagram posts</h3>
+      <h3 className="font-medium">{t("Instagram posts")}</h3>
       <p className="mt-1 text-sm text-gray-500">
-        Ready-to-post images made from your services, prices and schedule. Pick a template, adjust it, then share it to
-        Instagram or download it. A caption is written for you.
+        {t("Ready-to-post images made from your services, prices and schedule. Pick a template, adjust it, then share it to Instagram or download it. A caption is written for you.")}
       </p>
 
       <div className="mt-4 grid grid-cols-3 gap-2" role="tablist">
         {([
-          ["sale", "🏷️ Sale"],
-          ["spots", "📅 Open spots"],
-          ["prices", "💰 Price list"],
+          ["sale", t("🏷️ Sale")],
+          ["spots", t("📅 Open spots")],
+          ["prices", t("💰 Price list")],
         ] as [Template, string][]).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={template === id} className={tabBtn(template === id)} onClick={() => setTemplate(id)}>
             {label}
@@ -479,22 +480,22 @@ export default function MarketingStudio({
           (items.length ? (
             <>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-gray-700">Service or package</span>
+                <span className="mb-1 block font-medium text-gray-700">{t("Service or package")}</span>
                 <select className={input} value={saleItem} onChange={(e) => setSaleItem(e.target.value)}>
                   {items.map((i) => (
                     <option key={i.label} value={i.label}>
                       {i.label}
-                      {salePercent(customer, i) ? ` (${salePercent(customer, i)}% off now)` : ""}
+                      {salePercent(customer, i) ? ` (${t("{p}% off now", { p: salePercent(customer, i) ?? 0 })})` : ""}
                     </option>
                   ))}
                 </select>
               </label>
               {fromPriceList ? (
-                <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">✓ Uses the {sPct}% sale already on your price list, so online bookings get this price.</p>
+                <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">✓ {t("Uses the {p}% sale already on your price list, so online bookings get this price.", { p: sPct })}</p>
               ) : (
                 <>
                   <label className="flex items-center gap-2 text-sm text-gray-700">
-                    Discount
+                    {t("Discount")}
                     <select className="rounded-lg border px-2 py-1" value={manualPct} onChange={(e) => setManualPct(Number(e.target.value))}>
                       {[5, 10, 15, 20, 25, 30, 40, 50].map((p) => (
                         <option key={p} value={p}>
@@ -504,24 +505,24 @@ export default function MarketingStudio({
                     </select>
                   </label>
                   <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-                    This service isn&apos;t on sale on your price list, so online bookings still show the full price.{" "}
-                    {hasPro ? "Set the sale in Services & prices so they match." : "Sales on your price list are a Pro feature; honour this price when clients book."}
+                    {t("This service isn't on sale on your price list, so online bookings still show the full price.")}{" "}
+                    {hasPro ? t("Set the sale in Services & prices so they match.") : t("Sales on your price list are a Pro feature; honour this price when clients book.")}
                   </p>
                 </>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                <input className={input} value={saleHeadline} maxLength={40} onChange={(e) => setSaleHeadline(e.target.value)} placeholder="Headline" />
-                <input className={input} value={saleEnds} maxLength={40} onChange={(e) => setSaleEnds(e.target.value)} placeholder="e.g. Until Jan 31 (optional)" />
+                <input className={input} value={saleHeadline} maxLength={40} onChange={(e) => setSaleHeadline(e.target.value)} placeholder={t("Headline")} />
+                <input className={input} value={saleEnds} maxLength={40} onChange={(e) => setSaleEnds(e.target.value)} placeholder={t("e.g. Until Jan 31 (optional)")} />
               </div>
             </>
           ) : (
-            <p className="text-sm text-gray-500">Add services with prices first (Services &amp; prices tab).</p>
+            <p className="text-sm text-gray-500">{t("Add services with prices first (Services & prices tab).")}</p>
           ))}
 
         {template === "spots" && (
           <>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-gray-700">Show open times for</span>
+              <span className="mb-1 block font-medium text-gray-700">{t("Show open times for")}</span>
               <select className={input} value={spotService} onChange={(e) => setSpotService(e.target.value)}>
                 {items.map((i) => (
                   <option key={i.label} value={i.label}>
@@ -530,11 +531,11 @@ export default function MarketingStudio({
                 ))}
               </select>
             </label>
-            <input className={input} value={spotsHeadline} maxLength={40} onChange={(e) => setSpotsHeadline(e.target.value)} placeholder="Headline" />
+            <input className={input} value={spotsHeadline} maxLength={40} onChange={(e) => setSpotsHeadline(e.target.value)} placeholder={t("Headline")} />
             <p className="text-xs text-gray-500">
-              {spotsLoading ? "Checking your schedule…" : `From your real open times for the next 7 days${customer.mobile?.enabled ? ", with your zone for each day" : ""}.`}{" "}
+              {spotsLoading ? t("Checking your schedule…") : customer.mobile?.enabled ? t("From your real open times for the next 7 days, with your zone for each day.") : t("From your real open times for the next 7 days.")}{" "}
               <button type="button" className="font-semibold text-indigo-700 underline" onClick={loadSpots}>
-                Refresh
+                {t("Refresh")}
               </button>
             </p>
           </>
@@ -542,8 +543,8 @@ export default function MarketingStudio({
 
         {template === "prices" && (
           <>
-            <input className={input} value={pricesHeadline} maxLength={40} onChange={(e) => setPricesHeadline(e.target.value)} placeholder="Headline" />
-            <p className="text-xs text-gray-500">Your services in price-list order, with sale prices. {size === "post" ? "Up to 7 fit a post; a story fits 11." : "Up to 11 fit a story."}</p>
+            <input className={input} value={pricesHeadline} maxLength={40} onChange={(e) => setPricesHeadline(e.target.value)} placeholder={t("Headline")} />
+            <p className="text-xs text-gray-500">{t("Your services in price-list order, with sale prices.")} {size === "post" ? t("Up to 7 fit a post; a story fits 11.") : t("Up to 11 fit a story.")}</p>
           </>
         )}
 
@@ -551,7 +552,7 @@ export default function MarketingStudio({
         <div className="flex flex-wrap items-center gap-2">
           {PICKER_SIZES.map((s) => (
             <button key={s} type="button" className={tabBtn(size === s)} onClick={() => setSize(s)}>
-              {SIZES[s].label}
+              {t(SIZES[s].label)}
             </button>
           ))}
           <span className="ml-2 flex gap-1.5">
@@ -559,7 +560,7 @@ export default function MarketingStudio({
               <button
                 key={c}
                 type="button"
-                aria-label={`Colour ${c}`}
+                aria-label={t("Colour {c}", { c })}
                 onClick={() => setColor(c)}
                 className={`h-7 w-7 rounded-full ring-offset-2 ${color === c ? "ring-2 ring-gray-900" : ""}`}
                 style={{ background: c }}
@@ -569,13 +570,13 @@ export default function MarketingStudio({
         </div>
 
         <div>
-          <p className="mb-1 text-sm font-medium text-gray-700">Background photo</p>
+          <p className="mb-1 text-sm font-medium text-gray-700">{t("Background photo")}</p>
           <div className="flex gap-2 overflow-x-auto pb-1">
             <button type="button" onClick={() => setBgSrc(null)} className={`h-16 w-16 shrink-0 rounded-lg border-2 text-xs font-semibold ${!bgSrc ? "border-indigo-600" : "border-transparent"}`} style={{ background: color, color: "#fff" }}>
-              None
+              {t("None")}
             </button>
             <label className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-center text-[11px] font-semibold text-gray-600">
-              Upload
+              {t("Upload")}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => onUpload(e.target.files?.[0])} />
             </label>
             {gallery.map((u) => (
@@ -586,7 +587,7 @@ export default function MarketingStudio({
           </div>
           {bgSrc && (
             <label className="mt-2 flex items-center gap-3 text-sm text-gray-700">
-              Darken photo
+              {t("Darken photo")}
               <input type="range" min={0} max={90} value={overlay} onChange={(e) => setOverlay(Number(e.target.value))} className="flex-1" />
               <span className="w-10 text-right">{overlay}%</span>
             </label>
@@ -601,10 +602,10 @@ export default function MarketingStudio({
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={share} className="rounded-xl bg-indigo-600 py-3 font-semibold text-white">
-          Share to Instagram
+          {t("Share to Instagram")}
         </button>
         <button type="button" onClick={download} className="rounded-xl border py-3 font-semibold text-gray-800">
-          Download
+          {t("Download")}
         </button>
       </div>
       {onMakeGrid && (
@@ -615,28 +616,28 @@ export default function MarketingStudio({
               const big = await render("grid", 3);
               onMakeGrid(big.toDataURL("image/jpeg", 0.92));
             } catch {
-              setMsg("This background photo can't be used for a grid. Upload it from your device instead.");
+              setMsg(t("This background photo can't be used for a grid. Upload it from your device instead."));
             }
           }}
           className="mt-2 w-full rounded-xl border border-indigo-200 bg-indigo-50 py-3 font-semibold text-indigo-800 hover:bg-indigo-100"
         >
-          🔲 Turn this into a 9-post profile grid
+          {t("🔲 Turn this into a 9-post profile grid")}
         </button>
       )}
-      {msg && <p className="mt-2 text-sm text-gray-700">{msg}</p>}
+      {msg && <p className="mt-2 text-sm text-gray-700">{t(msg)}</p>}
 
       <label className="mt-4 block text-sm">
         <span className="mb-1 flex items-center justify-between font-medium text-gray-700">
-          Caption
-          <button type="button" className="text-xs font-semibold text-indigo-700" onClick={() => navigator.clipboard?.writeText(captionEdit ?? caption).then(() => setMsg("Caption copied."))}>
-            Copy
+          {t("Caption")}
+          <button type="button" className="text-xs font-semibold text-indigo-700" onClick={() => navigator.clipboard?.writeText(captionEdit ?? caption).then(() => setMsg(t("Caption copied.")))}>
+            {t("Copy")}
           </button>
         </span>
         <textarea className={input} rows={6} value={captionEdit ?? caption} onChange={(e) => setCaptionEdit(e.target.value)} />
       </label>
       <p className="mt-2 text-xs text-gray-500">
-        Links in Instagram posts aren&apos;t clickable, so put your booking link ({site}) in your bio. In a story, add it with the link sticker.
-        {!hasPro ? " Pro removes the small \"Made with SimpleBookMe\" credit." : ""}
+        {t("Links in Instagram posts aren't clickable, so put your booking link ({site}) in your bio. In a story, add it with the link sticker.", { site: site ?? "" })}
+        {!hasPro ? " " + t("Pro removes the small \"Made with SimpleBookMe\" credit.") : ""}
       </p>
     </section>
   );

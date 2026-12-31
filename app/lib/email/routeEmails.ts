@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { ownerLanguage, ownerText } from "@/app/lib/i18n/owner";
 import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
 import { emails } from "@/app/lib/i18n/text/emails";
 import {
@@ -188,35 +189,40 @@ export function routeOwnerUpdateEmail(info: {
   total: number;
 }): Email {
   const { customer } = info;
-  const who = (p: RouteOwnerLine["p"]) => [p.petName, p.clientName].filter(Boolean).join(" · ") || "A client";
-  const LABEL = { moved: "Moved", declined: "Kept their time", expired: "No answer", failed: "Couldn't move" };
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const tm = (time: string) => formatTime(time, lang);
+  const day = shortDay(info.date, lang);
+  const who = (p: RouteOwnerLine["p"]) => [p.petName, p.clientName].filter(Boolean).join(" · ") || ot("A client");
+  const LABEL = { moved: ot("Moved"), declined: ot("Kept their time"), expired: ot("No answer"), failed: ot("Couldn't move") };
   const text = (l: RouteOwnerLine) =>
     l.kind === "moved"
-      ? `${who(l.p)}: now ${formatTime(l.p.newTime)} (was ${formatTime(l.p.oldTime)})`
+      ? ot("{who}: now {new} (was {old})", { who: who(l.p), new: tm(l.p.newTime), old: tm(l.p.oldTime) })
       : l.kind === "failed"
-      ? `${who(l.p)}: said yes, but ${formatTime(l.p.newTime)} wasn't free. Stays at ${formatTime(l.p.oldTime)}`
-      : `${who(l.p)}: stays at ${formatTime(l.p.oldTime)}`;
+      ? ot("{who}: said yes, but {new} wasn't free. Stays at {old}", { who: who(l.p), new: tm(l.p.newTime), old: tm(l.p.oldTime) })
+      : ot("{who}: stays at {old}", { who: who(l.p), old: tm(l.p.oldTime) });
 
   const moved = info.lines.filter((l) => l.kind === "moved");
-  const e = new EmailBuilder(themeFor(customer), `${info.answered} of ${info.total} clients have answered.`);
-  e.heading(`Route update for ${shortDay(info.date)}`);
-  e.paragraph(`${info.answered} of ${info.total} clients have answered your new times.`);
+  const e = new EmailBuilder(themeFor(customer), ot("{answered} of {total} clients have answered.", { answered: info.answered, total: info.total }));
+  e.heading(ot("Route update for {date}", { date: day }));
+  e.paragraph(ot("{answered} of {total} clients have answered your new times.", { answered: info.answered, total: info.total }));
   e.details(info.lines.map((l) => [LABEL[l.kind], text(l)] as [string, string]));
   if (moved.length) {
     e.callout(
-      "Moved appointments are updated in Upcoming and Route, with their reminders and texts. Open the attached calendar file to update your own calendar. Travel fees stay as booked.",
+      ot("Moved appointments are updated in Upcoming and Route, with their reminders and texts. Open the attached calendar file to update your own calendar. Travel fees stay as booked."),
       "success",
-      "Already done for you"
+      ot("Already done for you")
     );
   }
-  e.small("See every answer in Edit website → Route → Optimize my route.");
+  e.small(ot("See every answer in Edit website → Route → Optimize my route."));
   return {
     subject: clean(
       moved.length === 1 && info.lines.length === 1
-        ? `${who(moved[0].p)} moved to ${formatTime(moved[0].p.newTime)} on ${shortDay(info.date)}`
-        : `Route update for ${shortDay(info.date)}: ${info.answered} of ${info.total} answered`
+        ? ot("{who} moved to {time} on {date}", { who: who(moved[0].p), time: tm(moved[0].p.newTime), date: day })
+        : ot("Route update for {date}: {answered} of {total} answered", { date: day, answered: info.answered, total: info.total })
     ),
-    ...e.build({ footer: ["SimpleBookMe · Optimize my route"] }),
+    ...e.build({ lang, footer: [ot("SimpleBookMe · Optimize my route")] }),
   };
 }
 

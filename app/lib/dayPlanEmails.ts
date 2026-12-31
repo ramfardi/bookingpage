@@ -12,6 +12,7 @@ import { dayPlanEmail } from "@/app/lib/email/appointmentEmails";
 import { OWNER_STAFF_ID, hasTeam, staffOffered } from "@/app/lib/staff";
 import { loadGroomers } from "@/app/lib/staffServer";
 import { staffDayUrl } from "@/app/lib/staffDay";
+import { ownerLanguage, ownerText, ownerTime } from "@/app/lib/i18n/owner";
 
 /*
  * "My day" morning email (pet grooming, Pro, opt-in: dayPlan.morningEmail).
@@ -72,7 +73,13 @@ export async function scheduleDayPlanEmails(now = Date.now()) {
       if (Temporal.ZonedDateTime.compare(sendAt, nowZ) <= 0) sendAt = sendAt.add({ days: 1 });
       const date = sendAt.toPlainDate().toString();
       const sameDay = nowZ.toPlainDate().equals(sendAt.toPlainDate());
-      const preparedAt = `at ${clock(nowZ)}${sameDay ? "" : " the evening before"}`;
+      // In the salon owner's language (app/lib/i18n/owner.ts).
+      const lang = ownerLanguage(customer);
+      const hhmm = `${String(nowZ.hour).padStart(2, "0")}:${String(nowZ.minute).padStart(2, "0")}`;
+      const preparedAt =
+        lang === "en"
+          ? `at ${clock(nowZ)}${sameDay ? "" : " the evening before"}`
+          : ownerText(lang, sameDay ? "at {time}" : "at {time} the evening before", { time: ownerTime(hhmm, lang) });
       const at = sendAt.toInstant().epochMilliseconds;
 
       const send = async (to: string, email: { subject: string; html: string; text: string }, key: string, fromName = "SimpleBookMe") => {
@@ -108,7 +115,7 @@ export async function scheduleDayPlanEmails(now = Date.now()) {
             preparedAt,
             visits,
             todayUrl: customer.dayPlan?.offline ? `${BASE_URL()}/today/${encodeURIComponent(site.site_id)}` : null,
-            settingsNote: "To stop or change this email, open your editor: Booking & payments → My day.",
+            settingsNote: ownerText(lang, "To stop or change this email, open your editor: Booking & payments → My day."),
           });
           await send(to, email, `day-plan/${site.site_id}/${date}`);
         }
@@ -130,7 +137,7 @@ export async function scheduleDayPlanEmails(now = Date.now()) {
           preparedAt,
           visits,
           todayUrl: null,
-          settingsNote: `To stop these emails, ask ${customer.staff?.ownerName?.trim() || customer.businessName || "the salon owner"}.`,
+          settingsNote: ownerText(lang, "To stop these emails, ask {name}.", { name: customer.staff?.ownerName?.trim() || customer.businessName || ownerText(lang, "the salon owner") }),
           groomer: { name, dayUrl: staffDayUrl(site.site_id, m) },
         });
         // From the salon's name, so the groomer knows who it's from.

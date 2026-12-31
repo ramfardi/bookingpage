@@ -629,33 +629,44 @@ export function rebookReminderEmail(info: {
 
 export function leaveReminderEmail(info: AppointmentInfo & { travel: BookingTravel; leaveByTime: string }): Email {
   const { pet } = splitPet(info);
-  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "your client";
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(info.customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const tm = (time: string) => formatTime(time, lang);
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || ot("your client");
   const t = info.travel;
-  const drive = t.driveMinutes ? `about ${t.driveMinutes} min drive` : "drive time unknown";
+  const drive = t.driveMinutes ? ot("about {n} min drive", { n: t.driveMinutes }) : ot("drive time unknown");
   const e = new EmailBuilder(
     themeFor(info.customer),
-    `Leave by ${formatTime(info.leaveByTime)} for ${who} at ${formatTime(info.time)} (${drive}).`
+    ot("Leave by {leave} for {who} at {time} ({drive}).", { leave: tm(info.leaveByTime), who, time: tm(info.time), drive })
   );
 
-  e.heading(`Leave by ${formatTime(info.leaveByTime)}`);
+  e.heading(ot("Leave by {time}", { time: tm(info.leaveByTime) }));
+  const line =
+    lang === "en"
+      ? travelLine(t)?.toLowerCase()
+      : t.distance !== undefined
+        ? ot("About {d} {unit} away", { d: t.distance, unit: t.unit ?? "km" }).toLowerCase() + (t.driveMinutes ? ` · ${ot("about {n} min drive", { n: t.driveMinutes })}` : "")
+        : undefined;
   e.paragraph(
     bold(
-      `Your mobile appointment with **${who}**${pet ? ` (${pet})` : ""} starts at **${formatTime(info.time)}**. ${
+      `${pet ? ot("Your mobile appointment with **{who}** ({pet}) starts at **{time}**.", { who, pet, time: tm(info.time) }) : ot("Your mobile appointment with **{who}** starts at **{time}**.", { who, time: tm(info.time) })} ${
         t.driveMinutes
-          ? `It's ${travelLine(t)?.toLowerCase()}.`
-          : "We couldn't estimate the drive, so allow extra time."
+          ? ot("It's {line}.", { line: line ?? "" })
+          : ot("We couldn't estimate the drive, so allow extra time.")
       }`
     )
   );
-  e.details(appointmentRows(info, pet, true));
-  e.button("Get directions", directionsUrl(t.location));
-  locationBox(e, t.location);
-  e.small("Drive times are estimates without live traffic. Reply to this email to message the client.");
+  e.details(appointmentRows(info, pet, true, pick(emails, lang), lang));
+  e.button(ot("Get directions"), directionsUrl(t.location));
+  locationBox(e, t.location, undefined, lang);
+  e.small(ot("Drive times are estimates without live traffic. Reply to this email to message the client."));
 
   return {
-    subject: clean(`Time to leave: ${info.service} – ${who} at ${formatTime(info.time)}`),
+    subject: clean(ot("Time to leave: {service} – {who} at {time}", { service: info.service, who, time: tm(info.time) })),
     ...e.build({
-      footer: ["You're receiving this because you have a mobile appointment booked through SimpleBookMe.", POWERED_BY],
+      lang,
+      footer: [ot("You're receiving this because you have a mobile appointment booked through SimpleBookMe."), POWERED_BY],
     }),
   };
 }
@@ -891,22 +902,30 @@ export function invoiceReadyEmail(info: {
   currency?: string;
   reviewUrl: string;
 }): Email {
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(info.customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
   const who = info.clientName?.trim() || info.clientEmail;
   const total = info.items.reduce((s, i) => s + i.cents, 0);
+  const amount = centsText(total, info.currency);
   const e = new EmailBuilder(
     themeFor(info.customer),
-    `${info.petName ? `${info.petName}'s` : "The"} ${info.service} is done. Review the invoice (${centsText(total, info.currency)}) and send it.`
+    info.petName
+      ? ot("{pet}'s {service} is done. Review the invoice ({amount}) and send it.", { pet: info.petName, service: info.service, amount })
+      : ot("The {service} is done. Review the invoice ({amount}) and send it.", { service: info.service, amount })
   );
-  e.heading("Review and send the invoice");
+  e.heading(ot("Review and send the invoice"));
   e.paragraph(
-    bold(`**${who}**${info.petName ? ` (${info.petName})` : ""} · ${info.service} · ${formatDate(info.date)} at ${formatTime(info.time)}.`)
+    bold(
+      `**${who}**${info.petName ? ` (${info.petName})` : ""} · ${info.service} · ${ot("{date} at {time}", { date: formatDate(info.date, lang), time: formatTime(info.time, lang) })}.`
+    )
   );
-  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), ["Total", centsText(total, info.currency)]]);
-  e.button("Review & send", info.reviewUrl);
-  e.small("Add or remove items (de-matting, nail trim, discount...), adjust the price, then send it to the client with your payment link. Nothing is sent until you click Send.");
+  e.details([...info.items.map((i) => [i.label, centsText(i.cents, info.currency)] as [string, string]), [ot("Total"), amount]]);
+  e.button(ot("Review & send"), info.reviewUrl);
+  e.small(ot("Add or remove items (de-matting, nail trim, discount...), adjust the price, then send it to the client with your payment link. Nothing is sent until you click Send."));
   return {
-    subject: clean(`Invoice ready to review: ${info.service} – ${who}`),
-    ...e.build({ footer: ["You're receiving this because you had an appointment booked through SimpleBookMe.", POWERED_BY] }),
+    subject: clean(ot("Invoice ready to review: {service} – {who}", { service: info.service, who })),
+    ...e.build({ lang, footer: [ot("You're receiving this because you had an appointment booked through SimpleBookMe."), POWERED_BY] }),
   };
 }
 
@@ -1016,51 +1035,57 @@ export function dayPlanEmail(info: {
   groomer?: { name: string; dayUrl: string }; // team: a groomer's own email, with their "My day" link
 }): Email {
   const { customer, visits } = info;
+  // In the salon owner's language (app/lib/i18n/owner.ts), also for groomers' copies.
+  const lang = ownerLanguage(customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const tm = (time: string) => formatTime(time, lang);
   const n = visits.length;
-  const day = formatDate(info.date);
-  const e = new EmailBuilder(themeFor(customer), `${n} visit${n === 1 ? "" : "s"} today, first at ${formatTime(visits[0]?.time ?? "")}.`);
-  e.heading(info.groomer ? `${info.groomer.name}, your day: ${day}` : `Your day: ${day}`);
-  e.paragraph(`${n} visit${n === 1 ? "" : "s"}, prepared ${info.preparedAt}. Keep this email: it opens even without signal.`);
-  if (info.groomer) e.paragraph(join("For bookings or changes after that, ", link("open My day", info.groomer.dayUrl), "."));
-  else if (info.todayUrl) e.paragraph(join("For bookings or changes after that, ", link("open Today", info.todayUrl), "."));
+  const day = formatDate(info.date, lang);
+  const visitsText = ot(n === 1 ? "1 visit" : "{n} visits", { n });
+  const e = new EmailBuilder(themeFor(customer), ot("{visits} today, first at {time}.", { visits: visitsText, time: tm(visits[0]?.time ?? "") }));
+  e.heading(info.groomer ? ot("{name}, your day: {date}", { name: info.groomer.name, date: day }) : ot("Your day: {date}", { date: day }));
+  e.paragraph(ot("{visits}, prepared {when}. Keep this email: it opens even without signal.", { visits: visitsText, when: info.preparedAt }));
+  if (info.groomer) e.paragraph(join(ot("For bookings or changes after that, "), link(ot("open My day"), info.groomer.dayUrl), "."));
+  else if (info.todayUrl) e.paragraph(join(ot("For bookings or changes after that, "), link(ot("open Today"), info.todayUrl), "."));
 
   visits.forEach((v, i) => {
     e.divider();
-    e.subheading(`${i + 1}. ${formatTime(v.time)}–${formatTime(v.endTime)} · ${v.petName || "Pet"}${v.clientName ? ` (${v.clientName})` : ""}`);
+    e.subheading(`${i + 1}. ${tm(v.time)}–${tm(v.endTime)} · ${v.petName || ot("Pet")}${v.clientName ? ` (${v.clientName})` : ""}`);
     const p = v.pet;
     e.details([
-      ["Service", v.service],
-      ["Groomer", info.groomer ? null : v.groomer],
-      ["Phone", v.phone ? formatPhone(v.phone) : null],
-      ["Address", v.location ? displayLocation(v.location) : null],
-      ["Pet", [v.petType === "cat" ? "Cat" : v.petType === "dog" ? "Dog" : null, p.breed, p.size, p.coat].filter(Boolean).join(" · ") || null],
-      ["Preferred cut", p.preferredCut],
-      ["Allergies", p.allergies],
-      ["Health", [p.medical, p.medications && `Medications: ${p.medications}`].filter(Boolean).join(" · ") || null],
-      ["Behaviour", p.behaviour],
-      ["Vet", p.vet],
-      ["Total", v.total ? `${v.total}${v.depositPaid ? " (deposit paid)" : ""}` : null],
-      ["Bring", v.shopItems.join(", ") || null],
+      [ot("Service"), v.service],
+      [ot("Groomer"), info.groomer ? null : v.groomer],
+      [ot("Phone"), v.phone ? formatPhone(v.phone) : null],
+      [ot("Address"), v.location ? displayLocation(v.location, ot("pinned on map")) : null],
+      [ot("Pet"), [v.petType === "cat" ? ot("Cat") : v.petType === "dog" ? ot("Dog") : null, p.breed, p.size, p.coat].filter(Boolean).join(" · ") || null],
+      [ot("Preferred cut"), p.preferredCut],
+      [ot("Allergies"), p.allergies],
+      [ot("Health"), [p.medical, p.medications && `${ot("Medications:")} ${p.medications}`].filter(Boolean).join(" · ") || null],
+      [ot("Behaviour"), p.behaviour],
+      [ot("Vet"), p.vet],
+      [ot("Total"), v.total ? `${v.total}${v.depositPaid ? ` ${ot("(deposit paid)")}` : ""}` : null],
+      [ot("Bring"), v.shopItems.join(", ") || null],
     ]);
-    locationBox(e, v.location);
+    locationBox(e, v.location, undefined, lang);
     if (v.vaccineAlert) e.callout(v.vaccineAlert, "warning");
-    if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", info.groomer ? "Salon notes" : "Your notes");
-    if (p.ownerNotes) e.callout(p.ownerNotes, "info", "From the owner");
-    if (v.message) e.callout(v.message, "info", "Booking message");
+    if (v.privateNotes.length) e.callout(v.privateNotes.join("\n"), "info", info.groomer ? ot("Salon notes") : ot("Your notes"));
+    if (p.ownerNotes) e.callout(p.ownerNotes, "info", ot("From the owner"));
+    if (v.message) e.callout(v.message, "info", ot("Booking message"));
   });
 
   e.divider();
   e.small(
-    "Tip: download your area in Google Maps or Apple Maps once, so directions also work without signal. Phone calls and texts work with just cell signal."
+    ot("Tip: download your area in Google Maps or Apple Maps once, so directions also work without signal. Phone calls and texts work with just cell signal.")
   );
   e.small(info.settingsNote);
   return {
-    subject: clean(`Your day: ${n} visit${n === 1 ? "" : "s"} on ${day}`),
+    subject: clean(ot("Your day: {visits} on {date}", { visits: visitsText, date: day })),
     ...e.build({
+      lang,
       footer: [
         info.groomer
-          ? `You're receiving this because ${customer.businessName || "your salon"} added you to their team.`
-          : "You're receiving this because you turned on the morning email in your SimpleBookMe editor.",
+          ? ot("You're receiving this because {name} added you to their team.", { name: customer.businessName || ot("your salon") })
+          : ot("You're receiving this because you turned on the morning email in your SimpleBookMe editor."),
         POWERED_BY,
       ],
     }),

@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import "leaflet/dist/leaflet.css";
 
@@ -71,10 +73,12 @@ const secondary =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50";
 
 /* "14:00" -> "2:00 PM" */
+/* The groomer's language for the date and time helpers (set by RoutePanel on each render). */
+let LANG: OwnerLanguage = "en";
 function displayTime(time: string) {
   const [h, m] = time.split(":").map(Number);
   if (!Number.isFinite(h)) return time;
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return ownerTime(time, LANG);
 }
 
 function shiftDate(date: string, days: number) {
@@ -84,7 +88,7 @@ function shiftDate(date: string, days: number) {
 }
 
 function longDate(date: string) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(ownerLocale(LANG), {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -129,6 +133,9 @@ export default function RoutePanel({
   /* Open straight into "Optimize my route" on the first day it allows. */
   startOptimizing?: boolean;
 }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
+  LANG = lang;
   const [date, setDate] = useState<string | null>(null);
   const [day, setDay] = useState<Day | null>(null);
   const [today, setToday] = useState<string | null>(null);
@@ -256,7 +263,7 @@ export default function RoutePanel({
     if (day.base) {
       const p: Leaflet.LatLngExpression = [day.base.lat, day.base.lon];
       L.marker(p, { icon: L.divIcon({ html: BASE_HTML, className: "", iconSize: [34, 34], iconAnchor: [17, 17] }) })
-        .bindTooltip("Your base")
+        .bindTooltip(t("Your base"))
         .addTo(layer);
       points.push(p);
     }
@@ -330,10 +337,10 @@ export default function RoutePanel({
   const isToday = Boolean(date && today && date === today);
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Route map">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Route map")}>
       {(day?.groomers?.length ?? 0) > 1 && !needsVerify && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b bg-white px-4 py-2 text-sm" role="group" aria-label="Whose route">
-          {[{ id: null as string | null, name: "Everyone", color: "" }, ...day!.groomers!].map((g) => (
+        <div className="flex flex-wrap items-center gap-1.5 border-b bg-white px-4 py-2 text-sm" role="group" aria-label={t("Whose route")}>
+          {[{ id: null as string | null, name: t("Everyone"), color: "" }, ...day!.groomers!].map((g) => (
             <button
               key={g.id ?? "all"}
               type="button"
@@ -354,10 +361,10 @@ export default function RoutePanel({
       )}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-lg font-semibold">Route</h2>
+          <h2 className="mr-2 text-lg font-semibold">{t("Route")}</h2>
           {date && !needsVerify && (
             <>
-              <button type="button" className={secondary} aria-label="Previous day" onClick={() => load(shiftDate(date, -1))}>
+              <button type="button" className={secondary} aria-label={t("Previous day")} onClick={() => load(shiftDate(date, -1))}>
                 ◀
               </button>
               <input
@@ -366,12 +373,12 @@ export default function RoutePanel({
                 value={date}
                 onChange={(e) => e.target.value && load(e.target.value)}
               />
-              <button type="button" className={secondary} aria-label="Next day" onClick={() => load(shiftDate(date, 1))}>
+              <button type="button" className={secondary} aria-label={t("Next day")} onClick={() => load(shiftDate(date, 1))}>
                 ▶
               </button>
               {today && date !== today && (
                 <button type="button" className={secondary} onClick={() => load(today)}>
-                  Today
+                  {t("Today")}
                 </button>
               )}
             </>
@@ -380,11 +387,11 @@ export default function RoutePanel({
         <div className="flex items-center gap-2">
           {!needsVerify && (
             <button type="button" onClick={() => setReportOpen(true)} className={secondary}>
-              Monthly report
+              {t("Monthly report")}
             </button>
           )}
           <button type="button" onClick={onClose} className={secondary}>
-            Close
+            {t("Close")}
           </button>
         </div>
       </header>
@@ -404,7 +411,7 @@ export default function RoutePanel({
             <div ref={mapBox} className="absolute inset-0 z-0" />
             {day && mappedCount === 0 && !loading && (
               <div className="pointer-events-none absolute inset-x-0 top-3 z-[500] mx-auto w-fit rounded-full bg-white/95 px-4 py-2 text-sm text-gray-600 shadow">
-                {day.stops.length ? "No mapped locations this day" : "No appointments this day"}
+                {day.stops.length ? t("No mapped locations this day") : t("No appointments this day")}
               </div>
             )}
 
@@ -449,17 +456,17 @@ export default function RoutePanel({
               {date && <p className="font-semibold text-gray-900">{longDate(date)}</p>}
               {day && (
                 <p className="text-sm text-gray-500">
-                  {day.stops.length} appointment{day.stops.length === 1 ? "" : "s"}
+                  {t(day.stops.length === 1 ? "1 appointment" : "{n} appointments", { n: day.stops.length })}
                   {day.timeZone ? ` · ${day.timeZone}` : ""}
                 </p>
               )}
-              {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-              {loading && <p className="mt-3 text-sm text-gray-500">Loading…</p>}
+              {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
+              {loading && <p className="mt-3 text-sm text-gray-500">{t("Loading…")}</p>}
               {routeStops.length > 0 && (
                 <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
                   <p>
-                    🚐 Driving{isToday ? " today" : ""}: <strong>about {toUnit(dayKm, unit)} {unit}</strong> · ~
-                    {driveMinutesForKm(dayKm)} min{day?.base ? " (from your base and back)" : ""}
+                    🚐 {isToday ? t("Driving today") : t("Driving")}: <strong>{t("about {d} {unit}", { d: toUnit(dayKm, unit), unit })}</strong> · ~
+                    {driveMinutesForKm(dayKm)} min{day?.base ? ` ${t("(from your base and back)")}` : ""}
                   </p>
                   {mapsUrl && (
                     <a
@@ -468,7 +475,7 @@ export default function RoutePanel({
                       rel="noreferrer"
                       className="mt-2 inline-block rounded-lg bg-teal-700 px-3 py-1.5 font-semibold text-white hover:bg-teal-800"
                     >
-                      Open full route in Google Maps
+                      {t("Open full route in Google Maps")}
                     </a>
                   )}
                 </div>
@@ -485,18 +492,17 @@ export default function RoutePanel({
                     }}
                     className="w-full rounded-lg bg-violet-600 px-3 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-violet-700"
                   >
-                    ✨ Optimize my route
+                    {t("✨ Optimize my route")}
                   </button>
                   <p className="mt-2 text-xs leading-5 text-violet-900">
-                    Driving back and forth? We&apos;ll find a shorter order and new times. You review it first, then clients
-                    accept or keep their time with one tap.
+                    {t("Driving back and forth? We'll find a shorter order and new times. You review it first, then clients accept or keep their time with one tap.")}
                   </p>
                 </div>
               )}
 
               {day && !day.base && (
                 <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-                  Add where you drive from in Pet grooming tools → Mobile services to see your base on the map.
+                  {t("Add where you drive from in Pet grooming tools → Mobile services to see your base on the map.")}
                 </p>
               )}
 
@@ -521,11 +527,11 @@ export default function RoutePanel({
                           <p className="text-sm font-semibold text-gray-900">
                             {displayTime(stop.time)} – {displayTime(stop.endTime)}
                             {STATUS_LABEL[stop.status] && (
-                              <span className="ml-2 text-xs font-medium text-gray-500">{STATUS_LABEL[stop.status]}</span>
+                              <span className="ml-2 text-xs font-medium text-gray-500">{t(STATUS_LABEL[stop.status])}</span>
                             )}
                             {stop.cancelRequested && (
                               <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                                Asked to cancel
+                                {t("Asked to cancel")}
                               </span>
                             )}
                           </p>
@@ -544,8 +550,7 @@ export default function RoutePanel({
                             {stop.mobile
                               ? onMap(stop)
                                 ? stop.location
-                                : `${stop.location ?? "No address"} (not on map)`
-                              : "At your location"}
+                                : `${stop.location ?? t("No address")} ${t("(not on map)")}` : t("At your location")}
                           </p>
                         </div>
                       </div>
@@ -580,6 +585,7 @@ function StopCard({
   /* Today's mobile stops: "On my way" / "Running late" emails. */
   notify?: { siteId: string; editToken: string } | null;
 }) {
+  const t = useT();
   const destination = stop.location ? mapTarget(stop.location) : onMap(stop) ? `${stop.lat},${stop.lon}` : null;
   const directions = destination
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
@@ -588,31 +594,31 @@ function StopCard({
     "inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold";
 
   const rows: [string, string | null][] = [
-    ["Client", stop.clientName || stop.clientEmail],
-    ["Pet", stop.petName ? `${stop.petName} (${PET_TYPE_LABEL[stop.petType]}${stop.petTypeGuessed ? "?" : ""})` : PET_TYPE_LABEL[stop.petType]],
-    ["Service", `${stop.service} · ${stop.durationMinutes} min`],
-    ["Address", stop.mobile ? stop.location ?? "Not given" : "At your location"],
+    [t("Client"), stop.clientName || stop.clientEmail],
+    [t("Pet"), stop.petName ? `${stop.petName} (${t(PET_TYPE_LABEL[stop.petType])}${stop.petTypeGuessed ? "?" : ""})` : t(PET_TYPE_LABEL[stop.petType])],
+    [t("Service"), `${stop.service} · ${stop.durationMinutes} min`],
+    [t("Address"), stop.mobile ? stop.location ?? t("Not given") : t("At your location")],
     [
-      "Drive",
+      t("Drive"),
       stop.distance !== null
-        ? `About ${stop.distance} ${stop.unit ?? "km"}${stop.driveMinutes ? ` · ${stop.driveMinutes} min from base` : ""}`
+        ? t("About {d} {unit} away", { d: stop.distance, unit: stop.unit ?? "km" }) + (stop.driveMinutes ? ` · ${t("{n} min from base", { n: stop.driveMinutes })}` : "")
         : null,
     ],
-    ["Travel fee", stop.fee !== null ? (stop.fee > 0 ? money(stop.fee, stop.currency) : "None") : null],
-    ["Deposit", stop.depositPaid ? "Paid" : null],
-    ["Status", STATUS_LABEL[stop.status] ?? null],
+    [t("Travel fee"), stop.fee !== null ? (stop.fee > 0 ? money(stop.fee, stop.currency) : t("None")) : null],
+    [t("Deposit"), stop.depositPaid ? t("Paid") : null],
+    [t("Status"), STATUS_LABEL[stop.status] ? t(STATUS_LABEL[stop.status]) : null],
   ];
 
   return (
     <div className="absolute inset-x-3 bottom-3 z-[1000] max-h-[80%] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-auto md:w-96">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Stop {n}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">{t("Stop {n}", { n })}</p>
           <p className="text-lg font-semibold text-gray-900">
             {PET_TYPE_ICON[stop.petType]} {displayTime(stop.time)} – {displayTime(stop.endTime)}
           </p>
         </div>
-        <button type="button" aria-label="Close details" onClick={onClose} className="text-xl leading-none text-gray-400 hover:text-gray-700">
+        <button type="button" aria-label={t("Close details")} onClick={onClose} className="text-xl leading-none text-gray-400 hover:text-gray-700">
           ×
         </button>
       </div>
@@ -654,16 +660,16 @@ function StopCard({
       <div className="mt-4 flex flex-wrap gap-2">
         {directions && stop.mobile && (
           <a className={`${action} bg-teal-700 text-white hover:bg-teal-800`} href={directions} target="_blank" rel="noreferrer">
-            Directions
+            {t("Directions")}
           </a>
         )}
         {stop.phone && (
           <a className={`${action} border border-gray-300 text-gray-800 hover:bg-gray-50`} href={`tel:${stop.phone.replace(/[^\d+]/g, "")}`}>
-            Call
+            {t("Call")}
           </a>
         )}
         <a className={`${action} border border-gray-300 text-gray-800 hover:bg-gray-50`} href={`mailto:${stop.clientEmail}`}>
-          Email
+          {t("Email")}
         </a>
         {onOpenClient && (
           <button
@@ -671,7 +677,7 @@ function StopCard({
             className={`${action} border border-gray-300 text-gray-800 hover:bg-gray-50`}
             onClick={() => onOpenClient(stop.clientEmail)}
           >
-            Client profile
+            {t("Client profile")}
           </button>
         )}
       </div>
@@ -681,7 +687,7 @@ function StopCard({
           siteId={manage.siteId}
           editToken={manage.editToken}
           eventUID={stop.eventUID}
-          what={`${stop.service}${stop.petName ? ` for ${stop.petName}` : ""} at ${displayTime(stop.time)}`}
+          what={`${stop.service}${stop.petName ? ` ${t("for")} ${stop.petName}` : ""}, ${displayTime(stop.time)}`}
           cancelRequest={stop.cancelRequested ? { note: null } : null}
           onCancelled={() => {
             onClose();

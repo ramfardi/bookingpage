@@ -1,4 +1,5 @@
 "use client";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 import { useEffect, useState } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
@@ -49,6 +50,7 @@ export default function MarketingPanel({
   onUpgrade?: () => void; // open Billing (Pro features)
   onReviewLinkChange?: (url: string) => void; // Google profile: the review link (editor state)
 }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("posts");
   const [gridSrc, setGridSrc] = useState<string | undefined>(undefined);
 
@@ -63,26 +65,26 @@ export default function MarketingPanel({
   const tools = EXTRA_TOOLS.map((href) => MARKETING_TOOLS.find((t) => t.href === href)).filter((t) => t !== undefined);
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Marketing">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Marketing")}>
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">📣 Marketing</h2>
+        <h2 className="text-lg font-semibold">{t("📣 Marketing")}</h2>
         <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
-          Close
+          {t("Close")}
         </button>
       </header>
 
-      <nav className="flex gap-2 overflow-x-auto border-b bg-white px-4 py-2" aria-label="Marketing tools">
-        {TABS.map((t) => (
+      <nav className="flex gap-2 overflow-x-auto border-b bg-white px-4 py-2" aria-label={t("Marketing tools")}>
+        {TABS.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
-            onClick={() => setTab(t.id)}
-            aria-current={tab === t.id ? "page" : undefined}
+            onClick={() => setTab(tb.id)}
+            aria-current={tab === tb.id ? "page" : undefined}
             className={`whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-semibold ${
-              tab === t.id ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              tab === tb.id ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             }`}
           >
-            {t.label}
+                        {t(tb.label)}
           </button>
         ))}
       </nav>
@@ -101,7 +103,7 @@ export default function MarketingPanel({
                 }}
               />
               <p className="text-center text-xs text-gray-500">
-                Open spots come from your saved schedule and bookings. Changed your hours? Save first, then tap Refresh.
+                {t("Open spots come from your saved schedule and bookings. Changed your hours? Save first, then tap Refresh.")}
               </p>
             </>
           )}
@@ -109,8 +111,8 @@ export default function MarketingPanel({
           {tab === "carousel" && (
             <>
               <p className="mb-4 text-sm text-gray-600">
-                Turn a before and after photo into Instagram slides: as followers swipe, a slider line moves across the groom.
-                {pairs.length > 0 ? " Start from one of the pairs on your website, or upload new photos." : ""}
+                {t("Turn a before and after photo into Instagram slides: as followers swipe, a slider line moves across the groom.")}
+                {pairs.length > 0 ? " " + t("Start from one of the pairs on your website, or upload new photos.") : ""}
               </p>
               <BeforeAfterCarousel
                 brandName={customer.businessName ?? ""}
@@ -127,8 +129,7 @@ export default function MarketingPanel({
             <>
               <p className="mb-4 text-sm text-gray-600">
                 {gridSrc
-                  ? "Your post from the Instagram posts tab, ready to cut into 9 posts. Change it there and tap “Turn this into a 9-post profile grid” again, or choose another picture."
-                  : "Make one big picture across your profile, great for a sale or a grand opening. Tip: design a sale in Instagram posts, then tap “Turn this into a 9-post profile grid”."}
+                  ? t("Your post from the Instagram posts tab, ready to cut into 9 posts. Change it there and tap “Turn this into a 9-post profile grid” again, or choose another picture.") : t("Make one big picture across your profile, great for a sale or a grand opening. Tip: design a sale in Instagram posts, then tap “Turn this into a 9-post profile grid”.")}
               </p>
               <InstagramSplitter initialSrc={gridSrc} />
             </>
@@ -140,7 +141,7 @@ export default function MarketingPanel({
 
           {tab === "tools" && (
             <>
-              <p className="mb-4 text-sm text-gray-600">More free tools to get found and booked. They open in a new tab.</p>
+              <p className="mb-4 text-sm text-gray-600">{t("More free tools to get found and booked. They open in a new tab.")}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {tools.map((t) => (
                   <a
@@ -162,7 +163,7 @@ export default function MarketingPanel({
               </div>
               {site && (
                 <p className="mt-4 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">
-                  Tip: for QR codes and business cards, use your booking link: <strong>{site}</strong>
+                  {rich(t("Tip: for QR codes and business cards, use your booking link: **{site}**", { site }))}
                 </p>
               )}
             </>

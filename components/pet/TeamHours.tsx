@@ -1,4 +1,6 @@
 "use client";
+import { rich, useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale, ownerText, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useCallback, useState } from "react";
 
@@ -13,6 +15,8 @@ import type { ClockChange, TimeEntry } from "@/app/lib/timeClock";
  * Needs the owner session (emailed code), like Earnings.
  */
 
+/* The groomer's language for the helpers below (set by TeamHours on each render). */
+let LANG: OwnerLanguage = "en";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function monday(offsetWeeks = 0) {
   const d = new Date();
@@ -27,17 +31,20 @@ const addDays = (d: Date, n: number) => {
 const time12 = (t: string | null) => {
   if (!t) return "";
   const [h, m] = t.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return Number.isFinite(h) && Number.isFinite(m) ? ownerTime(t, LANG) : t;
 };
 const dayLabel = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(ownerLocale(LANG), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const hm = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
-const when = (isoTime: string) => new Date(isoTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const span = (t?: { in: string; out: string | null }) => (t ? `${when(t.in)} – ${t.out ? when(t.out) : "still clocked in"}` : "");
+const when = (isoTime: string) => new Date(isoTime).toLocaleString(ownerLocale(LANG), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const span = (t?: { in: string; out: string | null }) => (t ? `${when(t.in)} – ${t.out ? when(t.out) : ownerText(LANG, "still clocked in")}` : "");
 
 type Form = { id?: string; staffId: string; date: string; inTime: string; outDate: string; outTime: string; note: string };
 
 export default function TeamHours({ siteId, editToken, members }: { siteId: string; editToken: string; members: StaffMember[] }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
+  LANG = lang;
   const [from, setFrom] = useState(iso(monday()));
   const [to, setTo] = useState(iso(new Date()));
   const [shifts, setShifts] = useState<TimeEntry[] | null>(null);
@@ -49,7 +56,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
   const [history, setHistory] = useState<string | null>(null);
 
   const headers = { "x-edit-token": editToken, "Content-Type": "application/json" };
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name.trim() || "Groomer";
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name.trim() || ownerText(LANG, "Groomer");
 
   const load = useCallback(
     async (range?: { from: string; to: string }) => {
@@ -63,7 +70,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
         });
         const json = await res.json().catch(() => null);
         if (json?.code === "OWNER_VERIFICATION_REQUIRED") return setNeedsVerify(true);
-        if (!res.ok) throw new Error(json?.error || "Couldn't load hours.");
+        if (!res.ok) throw new Error(json?.error || t("Couldn't load hours."));
         setNeedsVerify(false);
         setShifts(json.shifts as TimeEntry[]);
       } catch (e) {
@@ -113,7 +120,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
   }
 
   async function remove(s: TimeEntry) {
-    const note = window.prompt(`Remove ${nameOf(s.staffId)}'s shift on ${dayLabel(s.date)}? Add a reason (optional):`, "");
+    const note = window.prompt(t("Remove {name}'s shift on {date}? Add a reason (optional):", { name: nameOf(s.staffId), date: dayLabel(s.date) }), "");
     if (note === null) return;
     await post({ action: "remove", id: s.id, note });
   }
@@ -136,10 +143,9 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
 
   return (
     <section className="rounded-2xl border bg-white p-4">
-      <h4 className="font-medium">⏱ Hours (clock in / out)</h4>
+      <h4 className="font-medium">{t("⏱ Hours (clock in / out)")}</h4>
       <p className="mt-1 text-sm text-gray-600">
-        Groomers clock in and out on their &ldquo;My day&rdquo; page. Nobody is clocked out automatically: forgotten clock-outs are
-        flagged here for you to fix. Every change you make is kept on the shift.
+        {t("Groomers clock in and out on their “My day” page. Nobody is clocked out automatically: forgotten clock-outs are flagged here for you to fix. Every change you make is kept on the shift.")}
       </p>
 
       {needsVerify ? (
@@ -150,18 +156,18 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
         <>
           <div className="mt-3 flex flex-wrap items-end gap-2 text-sm">
             <label className="flex flex-col">
-              From
+              {t("From")}
               <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border p-1.5" />
             </label>
             <label className="flex flex-col">
-              To
+              {t("To")}
               <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-lg border p-1.5" />
             </label>
             <button type="button" onClick={() => preset(monday(), new Date())} className="rounded-lg border px-2.5 py-1.5">
-              This week
+              {t("This week")}
             </button>
             <button type="button" onClick={() => preset(monday(-1), addDays(monday(), -1))} className="rounded-lg border px-2.5 py-1.5">
-              Last week
+              {t("Last week")}
             </button>
             <button
               type="button"
@@ -169,7 +175,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
               disabled={loading}
               className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white disabled:opacity-60"
             >
-              {loading ? "Loading…" : "Show"}
+              {loading ? t("Loading…") : t("Show")}
             </button>
             {shifts && active.length > 0 && (
               <button
@@ -177,22 +183,22 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                 onClick={() => setForm({ staffId: active[0].id, date: iso(new Date()), inTime: "09:00", outDate: iso(new Date()), outTime: "17:00", note: "" })}
                 className="rounded-lg border px-3 py-1.5 font-semibold"
               >
-                + Add a shift
+                {t("+ Add a shift")}
               </button>
             )}
           </div>
 
-          {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+          {error && <p className="mt-2 text-sm text-red-700">{t(error)}</p>}
 
           {flagged.length > 0 && (
             <div className="mt-3 space-y-2">
               {flagged.map((s) => (
                 <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
                   <span>
-                    ⚠️ <strong>{nameOf(s.staffId)}</strong> is still clocked in since {dayLabel(s.date)}, {time12(s.inTime)}. Forgot to clock out?
+                    ⚠️ {rich(t("**{name}** is still clocked in since {date}, {time}. Forgot to clock out?", { name: nameOf(s.staffId), date: dayLabel(s.date), time: time12(s.inTime) }))}
                   </span>
                   <button type="button" onClick={() => fix(s)} className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">
-                    Fix
+                    {t("Fix")}
                   </button>
                 </div>
               ))}
@@ -201,54 +207,54 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
 
           {form && (
             <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
-              <p className="font-semibold">{form.id ? `Fix ${nameOf(form.staffId)}'s shift` : "Add a shift"}</p>
+              <p className="font-semibold">{form.id ? t("Fix {name}'s shift", { name: nameOf(form.staffId) }) : t("Add a shift")}</p>
               <div className="mt-2 flex flex-wrap items-end gap-2">
                 {!form.id && (
                   <label className="flex flex-col">
-                    Groomer
+                    {t("Groomer")}
                     <select value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })} className="rounded-lg border p-1.5">
                       {active.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name.trim() || "Groomer"}
+                          {m.name.trim() || t("Groomer")}
                         </option>
                       ))}
                     </select>
                   </label>
                 )}
                 <label className="flex flex-col">
-                  Clock-in date
+                  {t("Clock-in date")}
                   <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  Clock in
+                  {t("Clock in")}
                   <input type="time" value={form.inTime} onChange={(e) => setForm({ ...form, inTime: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  Clock-out date
+                  {t("Clock-out date")}
                   <input type="date" value={form.outDate} onChange={(e) => setForm({ ...form, outDate: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  Clock out
+                  {t("Clock out")}
                   <input type="time" value={form.outTime} onChange={(e) => setForm({ ...form, outTime: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
               </div>
               <label className="mt-2 flex flex-col">
-                Note (optional, kept with the change)
+                {t("Note (optional, kept with the change)")}
                 <input
                   type="text"
                   maxLength={300}
                   value={form.note}
-                  placeholder="e.g. Forgot to clock out, left at 5:30"
+                  placeholder={t("e.g. Forgot to clock out, left at 5:30")}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
                   className="rounded-lg border p-1.5"
                 />
               </label>
               <div className="mt-3 flex gap-2">
                 <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white disabled:opacity-60">
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? t("Saving…") : t("Save")}
                 </button>
                 <button type="button" onClick={() => setForm(null)} className="rounded-lg border bg-white px-3 py-1.5">
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </div>
             </div>
@@ -266,7 +272,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                       <span>{hm(total)}</span>
                     </p>
                     {list.length === 0 ? (
-                      <p className="text-xs text-gray-500">No shifts.</p>
+                      <p className="text-xs text-gray-500">{t("No shifts.")}</p>
                     ) : (
                       <ul className="mt-1 divide-y rounded-xl border text-sm">
                         {list.map((s) => (
@@ -275,7 +281,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                               <span>
                                 {dayLabel(s.date)} · {time12(s.inTime)} –{" "}
                                 {s.open ? (
-                                  <span className={s.needsFix ? "font-semibold text-amber-700" : "text-emerald-700"}>still clocked in</span>
+                                  <span className={s.needsFix ? "font-semibold text-amber-700" : "text-emerald-700"}>{t("still clocked in")}</span>
                                 ) : (
                                   <>
                                     {s.outDate !== s.date && s.outDate ? `${dayLabel(s.outDate)}, ` : ""}
@@ -289,16 +295,16 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                                     onClick={() => setHistory(history === s.id ? null : s.id)}
                                     className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
                                   >
-                                    {s.changes.some((c) => c.action === "added") ? "added by you" : "fixed by you"} {history === s.id ? "▲" : "▼"}
+                                    {s.changes.some((c) => c.action === "added") ? t("added by you") : t("fixed by you")} {history === s.id ? "▲" : "▼"}
                                   </button>
                                 )}
                               </span>
                               <span className="flex gap-3 text-xs font-semibold">
                                 <button type="button" onClick={() => fix(s)} className="text-indigo-700 underline">
-                                  Fix
+                                  {t("Fix")}
                                 </button>
                                 <button type="button" onClick={() => remove(s)} className="text-red-700 underline">
-                                  Remove
+                                  {t("Remove")}
                                 </button>
                               </span>
                             </div>
@@ -311,8 +317,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                 );
               })}
               <p className="text-xs text-gray-500">
-                Totals count finished shifts. Times are your business&apos;s time zone. Hourly pay (set per groomer) shows in Earnings &amp;
-                payroll and the CSV.
+                {t("Totals count finished shifts. Times are your business's time zone. Hourly pay (set per groomer) shows in Earnings & payroll and the CSV.")}
               </p>
             </div>
           )}
@@ -323,12 +328,13 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
 }
 
 function History({ changes }: { changes: ClockChange[] }) {
+  const t = useT();
   return (
     <ul className="mt-2 space-y-1 rounded-lg bg-gray-50 p-2 text-xs text-gray-700">
       {changes.map((c, i) => (
         <li key={i}>
           <strong>{when(c.at)}</strong>:{" "}
-          {c.action === "added" ? `added ${span(c.after)}` : c.action === "removed" ? `removed (was ${span(c.before)})` : `changed ${span(c.before)} → ${span(c.after)}`}
+          {c.action === "added" ? t("added {span}", { span: span(c.after) }) : c.action === "removed" ? t("removed (was {span})", { span: span(c.before) }) : t("changed {from} → {to}", { from: span(c.before), to: span(c.after) })}
           {c.note ? ` · “${c.note}”` : ""}
         </li>
       ))}

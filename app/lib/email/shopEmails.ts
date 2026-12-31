@@ -1,4 +1,5 @@
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { ownerLanguage, ownerText } from "@/app/lib/i18n/owner";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
 import { currencySymbol } from "@/app/lib/servicePrice";
 import { EmailBuilder, bold, businessContactLine, formatDate, formatTime, poweredBy, themeFor, type Rich } from "./template";
@@ -62,16 +63,24 @@ export function shopAddedOwnerEmail(info: {
   all: ShopLine[];
 }): Email {
   const { customer } = info;
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
   const who = info.clientName?.trim() || info.clientEmail;
-  const e = new EmailBuilder(themeFor(customer), `${who} added items to their ${formatDate(info.date)} visit.`);
-  e.heading("🛍 Bring to this visit");
+  const date = formatDate(info.date, lang);
+  const e = new EmailBuilder(themeFor(customer), ot("{who} added items to their {date} visit.", { who, date }));
+  e.heading(ot("🛍 Bring to this visit"));
   e.paragraph(
-    bold(`**${who}**${info.petName ? ` (${info.petName})` : ""} added items from your shop to their visit on **${formatDate(info.date)} at ${formatTime(info.time)}**.`)
+    bold(
+      info.petName
+        ? ot("**{who}** ({pet}) added items from your shop to their visit on **{date} at {time}**.", { who, pet: info.petName, date, time: formatTime(info.time, lang) })
+        : ot("**{who}** added items from your shop to their visit on **{date} at {time}**.", { who, date, time: formatTime(info.time, lang) })
+    )
   );
-  e.details(itemRows(customer, info.all));
-  e.small("They're on the appointment in Upcoming and Route, and they'll be on the invoice.");
+  e.details(itemRows(customer, info.all, pick(emails, lang)));
+  e.small(ot("They're on the appointment in Upcoming and Route, and they'll be on the invoice."));
   return {
-    subject: clean(`Bring to ${formatDate(info.date)}: ${info.added.map((l) => l.name).join(", ")} – ${who}`),
-    ...e.build({ footer: ["SimpleBookMe · Shop"] }),
+    subject: clean(ot("Bring to {date}: {items} – {who}", { date, items: info.added.map((l) => l.name).join(", "), who })),
+    ...e.build({ lang, footer: [ot("SimpleBookMe · Shop")] }),
   };
 }

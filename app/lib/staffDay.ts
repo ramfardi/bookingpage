@@ -10,6 +10,7 @@ import { currencySymbol } from "@/app/lib/servicePrice";
 import { TIME_CLOCK, type StaffMember } from "@/app/lib/staff";
 import { loadGroomers } from "@/app/lib/staffServer";
 import { groomerEarnings, type GroomerEarnings } from "@/app/lib/staffEarnings";
+import { ownerLanguage, type OwnerLanguage } from "@/app/lib/i18n/owner";
 import { clockStatus, type ClockStatus } from "@/app/lib/timeClock";
 
 /*
@@ -51,6 +52,7 @@ export type StaffDay = {
   earnings: GroomerEarnings | null; // this month so far
   timeClock: boolean; // clock in / out is on (TIME_CLOCK)
   clock: ClockStatus | null; // null: off, or couldn't load
+  lang: OwnerLanguage; // the salon owner's language (app/lib/i18n/owner.ts): the page shows in it
 };
 
 /* The site and groomer a private link belongs to, or null when it's wrong, reset or no longer allowed. */
@@ -105,5 +107,6 @@ export async function loadStaffDay(siteId: string, staffId: string, key: string)
     earnings,
     timeClock: TIME_CLOCK,
     clock,
+    lang: ownerLanguage(customer),
   };
 }

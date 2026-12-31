@@ -12,6 +12,8 @@ import {
 } from "@/app/lib/ownerSession";
 import { EmailBuilder, SIMPLEBOOKME_THEME, bold } from "@/app/lib/email/template";
 import { getSupabase } from "@/app/lib/supabase";
+import { ownerLanguage, ownerText } from "@/app/lib/i18n/owner";
+import type { CustomerConfig } from "@/app/lib/customerConfig";
 
 /*
  * Owner verification for the Clients tab.
@@ -82,11 +84,14 @@ async function sendCodeEmail(siteId: string, to: string, code: string, minutes: 
     .select("data")
     .eq("site_id", siteId)
     .maybeSingle();
-  const business = (site?.data as { businessName?: string } | undefined)?.businessName?.trim() || "your website";
+  // In the owner's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(site?.data as CustomerConfig | undefined);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const business = (site?.data as { businessName?: string } | undefined)?.businessName?.trim() || ot("your website");
 
-  const e = new EmailBuilder(SIMPLEBOOKME_THEME, `Your code is ${code}. It expires in ${minutes} minutes.`);
-  e.heading("Your verification code");
-  e.paragraph(bold(`Enter this code to confirm it's you on **${business}** (client details, payment and contact settings, or your subscription):`));
+  const e = new EmailBuilder(SIMPLEBOOKME_THEME, ot("Your code is {code}. It expires in {n} minutes.", { code, n: minutes }));
+  e.heading(ot("Your verification code"));
+  e.paragraph(bold(ot("Enter this code to confirm it's you on **{business}** (client details, payment and contact settings, or your subscription):", { business })));
   e.callout(
     {
       html: `<span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#111827;">${code}</span>`,
@@ -94,16 +99,17 @@ async function sendCodeEmail(siteId: string, to: string, code: string, minutes: 
     },
     "info"
   );
-  e.small(`The code expires in ${minutes} minutes and can be used once. This device will stay verified for 30 days.`);
-  e.small("Didn't ask for a code? You can ignore this email: nothing changes without it. If you didn't share your edit link, someone may have it. Reply to this email and we'll send you a new one.");
+  e.small(ot("The code expires in {n} minutes and can be used once. This device will stay verified for 30 days.", { n: minutes }));
+  e.small(ot("Didn't ask for a code? You can ignore this email: nothing changes without it. If you didn't share your edit link, someone may have it. Reply to this email and we'll send you a new one."));
   const { html, text } = e.build({
-    footer: ["You're receiving this because someone asked for a verification code on your SimpleBookMe website."],
+    lang,
+    footer: [ot("You're receiving this because someone asked for a verification code on your SimpleBookMe website.")],
   });
 
   const { error } = await resend.emails.send({
     from: process.env.RESEND_FROM_EMAIL || "SimpleBookMe <support@simplebookme.com>",
     to,
-    subject: `${code} is your SimpleBookMe verification code`,
+    subject: ot("{code} is your SimpleBookMe verification code", { code }),
     html,
     text,
     tags: [{ name: "category", value: "owner_code" }],

@@ -9,6 +9,9 @@ import { STAFF_PRICE, STAFF_REPLY_PRICE, staffPriceText, staffReplyPriceText } f
 import { countFreeBookings } from "@/app/lib/plan";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold, link, join } from "@/app/lib/email/template";
 import { planCheckoutUrl } from "@/app/lib/email/onboardingEmail";
+import { ownerLanguage, ownerLocale, ownerText, type OwnerLanguage } from "@/app/lib/i18n/owner";
+import { frCA } from "@/app/lib/marketing/frCA";
+import { esMX } from "@/app/lib/marketing/esMX";
 
 /*
  * Pet grooming free-start emails, sent by the daily cron
@@ -30,8 +33,14 @@ export function trialEmail(
   kind: Kind,
   info: { business: string; siteId: string; trialEndsAt: string; reason?: Reason; bookingsUsed?: number | null; groomers?: number;
     // What they use during the free start, for "Keep your features for $X": Pro Plus given by hand, groomers who can reply ($8 seats).
-    usesProPlus?: boolean; groomerReplies?: boolean }
+    usesProPlus?: boolean; groomerReplies?: boolean;
+    lang?: OwnerLanguage } // the groomer's language (app/lib/i18n/owner.ts)
 ) {
+  const lang = info.lang ?? "en";
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  // Feature names from the translated marketing site.
+  const local = lang === "fr" ? frCA : lang === "es" ? esMX : null;
+  const feats = (list: string[]) => (local ? list.map((f) => local.petFeatures[f]?.title ?? f) : list);
   const basic = PET_PLANS.basic;
   const pro = PET_PLANS.pro;
   const plus = PET_PLANS.proplus;
@@ -41,7 +50,7 @@ export function trialEmail(
   const total = (plan: number, seat = 0) => `$${(plan + groomers * seat).toFixed(2)}`;
   const reason: Reason = info.reason ?? "time";
   const end = new Date(info.trialEndsAt);
-  const endText = end.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const endText = end.toLocaleDateString(ownerLocale(lang), { weekday: "long", month: "long", day: "numeric" });
   const daysLeft = Math.max(1, Math.ceil((end.getTime() - Date.now()) / DAY));
   const used = Math.min(FREE_BOOKINGS, info.bookingsUsed ?? 0);
   const left = Math.max(0, FREE_BOOKINGS - used);
@@ -49,106 +58,107 @@ export function trialEmail(
   const preview =
     kind === "ending"
       ? reason === "bookings"
-        ? `You've used ${used} of your ${FREE_BOOKINGS} free bookings. Choose a plan to keep taking bookings.`
-        : `Your free bookings end ${endText}. Choose a plan to keep taking bookings.`
-      : `Online booking on ${info.business} is paused. Choose a plan to turn it back on.`;
+        ? ot("You've used {used} of your {max} free bookings. Choose a plan to keep taking bookings.", { used, max: FREE_BOOKINGS })
+        : ot("Your free bookings end {date}. Choose a plan to keep taking bookings.", { date: endText })
+      : ot("Online booking on {business} is paused. Choose a plan to turn it back on.", { business: info.business });
   const e = new EmailBuilder({ ...SIMPLEBOOKME_THEME, accent: ACCENTS.pet }, preview);
 
   if (kind === "ending" && reason === "bookings") {
-    e.heading(`${left} free booking${left === 1 ? "" : "s"} left`);
+    e.heading(ot(left === 1 ? "1 free booking left" : "{n} free bookings left", { n: left }));
     e.paragraph(
       bold(
-        `**${info.business}** has taken **${used} of ${FREE_BOOKINGS}** free bookings, nice work! After your last free booking, online booking pauses until you choose a plan. Choose one now and your booking page keeps working without a break.`
+        ot("**{business}** has taken **{used} of {max}** free bookings, nice work! After your last free booking, online booking pauses until you choose a plan. Choose one now and your booking page keeps working without a break.", { business: info.business, used, max: FREE_BOOKINGS })
       )
     );
   } else if (kind === "ending") {
-    e.heading(`Your free period ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`);
+    e.heading(ot(daysLeft === 1 ? "Your free period ends in 1 day" : "Your free period ends in {n} days", { n: daysLeft }));
     e.paragraph(
       bold(
-        `Your free Pro period for **${info.business}** ends on **${endText}**. Choose a plan now and your booking page keeps working without a break.`
+        ot("Your free Pro period for **{business}** ends on **{date}**. Choose a plan now and your booking page keeps working without a break.", { business: info.business, date: endText })
       )
     );
   } else {
-    e.heading(reason === "bookings" ? `You've used all ${FREE_BOOKINGS} free bookings` : "Your free period has ended");
+    e.heading(reason === "bookings" ? ot("You've used all {n} free bookings", { n: FREE_BOOKINGS }) : ot("Your free period has ended"));
     e.paragraph(
       bold(
-        `Your website for **${info.business}** is still online, but **online booking is paused**: clients see your phone and email instead of the booking form. Choose a plan and booking turns back on straight away. All your settings and clients are kept.`
+        ot("Your website for **{business}** is still online, but **online booking is paused**: clients see your phone and email instead of the booking form. Choose a plan and booking turns back on straight away. All your settings and clients are kept.", { business: info.business })
       )
     );
   }
 
-  const team = groomers ? ` + ${groomers} groomer${groomers === 1 ? "" : "s"}` : "";
+  const team = groomers ? ` + ${ot(groomers === 1 ? "1 groomer" : "{n} groomers", { n: groomers })}` : "";
   // Keep your features: exactly what they use now (plan + groomers x their seat type).
   const keepPlus = offerPlus && info.usesProPlus === true;
   const keepPlan = keepPlus ? plus : pro;
   const keepReply = keepPlus && info.groomerReplies === true;
   const keepSeat = keepReply ? STAFF_REPLY_PRICE : STAFF_PRICE;
   const keepTotal = total(keepPlan.monthlyPrice, keepSeat);
-  const seatWord = keepReply ? "can reply to clients' texts" : keepPlus ? "replies forwarded to them" : "";
+  const seatWord = keepReply ? ot("can reply to clients' texts") : keepPlus ? ot("replies forwarded to them") : "";
   e.callout(
     bold(
       groomers
-        ? `That's **${keepPlan.name}** (${formatPlanPrice(keepPlan)}) + **${groomers} groomer${groomers === 1 ? "" : "s"} × $${keepSeat}**${seatWord ? ` (${seatWord})` : ""}: everything you use today, nothing changes for you or your clients.`
-        : `That's **${keepPlan.name}**: everything you use today, nothing changes for you or your clients.`
+        ? ot("That's **{plan}** ({price}) + **{team} × ${seat}**{note}: everything you use today, nothing changes for you or your clients.", { plan: keepPlan.name, price: formatPlanPrice(keepPlan), team: ot(groomers === 1 ? "1 groomer" : "{n} groomers", { n: groomers }), seat: keepSeat, note: seatWord ? ` (${seatWord})` : "" })
+        : ot("That's **{plan}**: everything you use today, nothing changes for you or your clients.", { plan: keepPlan.name })
     ),
     "success",
-    `Keep your features for ${keepTotal}/month`
+    ot("Keep your features for {price}/month", { price: keepTotal })
   );
   e.buttons([
     {
-      label: `Keep my features · ${keepPlan.name}${team} · ${keepTotal}/mo`,
+      label: ot("Keep my features · {plan} · {price}/mo", { plan: `${keepPlan.name}${team}`, price: keepTotal }),
       href: planCheckoutUrl(info.siteId, keepPlus ? "proplus" : "pro", keepPlus && groomers ? (keepReply ? "reply" : "forward") : undefined),
     },
   ]);
 
   // Or any other plan, with the team priced in.
-  e.subheading("Or choose another plan");
+  e.subheading(ot("Or choose another plan"));
   e.buttons([
     ...(offerPlus && groomers
       ? [
-          { label: `Pro Plus${team} · groomers can reply · ${total(plus.monthlyPrice, STAFF_REPLY_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "proplus", "reply") },
-          { label: `Pro Plus${team} · replies forwarded · ${total(plus.monthlyPrice, STAFF_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "proplus", "forward") },
+          { label: `Pro Plus${team} · ${ot("groomers can reply")} · ${total(plus.monthlyPrice, STAFF_REPLY_PRICE)}/${ot("mo")}`, href: planCheckoutUrl(info.siteId, "proplus", "reply") },
+          { label: `Pro Plus${team} · ${ot("replies forwarded")} · ${total(plus.monthlyPrice, STAFF_PRICE)}/${ot("mo")}`, href: planCheckoutUrl(info.siteId, "proplus", "forward") },
         ]
       : offerPlus
-        ? [{ label: `Pro Plus · ${formatPlanPrice(plus)}/mo`, href: planCheckoutUrl(info.siteId, "proplus") }]
+        ? [{ label: `Pro Plus · ${formatPlanPrice(plus)}/${ot("mo")}`, href: planCheckoutUrl(info.siteId, "proplus") }]
         : []),
-    { label: `Pro${team} · ${total(pro.monthlyPrice, STAFF_PRICE)}/mo`, href: planCheckoutUrl(info.siteId, "pro") },
-    { label: `Basic · ${formatPlanPrice(basic)}/mo`, href: planCheckoutUrl(info.siteId, "basic") },
+    { label: `Pro${team} · ${total(pro.monthlyPrice, STAFF_PRICE)}/${ot("mo")}`, href: planCheckoutUrl(info.siteId, "pro") },
+    { label: `Basic · ${formatPlanPrice(basic)}/${ot("mo")}`, href: planCheckoutUrl(info.siteId, "basic") },
   ]);
   if (groomers) {
     e.small(
-      `Your team: ${groomers} groomer${groomers === 1 ? "" : "s"} besides you. Pro and Pro Plus: ${staffPriceText()}/month each${
-        offerPlus ? `, or ${staffReplyPriceText()}/month each on Pro Plus so they can answer clients' texts from their own phone` : ""
-      }. Basic has no team: your groomers' calendars pause.`
+      offerPlus
+        ? ot("Your team: {team} besides you. Pro and Pro Plus: {price}/month each, or {reply}/month each on Pro Plus so they can answer clients' texts from their own phone. Basic has no team: your groomers' calendars pause.", { team: ot(groomers === 1 ? "1 groomer" : "{n} groomers", { n: groomers }), price: staffPriceText(), reply: staffReplyPriceText() })
+        : ot("Your team: {team} besides you. Pro and Pro Plus: {price}/month each. Basic has no team: your groomers' calendars pause.", { team: ot(groomers === 1 ? "1 groomer" : "{n} groomers", { n: groomers }), price: staffPriceText() })
     );
   }
 
   if (offerPlus) {
-    e.subheading(`Pro Plus · ${formatPlanPrice(plus)}/month: everything in Pro, plus`);
-    e.steps(PRO_PLUS_FEATURES);
+    e.subheading(ot("Pro Plus · {price}/month: everything in Pro, plus", { price: formatPlanPrice(plus) }));
+    e.steps(feats(PRO_PLUS_FEATURES));
   }
-  e.subheading(`Pro · ${formatPlanPrice(pro)}/month: everything in Basic, plus`);
-  e.steps(PRO_EXTRA_FEATURES);
-  e.subheading("Pro for mobile groomers: also includes");
-  e.steps(PRO_MOBILE_FEATURES);
-  e.subheading(`Basic · ${formatPlanPrice(basic)}/month`);
-  e.steps(BASIC_FEATURES);
-  e.small("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Subscription in your editor.");
+  e.subheading(ot("Pro · {price}/month: everything in Basic, plus", { price: formatPlanPrice(pro) }));
+  e.steps(feats(PRO_EXTRA_FEATURES));
+  e.subheading(ot("Pro for mobile groomers: also includes"));
+  e.steps(feats(PRO_MOBILE_FEATURES));
+  e.subheading(ot("Basic · {price}/month", { price: formatPlanPrice(basic) }));
+  e.steps(feats(BASIC_FEATURES));
+  e.small(ot("Prices in USD or CAD, plus applicable tax. No contract: cancel anytime from Subscription in your editor."));
   e.paragraph(
-    join("Questions? Just reply to this email or write to ", link("support@simplebookme.com", "mailto:support@simplebookme.com"), ".")
+    join(ot("Questions? Just reply to this email or write to "), link("support@simplebookme.com", "mailto:support@simplebookme.com"), ".")
   );
 
   const subject =
     kind === "ending"
       ? reason === "bookings"
-        ? `${left} free booking${left === 1 ? "" : "s"} left – ${info.business}`
-        : `Your free SimpleBookMe period ends ${endText} – ${info.business}`
-      : `Keep your features for ${keepTotal}/month – online booking is paused for ${info.business}`;
+        ? `${ot(left === 1 ? "1 free booking left" : "{n} free bookings left", { n: left })} – ${info.business}`
+        : ot("Your free SimpleBookMe period ends {date} – {business}", { date: endText, business: info.business })
+      : ot("Keep your features for {price}/month – online booking is paused for {business}", { price: keepTotal, business: info.business });
 
   return {
     subject,
     ...e.build({
-      footer: ["You're receiving this because you created a booking website on SimpleBookMe."],
+      lang,
+      footer: [ot("You're receiving this because you created a booking website on SimpleBookMe.")],
     }),
   };
 }
@@ -228,7 +238,8 @@ export async function sendTrialEmails(now = Date.now()) {
         // Pro Plus given by hand during the free start (supabase/proplus_grants.sql; skipped if not there).
         const { data: grant } = await supabase.from("site_subscriptions").select("proplus_until").eq("site_id", row.site_id).maybeSingle();
         const email = trialEmail(kind, {
-          business: customer.businessName?.trim() || "your business",
+          business: customer.businessName?.trim() || ownerText(ownerLanguage(customer), "your business"),
+          lang: ownerLanguage(customer),
           siteId: row.site_id,
           trialEndsAt: row.trial_ends_at,
           reason,

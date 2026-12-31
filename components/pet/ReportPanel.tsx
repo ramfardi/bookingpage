@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import OwnerVerify from "./OwnerVerify";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale } from "@/app/lib/i18n/owner";
 
 /*
  * Mobile groomers: a month of driving and earnings (GET /api/site/{id}/report),
@@ -49,6 +51,9 @@ export default function ReportPanel({
   editToken: string;
   onClose: () => void;
 }) {
+  // tr: translate (t is the month's totals below).
+  const tr = useT();
+  const lang = useOwnerLanguage();
   const [month, setMonth] = useState(thisMonth());
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -104,10 +109,10 @@ export default function ReportPanel({
   const t = report?.totals;
 
   return (
-    <div className="fixed inset-0 z-[10001] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Monthly report">
+    <div className="fixed inset-0 z-[10001] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={tr("Monthly report")}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-5 py-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold">Monthly report</h2>
+          <h2 className="text-lg font-semibold">{tr("Monthly report")}</h2>
           <input
             type="month"
             className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
@@ -119,11 +124,11 @@ export default function ReportPanel({
         <div className="flex items-center gap-2">
           {report && report.days.length > 0 && (
             <button type="button" onClick={downloadCsv} className={secondary}>
-              Download CSV
+              {tr("Download CSV")}
             </button>
           )}
           <button type="button" onClick={onClose} className={secondary}>
-            Close
+            {tr("Close")}
           </button>
         </div>
       </header>
@@ -134,19 +139,19 @@ export default function ReportPanel({
             <OwnerVerify siteId={siteId} onVerified={load} />
           ) : (
             <>
-              {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-              {loading && !report && <p className="text-sm text-gray-500">Loading…</p>}
+              {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{tr(error)}</p>}
+              {loading && !report && <p className="text-sm text-gray-500">{tr("Loading…")}</p>}
 
               {t && report && (
                 <div className="grid gap-3 sm:grid-cols-4">
                   {[
-                    ["Distance driven", `${t.distance} ${report.unit}`, `${hours(t.driveMinutes)} on the road`],
-                    ["Travel fees", money(t.travelFees), `${t.mobileVisits} mobile visits`],
-                    ["Earned (before tax)", money(t.total), `${t.visits} visits on ${t.workDays} days`],
+                    [tr("Distance driven"), `${t.distance} ${report.unit}`, tr("{time} on the road", { time: hours(t.driveMinutes) })],
+                    [tr("Travel fees"), money(t.travelFees), tr("{n} mobile visits", { n: t.mobileVisits })],
+                    [tr("Earned (before tax)"), money(t.total), tr("{n} visits on {days} days", { n: t.visits, days: t.workDays })],
                     [
-                      `Per ${report.unit} driven`,
+                      tr("Per {unit} driven", { unit: report.unit }),
                       t.distance > 0 ? money(t.total / t.distance) : "–",
-                      t.workDays ? `${money(t.total / t.workDays)} per work day` : "",
+                      t.workDays ? tr("{amount} per work day", { amount: money(t.total / t.workDays) }) : "",
                     ],
                   ].map(([label, value, sub]) => (
                     <div key={label} className="rounded-2xl border bg-white p-4">
@@ -160,19 +165,18 @@ export default function ReportPanel({
 
               {report && !report.hasBase && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                  Add where you drive from (Pet grooming tools → Mobile services) to include the drive from home and back.
+                  {tr("Add where you drive from (Pet grooming tools → Mobile services) to include the drive from home and back.")}
                 </p>
               )}
               {report && report.missingPrices > 0 && (
                 <p className="text-xs text-amber-700">
-                  {report.missingPrices} visit{report.missingPrices === 1 ? " has" : "s have"} no price in your price list, so
-                  service revenue is lower than real.
+                  {tr(report.missingPrices === 1 ? "1 visit has no price in your price list, so service revenue is lower than real." : "{n} visits have no price in your price list, so service revenue is lower than real.", { n: report.missingPrices })}
                 </p>
               )}
 
               {report && report.days.length === 0 && !loading && (
                 <p className="rounded-xl border bg-white p-6 text-center text-sm text-gray-500">
-                  No appointments in this month yet.
+                  {tr("No appointments in this month yet.")}
                 </p>
               )}
 
@@ -181,19 +185,19 @@ export default function ReportPanel({
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
                       <tr>
-                        <th className="px-4 py-2">Day</th>
-                        <th className="px-4 py-2 text-right">Visits</th>
-                        <th className="px-4 py-2 text-right">Distance</th>
-                        <th className="px-4 py-2 text-right">Travel fees</th>
-                        <th className="px-4 py-2 text-right">Services</th>
-                        <th className="px-4 py-2 text-right">Total</th>
+                        <th className="px-4 py-2">{tr("Day")}</th>
+                        <th className="px-4 py-2 text-right">{tr("Visits")}</th>
+                        <th className="px-4 py-2 text-right">{tr("Distance")}</th>
+                        <th className="px-4 py-2 text-right">{tr("Travel fees")}</th>
+                        <th className="px-4 py-2 text-right">{tr("Services")}</th>
+                        <th className="px-4 py-2 text-right">{tr("Total")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {report.days.map((d) => (
                         <tr key={d.date} className="border-t">
                           <td className="px-4 py-2 font-medium text-gray-900">
-                            {new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", {
+                            {new Date(`${d.date}T12:00:00Z`).toLocaleDateString(ownerLocale(lang), {
                               weekday: "short",
                               month: "short",
                               day: "numeric",
@@ -215,10 +219,7 @@ export default function ReportPanel({
               )}
 
               <p className="text-xs leading-relaxed text-gray-500">
-                Distances are estimates from your base through each day&apos;s mobile visits and back (no live traffic).
-                Earnings are your listed prices plus travel fees, before tax, excluding no-shows. For vehicle expense
-                claims, the CRA (and IRS) expect a logbook: this report helps you keep one, but check with your
-                accountant.
+                {tr("Distances are estimates from your base through each day's mobile visits and back (no live traffic). Earnings are your listed prices plus travel fees, before tax, excluding no-shows. For vehicle expense claims, the CRA (and IRS) expect a logbook: this report helps you keep one, but check with your accountant.")}
               </p>
             </>
           )}
