@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage } from "@/app/lib/i18n";
 import {
   DESCRIPTION_MAX,
   POST_MAX,
@@ -171,7 +172,7 @@ export default function GoogleProfileKit({
     );
   }
 
-  const messages = validLink ? reviewMessages(kit.name, validLink) : null;
+  const messages = validLink ? reviewMessages(kit.name, validLink, clientLanguage(customer)) : null;
   const hoursText = kit.hours.map((h) => `${h.day}: ${h.text}`).join("\n");
   const serviceText = (s: { name: string; price: string; description: string }) =>
     [s.name, s.price && `Price: ${s.price}`, s.description].filter(Boolean).join("\n");

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import JsonLd from "@/components/JsonLd";
-import EsInterestForm from "@/components/es/EsInterestForm";
 import { breadcrumbSchema } from "@/app/lib/petSchema";
 import { FREE_BOOKINGS, PET_PLANS, TRIAL_DAYS, formatPlanPrice } from "@/app/lib/petPlans";
 
@@ -160,7 +159,7 @@ const FAQ = [
   { q: "¿Hay contrato o comisión?", a: "No. Pagas mes a mes, cancelas cuando quieras y no cobramos comisión por cita." },
   {
     q: "¿El programa está en español?",
-    a: "Por ahora está en inglés. Es muy visual y fácil de usar, y te ayudamos si lo necesitas. Deja tu correo abajo y te avisamos cuando esté la versión en español.",
+    a: "Sí. Tu panel, la agenda, los correos que recibes y la página para tus clientes están en español.",
   },
   { q: "¿Los precios incluyen impuestos?", a: "Los precios están en dólares (USD), más impuestos aplicables." },
 ];
@@ -284,13 +283,15 @@ export default function SpanishPricing() {
       <section className="border-y border-slate-200 bg-stone-50">
         <div className="mx-auto grid max-w-4xl gap-8 px-6 py-14 md:grid-cols-2 md:items-center">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">¿Lo quieres en español?</h2>
+            <h2 className="text-2xl font-bold tracking-tight">Todo en español</h2>
             <p className="mt-2 text-slate-700">
-              Por ahora el programa está en inglés. Estamos preparando la versión en español: deja tu correo y te avisamos primero.
+              Tu panel, la agenda, los recordatorios y la página donde tus clientes reservan están en español.
             </p>
           </div>
           <div className="rounded-3xl border border-slate-200 bg-white p-6">
-            <EsInterestForm page={PATH} />
+            <Link href={SETUP} className="block rounded-xl bg-teal-700 px-6 py-4 text-center font-semibold text-white transition hover:bg-teal-800">
+              Crear mi página gratis
+            </Link>
           </div>
         </div>
       </section>

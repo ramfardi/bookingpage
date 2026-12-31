@@ -24,6 +24,7 @@ import { SETTINGS_TEXT } from "./owner/settingsText";
 import { CLIENTS_TEXT } from "./owner/clientsText";
 import { ROUTE_MARKETING_TEXT } from "./owner/routeMarketingText";
 import { OWNER_EMAILS_TEXT_2 } from "./owner/ownerEmailsText2";
+import { TOOLS_TODAY_TEXT } from "./owner/toolsTodayText";
 
 export const OWNER_LANGUAGES = ["en", "fr", "es"] as const;
 export type OwnerLanguage = (typeof OWNER_LANGUAGES)[number];
@@ -82,7 +83,7 @@ export function ownerMonthYear(iso: string | null, lang: OwnerLanguage): string 
 /* English text -> its French and Spanish. */
 export type OwnerDict = Record<string, { fr: string; es: string }>;
 
-const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT, ...EDITOR_TEXT, ...PANELS_TEXT, ...OWNER_EMAILS_TEXT, ...SETTINGS_TEXT, ...CLIENTS_TEXT, ...ROUTE_MARKETING_TEXT, ...OWNER_EMAILS_TEXT_2 };
+const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT, ...EDITOR_TEXT, ...PANELS_TEXT, ...OWNER_EMAILS_TEXT, ...SETTINGS_TEXT, ...CLIENTS_TEXT, ...ROUTE_MARKETING_TEXT, ...OWNER_EMAILS_TEXT_2, ...TOOLS_TODAY_TEXT };
 
 export type TextVars = Record<string, string | number>;
 

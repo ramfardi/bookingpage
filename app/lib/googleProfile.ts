@@ -1,6 +1,8 @@
 import type { CustomerConfig, ScheduleDay } from "./customerConfig";
 import { mobileEnabled } from "./mobileService";
 import { petsGroomed } from "./petKinds";
+import { clientLanguage, timeText, type ClientLanguage } from "./i18n";
+import { googleProfileText } from "./i18n/text/googleProfileText";
 
 /*
  * Marketing → Google profile (pet grooming, Pro): ready-to-paste text for
@@ -43,14 +45,15 @@ export function fitText(text: string, max: number): string {
   return `${cut.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
-const time12 = (m: number) => {
+const time12 = (m: number, lang: ClientLanguage = "en") => {
   const h = Math.floor(m / 60) % 24;
+  if (lang !== "en") return timeText(`${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, lang);
   return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /* "9:00 AM – 12:00 PM, 1:00 PM – 5:00 PM", or null when closed. Open blocks next to each other are joined. */
-function dayHours(blocks: string[] | undefined, step: number): string | null {
+function dayHours(blocks: string[] | undefined, step: number, lang: ClientLanguage = "en"): string | null {
   const starts = [...new Set((blocks ?? []).filter((b) => /^\d{2}:\d{2}$/.test(b)).map(toMin))].sort((a, b) => a - b);
   if (!starts.length) return null;
   const ranges: [number, number][] = [];
@@ -59,7 +62,7 @@ function dayHours(blocks: string[] | undefined, step: number): string | null {
     if (last && s <= last[1]) last[1] = Math.max(last[1], s + step);
     else ranges.push([s, s + step]);
   }
-  return ranges.map(([a, b]) => `${time12(a)} – ${time12(Math.min(b, 24 * 60 - 1))}`).join(", ");
+  return ranges.map(([a, b]) => `${time12(a, lang)} – ${time12(Math.min(b, 24 * 60 - 1), lang)}`).join(", ");
 }
 
 export type ProfileService = { name: string; price: string; description: string };
@@ -84,6 +87,9 @@ export type GoogleProfileKit = {
 };
 
 export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKit {
+  // The profile is read by the groomer's clients: in the site's client language.
+  const lang = clientLanguage(customer);
+  const g = googleProfileText[lang];
   const name = clean(customer.businessName) || "Your business";
   const website = customer.subdomain ? `https://${customer.subdomain}.simplebookme.com` : null;
   const bookingUrl = website ? `${website}/booking` : null;
@@ -112,19 +118,17 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
   const kinds = petsGroomed(customer);
   const cats = kinds === "cats" || (kinds === "both" && names.some((n) => /\bcats?\b/i.test(n)));
   const dogs = kinds !== "cats";
-  const what = dogs && cats ? "dog and cat grooming" : cats ? "cat grooming" : "dog grooming";
+  const what = g.what(dogs, cats);
 
   // Description: who, where, how, what, why. No links (Google removes them).
   const about = clean(customer.about?.description);
   const listed = names.slice(0, 5);
   const parts = [
-    `${name} offers professional ${what}${where ? ` in ${where}` : ""}.`,
-    mobile
-      ? `We come to you in a fully equipped grooming van${serviceAreas.length ? `, serving ${listSentence(serviceAreas.slice(0, 6))}` : ""}, so your pet gets groomed right outside your door with no car rides or kennel waits.`
-      : `Visit us${city ? ` in ${city}` : ""} for a calm, one-on-one grooming experience.`,
-    listed.length ? `Services include ${listSentence(listed)}.` : "",
+    g.offers(name, what, where),
+    mobile ? g.mobileVisit(serviceAreas.length ? listSentence(serviceAreas.slice(0, 6), g.and) : "") : g.salonVisit(city),
+    listed.length ? g.servicesInclude(listSentence(listed, g.and)) : "",
     about && about.length < 400 ? about : "",
-    "Book online any time in under a minute: choose your service and time, and get a reminder before your appointment.",
+    g.bookAnyTime,
   ].filter(Boolean);
   const description = fitText(parts.join(" "), DESCRIPTION_MAX);
 
@@ -132,35 +136,25 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
   const step = s?.intervalMinutes && s.intervalMinutes > 0 ? s.intervalMinutes : 30;
   const hours =
     s?.enabled && s.days
-      ? DAYS.map((d) => ({ day: d.name, text: dayHours(s.days[d.key], step) ?? "Closed" }))
+      ? DAYS.map((d) => ({ day: g.days[d.key], text: dayHours(s.days[d.key], step, lang) ?? g.closed }))
       : [];
 
-  const attributes = [
-    "Online appointments",
-    "Appointment required",
-    ...(mobile ? ["Onsite services"] : []),
-  ];
+  const attributes = [g.attributes.online, g.attributes.required, ...(mobile ? [g.attributes.onsite] : [])];
 
   const posts: ProfilePost[] = [];
   if (bookingUrl) {
     posts.push({
-      title: "Book online",
-      text: fitText(
-        `You can now book your pet's groom online, any time of day! 🐾 Pick your service, choose a time that suits you, and you'll get a reminder before your appointment.${where ? ` Proudly grooming in ${where}.` : ""}`,
-        POST_MAX
-      ),
-      button: "Book",
+      title: g.post.bookTitle,
+      text: fitText(g.post.bookText(where), POST_MAX),
+      button: g.post.button,
       link: bookingUrl,
     });
     const priced = services.filter((x) => x.price).slice(0, 4);
     if (priced.length) {
       posts.push({
-        title: "Services & prices",
-        text: fitText(
-          `Our most popular services:\n${priced.map((x) => `• ${x.name}: ${x.price}`).join("\n")}\n\nEvery groom is done with care and patience. Book your spot online!`,
-          POST_MAX
-        ),
-        button: "Book",
+        title: g.post.pricesTitle,
+        text: fitText(g.post.pricesText(priced.map((x) => `• ${x.name}: ${x.price}`).join("\n")), POST_MAX),
+        button: g.post.button,
         link: bookingUrl,
       });
     }
@@ -168,24 +162,23 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
     posts.push(
       zoneDays.length
         ? {
-            title: "Where we groom",
+            title: g.post.zonesTitle,
             text: fitText(
-              `Our grooming van comes to you! 🚐\n${zoneDays
-                .slice(0, 8)
-                .map((z) => `• ${clean(z.name)}: ${z.days.map((d) => DAYS.find((x) => x.key === d)?.name ?? d).join(", ")}`)
-                .join("\n")}\n\nBook a time on your area's day and we'll park right outside.`,
+              g.post.zonesText(
+                zoneDays
+                  .slice(0, 8)
+                  .map((z) => `• ${clean(z.name)}: ${z.days.map((d) => g.days[d] ?? d).join(", ")}`)
+                  .join("\n")
+              ),
               POST_MAX
             ),
-            button: "Book",
+            button: g.post.button,
             link: bookingUrl,
           }
         : {
-            title: "New clients welcome",
-            text: fitText(
-              `New to ${name}? We'd love to meet your pet! 🐶 Tell us about their coat, size and any special needs when you book, and we'll take it from there.`,
-              POST_MAX
-            ),
-            button: "Book",
+            title: g.post.newTitle,
+            text: fitText(g.post.newText(name), POST_MAX),
+            button: g.post.button,
             link: bookingUrl,
           }
     );
@@ -201,12 +194,12 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
     address: contact.hideAddress ? "" : [clean(contact.address), city, province, clean(contact.country)].filter(Boolean).join(", "),
     serviceAreas,
     categories: {
-      primary: "Pet groomer",
+      primary: g.categories.primary,
       extra: [
-        ...(dogs ? ["Dog groomer"] : []),
-        ...(cats ? ["Cat groomer"] : []),
-        ...(mobile ? ["Mobile pet grooming"] : []),
-        ...(products.length ? ["Pet supply store (only if clients can buy from you in person)"] : []),
+        ...(dogs ? [g.categories.dog] : []),
+        ...(cats ? [g.categories.cat] : []),
+        ...(mobile ? [g.categories.mobile] : []),
+        ...(products.length ? [g.categories.supply] : []),
       ],
     },
     description,
@@ -218,18 +211,15 @@ export function buildGoogleProfileKit(customer: CustomerConfig): GoogleProfileKi
   };
 }
 
-function listSentence(items: string[]) {
+function listSentence(items: string[], and = "and") {
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(", ")} ${and} ${items[items.length - 1]}`;
 }
 
 /* Ready-made review requests (text / WhatsApp and email). */
-export function reviewMessages(name: string, link: string) {
-  return {
-    text: `Hi! Thanks for choosing ${name} 🐾 If you have a minute, a quick Google review would mean a lot to us: ${link}`,
-    emailSubject: `How did we do? 🐾`,
-    emailBody: `Hi,\n\nThank you for trusting ${name} with your pet! If you were happy with the groom, would you leave us a quick Google review? It takes less than a minute and helps other pet owners find us.\n\n${link}\n\nThank you!\n${name}`,
-  };
+export function reviewMessages(name: string, link: string, lang: ClientLanguage = "en") {
+  const r = googleProfileText[lang].review;
+  return { text: r.text(name, link), emailSubject: r.subject, emailBody: r.body(name, link) };
 }
 
 /* A link that looks like a Google review link (g.page/r/..., search.google.com/local/writereview, maps.app.goo.gl ...). */

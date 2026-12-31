@@ -4,6 +4,8 @@ import { useT } from "@/components/OwnerLanguage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { currencySymbol, parsePrice, salePercent, salePriceText } from "@/app/lib/servicePrice";
+import { clientLanguage, intlLocale, timeText } from "@/app/lib/i18n";
+import { marketingContent } from "@/app/lib/i18n/text/marketingContent";
 
 /*
  * Editor, Marketing tab (pet grooming): ready-to-post Instagram images made
@@ -98,6 +100,10 @@ export default function MarketingStudio({
   onMakeGrid?: (dataUrl: string) => void; // "Turn into a profile grid": the post drawn big, for the grid maker
 }) {
   const t = useT();
+  // What goes on the images and captions is for clients: in the site's client language.
+  const cl = clientLanguage(customer);
+  const mc = marketingContent[cl];
+  const ck = (time: string) => (cl === "en" ? clock(time) : timeText(time, cl));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawId = useRef(0); // only the latest drawing is shown
   const [template, setTemplate] = useState<Template>("sale");
@@ -121,7 +127,7 @@ export default function MarketingStudio({
   const onSale = items.filter((i) => salePercent(customer, i) > 0);
   const [saleItem, setSaleItem] = useState(onSale[0]?.label ?? items[0]?.label ?? "");
   const [manualPct, setManualPct] = useState(15);
-  const [saleHeadline, setSaleHeadline] = useState("Limited-time offer");
+  const [saleHeadline, setSaleHeadline] = useState(mc.saleHeadline);
   const [saleEnds, setSaleEnds] = useState("");
   const sItem = items.find((i) => i.label === saleItem);
   const sPct = sItem ? salePercent(customer, sItem) || manualPct : 0;
@@ -133,7 +139,7 @@ export default function MarketingStudio({
   const [spotService, setSpotService] = useState(items[0]?.label ?? "");
   const [spots, setSpots] = useState<SpotDay[] | null>(null);
   const [spotsLoading, setSpotsLoading] = useState(false);
-  const [spotsHeadline, setSpotsHeadline] = useState("Open spots this week");
+  const [spotsHeadline, setSpotsHeadline] = useState(mc.spotsHeadline);
 
   const loadSpots = useCallback(async () => {
     if (!spotService) return;
@@ -162,33 +168,33 @@ export default function MarketingStudio({
         }
         if (!times.length) continue;
         const zone = (customer.mobile?.enabled ? customer.mobile.zones ?? [] : []).find((z) => z.name?.trim() && z.days?.includes(weekday as never));
-        const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-        days.push({ date, label: i === 0 ? `Today, ${label.split(", ")[1]}` : label, zone: zone?.name.trim() ?? null, times });
+        const noon = new Date(`${date}T12:00:00Z`);
+        const label = noon.toLocaleDateString(intlLocale(cl), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+        const dayMonth = noon.toLocaleDateString(intlLocale(cl), { month: "short", day: "numeric", timeZone: "UTC" });
+        days.push({ date, label: i === 0 ? `${mc.today}, ${dayMonth}` : label, zone: zone?.name.trim() ?? null, times });
       } catch {
         /* skip the day */
       }
     }
     setSpots(days);
     setSpotsLoading(false);
-  }, [siteId, spotService, customer.timeZone, customer.mobile]);
+  }, [siteId, spotService, customer.timeZone, customer.mobile, cl, mc]);
 
   useEffect(() => {
     if (template === "spots") loadSpots();
   }, [template, loadSpots]);
 
   /* ---- price list ---- */
-  const [pricesHeadline, setPricesHeadline] = useState("Grooming prices");
+  const [pricesHeadline, setPricesHeadline] = useState(mc.pricesHeadline);
 
   /* ---- caption ---- */
-  const tags = [city && `#${city.toLowerCase().replace(/[^a-z]/g, "")}doggroomer`, "#doggrooming", customer.mobile?.enabled ? "#mobiledoggrooming" : "#doggroomer", "#dogsofinstagram", "#groomday"]
-    .filter(Boolean)
-    .join(" ");
+  const tags = mc.tags({ mobile: Boolean(customer.mobile?.enabled), city });
   const caption =
     template === "sale"
-      ? `🐾 ${sPct}% off ${saleItem}! Now ${sNew} (was ${sOld}).${saleEnds.trim() ? ` ${saleEnds.trim()}.` : ""}\nBook online, link in bio 👆\n\n${tags}`
+      ? `${mc.saleCaption({ pct: sPct, item: saleItem, now: sNew, was: sOld, ends: saleEnds.trim() })}\n${mc.bookLinkBio}\n\n${tags}`
       : template === "spots"
-        ? `📅 ${spotsHeadline}!\n${(spots ?? []).slice(0, 7).map((d) => `${d.label}${d.zone ? ` (${d.zone})` : ""}: ${d.times.slice(0, 4).map(clock).join(", ")}`).join("\n") || "Message us for the next opening."}\nBook online, link in bio 👆\n\n${tags}`
-        : `💰 ${pricesHeadline}\n${items.slice(0, 10).map((i) => { const p = salePercent(customer, i); return `${i.label}: ${p ? `${salePriceText(i.price!.trim(), p)} (was ${i.price!.trim()})` : i.price!.trim()}`; }).join("\n")}\nBook online, link in bio 👆\n\n${tags}`;
+        ? `📅 ${spotsHeadline}!\n${(spots ?? []).slice(0, 7).map((d) => `${d.label}${d.zone ? ` (${d.zone})` : ""}: ${d.times.slice(0, 4).map(ck).join(", ")}`).join("\n") || mc.messageUs}\n${mc.bookLinkBio}\n\n${tags}`
+        : `💰 ${pricesHeadline}\n${items.slice(0, 10).map((i) => { const p = salePercent(customer, i); return `${i.label}: ${p ? `${salePriceText(i.price!.trim(), p)} ${mc.was(i.price!.trim())}` : i.price!.trim()}`; }).join("\n")}\n${mc.bookLinkBio}\n\n${tags}`;
   const [captionEdit, setCaptionEdit] = useState<string | null>(null);
   useEffect(() => setCaptionEdit(null), [caption]);
 
@@ -268,7 +274,7 @@ export default function MarketingStudio({
       ctx.font = `900 ${Math.round(r * 0.8)}px ${FONT}`;
       ctx.fillText(`${sPct}%`, W / 2, cy + r * 0.2);
       ctx.font = `800 ${Math.round(r * 0.3)}px ${FONT}`;
-      ctx.fillText("OFF", W / 2, cy + r * 0.55);
+      ctx.fillText(mc.off, W / 2, cy + r * 0.55);
       y = cy + r + 90;
       fit(ctx, saleItem, W - pad * 2, 72, 36, 800);
       ctx.fillText(saleItem, W / 2, y);
@@ -300,7 +306,7 @@ export default function MarketingStudio({
       const rowH = Math.min(150, (footerTop - y - 20) / Math.max(rows.length, 1));
       if (!rows.length) {
         ctx.font = `600 44px ${FONT}`;
-        ctx.fillText(spotsLoading ? "Checking your schedule…" : "Fully booked this week!", W / 2, y + 120);
+        ctx.fillText(spotsLoading ? t("Checking your schedule…") : mc.fullyBooked, W / 2, y + 120);
       }
       rows.forEach((d, i) => {
         const top = y + i * rowH;
@@ -313,7 +319,7 @@ export default function MarketingStudio({
         ctx.fillText(d.label + (d.zone ? ` · ${d.zone}` : ""), pad + 36, top + rowH * 0.38);
         ctx.fillStyle = color;
         ctx.font = `700 ${Math.round(rowH * 0.24)}px ${FONT}`;
-        const times = d.times.slice(0, 4).map(clock).join("  ·  ") + (d.times.length > 4 ? "  +more" : "");
+        const times = d.times.slice(0, 4).map(ck).join("  ·  ") + (d.times.length > 4 ? "  +more" : "");
         ctx.fillText(times, pad + 36, top + rowH * 0.7);
         ctx.textAlign = "center";
       });
@@ -362,7 +368,7 @@ export default function MarketingStudio({
       if (items.length > list.length) {
         ctx.font = `600 34px ${FONT}`;
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(`+ ${items.length - list.length} more on our website`, W / 2, y + rowH * list.length + 85);
+        ctx.fillText(mc.moreOnSite(items.length - list.length), W / 2, y + rowH * list.length + 85);
       }
     }
 
@@ -372,8 +378,8 @@ export default function MarketingStudio({
     roundRect(ctx, pad + 60, footerTop + 20, W - (pad + 60) * 2, 96, 48);
     ctx.fill();
     ctx.fillStyle = color;
-    fit(ctx, "Book online · link in bio", W - (pad + 60) * 2 - 60, 44, 28, 800);
-    ctx.fillText("Book online · link in bio", W / 2, footerTop + 82);
+    fit(ctx, mc.bookFooter, W - (pad + 60) * 2 - 60, 44, 28, 800);
+    ctx.fillText(mc.bookFooter, W / 2, footerTop + 82);
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     fit(ctx, site, W - pad * 2, 34, 22, 600);
     ctx.fillText(site, W / 2, footerTop + 165);
@@ -385,7 +391,7 @@ export default function MarketingStudio({
     }
 
     return canvas;
-  }, [color, bgSrc, overlay, template, customer, business, sItem, saleHeadline, sPct, saleItem, sOld, sNew, saleEnds, spots, spotsLoading, spotsHeadline, pricesHeadline, items, site, hasPro]);
+  }, [color, bgSrc, overlay, template, customer, business, sItem, saleHeadline, sPct, saleItem, sOld, sNew, saleEnds, spots, spotsLoading, spotsHeadline, pricesHeadline, items, site, hasPro, mc, cl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draw = useCallback(async () => {
     const visible = canvasRef.current;

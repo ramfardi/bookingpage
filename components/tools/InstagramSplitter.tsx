@@ -1,4 +1,5 @@
 "use client";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { zipStore } from "@/app/lib/zipStore";
@@ -69,6 +70,7 @@ export default function InstagramSplitter({
   startMode?: Mode;
   tone?: "indigo" | "teal";
 }) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>(startMode);
   const [pic, setPic] = useState<{ src: string; img: HTMLImageElement } | null>(null);
   const [fit, setFit] = useState<Fit>(START);
@@ -96,7 +98,7 @@ export default function InstagramSplitter({
       setFit(START);
       setIsExample(example);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't open that picture.");
+      setMsg(t(e instanceof Error ? e.message : "Couldn't open that picture."));
     }
   }, []);
 
@@ -107,7 +109,7 @@ export default function InstagramSplitter({
 
   function onFile(file?: File | null) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return setMsg("Please choose a picture (JPG or PNG).");
+    if (!file.type.startsWith("image/")) return setMsg(t("Please choose a picture (JPG or PNG)."));
     void loadPicture(URL.createObjectURL(file));
   }
 
@@ -189,7 +191,7 @@ export default function InstagramSplitter({
         }
       return pieces.sort((a, b) => a.order - b.order).map((x) => x.file);
     } catch {
-      setMsg("This picture can't be saved from here. Save it to your device and upload it instead.");
+      setMsg(t("This picture can't be saved from here. Save it to your device and upload it instead."));
       return null;
     }
   }
@@ -217,15 +219,14 @@ export default function InstagramSplitter({
           await navigator.share({ files });
           setMsg(
             mode === "grid"
-              ? `Saved! Now post them one at a time as separate posts: 1st, then 2nd, all the way to ${ordinal(files.length)}.`
-              : `Saved! Make one post, tap Select multiple and pick slides 1 to ${files.length} in order.`
+              ? t("Saved! Now post them one at a time as separate posts: 1st, then 2nd, all the way to the last ({n}).", { n: files.length }) : t("Saved! Make one post, tap Select multiple and pick slides 1 to {n} in order.", { n: files.length })
           );
         } catch {
           /* closed the share sheet */
         }
       } else {
         await downloadZip(files);
-        setMsg(`Downloaded a .zip with ${files.length} pictures, named in the order to post them.`);
+        setMsg(t("Downloaded a .zip with {n} pictures, named in the order to post them.", { n: files.length }));
       }
     } finally {
       setBusy(false);
@@ -240,21 +241,23 @@ export default function InstagramSplitter({
       {/* Mode */}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setMode("grid")} className={chip(mode === "grid")}>
-          🔲 Profile grid
-          <span className="block text-xs font-normal opacity-80">One big picture across your profile</span>
+                    {t("🔲 Profile grid")}
+
+          <span className="block text-xs font-normal opacity-80">{t("One big picture across your profile")}</span>
         </button>
         <button type="button" onClick={() => setMode("carousel")} className={chip(mode === "carousel")}>
-          ↔️ Seamless carousel
-          <span className="block text-xs font-normal opacity-80">One wide picture you swipe through</span>
+                    {t("↔️ Seamless carousel")}
+
+          <span className="block text-xs font-normal opacity-80">{t("One wide picture you swipe through")}</span>
         </button>
       </div>
 
       {/* Picture */}
       <div className={box}>
-        <p className="mb-3 font-semibold text-slate-900">1. Your picture</p>
+        <p className="mb-3 font-semibold text-slate-900">{t("1. Your picture")}</p>
         {isExample && (
           <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            👀 This is an example picture. Choose your own below to replace it.
+            {t("👀 This is an example picture. Choose your own below to replace it.")}
           </p>
         )}
         <label
@@ -267,8 +270,8 @@ export default function InstagramSplitter({
         >
           <span className="text-2xl">🖼️</span>
           <span>
-            <span className="font-semibold text-slate-900">{pic && !isExample ? "Choose another picture" : "Choose your picture"}</span>
-            <span className="block text-slate-500">or drop it here. It stays on your device.</span>
+            <span className="font-semibold text-slate-900">{pic && !isExample ? t("Choose another picture") : t("Choose your picture")}</span>
+            <span className="block text-slate-500">{t("or drop it here. It stays on your device.")}</span>
           </span>
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
@@ -276,28 +279,29 @@ export default function InstagramSplitter({
 
       {pic && (
         <div className={box}>
-          <p className="mb-3 font-semibold text-slate-900">2. Size and position</p>
+          <p className="mb-3 font-semibold text-slate-900">{t("2. Size and position")}</p>
           <div className="mb-4 flex flex-wrap gap-2">
             {mode === "grid" ? (
               <>
                 {[1, 2, 3].map((n) => (
                   <button key={n} type="button" onClick={() => setRows(n)} className={chip(rows === n)}>
-                    3 × {n} ({n * 3} posts)
+                    3 × {n} ({t("{n} posts", { n: n * 3 })})
                   </button>
                 ))}
-                <button type="button" onClick={() => setTall(!tall)} className={chip(false)} title="Instagram's profile grid uses tall 3:4 tiles">
-                  {tall ? "Tiles: tall 3:4 (current Instagram)" : "Tiles: square (classic)"} ⇄
+                <button type="button" onClick={() => setTall(!tall)} className={chip(false)} title={t("Instagram's profile grid uses tall 3:4 tiles")}>
+                  {tall ? t("Tiles: tall 3:4 (current Instagram)") : t("Tiles: square (classic)")} ⇄
                 </button>
               </>
             ) : (
               <>
                 {[2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" onClick={() => setSlides(n)} className={chip(slides === n)}>
-                    {n} slides
+                    {t("{n} slides", { n })}
+
                   </button>
                 ))}
                 <button type="button" onClick={() => setPortrait(!portrait)} className={chip(false)}>
-                  {portrait ? "Slides: portrait 4:5" : "Slides: square"} ⇄
+                  {portrait ? t("Slides: portrait 4:5") : t("Slides: square")} ⇄
                 </button>
               </>
             )}
@@ -311,55 +315,52 @@ export default function InstagramSplitter({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            aria-label="Drag to move the picture"
+            aria-label={t("Drag to move the picture")}
           />
           <label className="mt-3 block text-sm">
-            Zoom
+                        {t("Zoom")}
+
             <input type="range" min={1} max={3} step={0.01} value={fit.zoom} onChange={(e) => setFit((f) => ({ ...f, zoom: Number(e.target.value) }))} className="w-full" />
           </label>
           <p className="text-xs text-slate-500">
-            Drag the picture to choose what shows. Keep faces and text away from the white lines
-            {mode === "grid" ? ": each piece is a separate post." : "."}
+            {t(mode === "grid" ? "Drag the picture to choose what shows. Keep faces and text away from the white lines: each piece is a separate post." : "Drag the picture to choose what shows. Keep faces and text away from the white lines.")}
           </p>
         </div>
       )}
 
       {pic && (
         <div className={box}>
-          <p className="mb-2 font-semibold text-slate-900">3. Save and post</p>
+          <p className="mb-2 font-semibold text-slate-900">{t("3. Save and post")}</p>
           {mode === "grid" ? (
             <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-slate-700">
               <li>
-                Save all {total} pictures. They&apos;re numbered in the order to post them (<strong>1st</strong> is the bottom-right piece).
+                {rich(t("Save all {n} pictures. They're numbered in the order to post them (**1st** is the bottom-right piece).", { n: total }))}
               </li>
               <li>
-                Post them as <strong>{total} separate posts</strong>, one after another: 1st, 2nd, 3rd&hellip; Don&apos;t pick several at once,
-                or Instagram makes one carousel.
+                {rich(t("Post them as **{n} separate posts**, one after another: 1st, 2nd, 3rd… Don't pick several at once, or Instagram makes one carousel.", { n: total }))}
               </li>
-              <li>Open your profile: the picture comes together as the last piece goes up.</li>
+              <li>{t("Open your profile: the picture comes together as the last piece goes up.")}</li>
             </ol>
           ) : (
             <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-slate-700">
-              <li>Save all {total} slides.</li>
+              <li>{t("Save all {n} slides.", { n: total })}</li>
               <li>
-                Make <strong>one post</strong>, tap <strong>Select multiple</strong> and pick slides 1 to {total} in order.
+                {rich(t("Make **one post**, tap **Select multiple** and pick slides 1 to {n} in order.", { n: total }))}
               </li>
-              <li>As people swipe, the picture carries on from one slide to the next.</li>
+              <li>{t("As people swipe, the picture carries on from one slide to the next.")}</li>
             </ol>
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={saveAll} disabled={busy} className={`rounded-xl py-3 font-semibold text-white disabled:opacity-60 ${accent.btn}`}>
-              {busy ? "Cutting your picture…" : `Save all ${total} pictures`}
+              {busy ? t("Cutting your picture…") : t("Save all {n} pictures", { n: total })}
             </button>
             <button type="button" onClick={() => downloadZip()} disabled={busy} className="rounded-xl border border-slate-300 bg-white py-3 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
-              Download .zip
+              {t("Download .zip")}
             </button>
           </div>
           {mode === "grid" && (
             <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-              Good to know: each new post moves everything one place, so the picture only stays together if you post in threes (a full
-              row) afterwards. Pinned posts sit above it. Posting {total} times in a row also fills followers&apos; feeds, so a 3 × 1 or 3 × 2
-              is often enough.
+              {t("Good to know: each new post moves everything one place, so the picture only stays together if you post in threes (a full row) afterwards. Pinned posts sit above it. Posting {n} times in a row also fills followers' feeds, so a 3 × 1 or 3 × 2 is often enough.", { n: total })}
             </p>
           )}
         </div>

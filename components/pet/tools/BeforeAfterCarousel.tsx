@@ -1,7 +1,10 @@
 "use client";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { zipStore } from "@/app/lib/zipStore";
+import type { ClientLanguage } from "@/app/lib/i18n";
+import { marketingContent } from "@/app/lib/i18n/text/marketingContent";
 
 /*
  * Before & after carousel maker: two photos in, 4-10 Instagram slides out
@@ -117,9 +120,11 @@ export type Opts = {
   labels: boolean;
   arrow: boolean;
   arrowText: string;
-  name: string;
+    name: string;
   logo: HTMLImageElement | null;
   credit: boolean;
+  beforeLabel?: string; // in the clients' language (default English)
+  afterLabel?: string;
 };
 
 /* Slide i of n. f = how much of the width the after photo covers. */
@@ -164,8 +169,8 @@ export function drawSlide(ctx: CanvasRenderingContext2D, i: number, n: number, o
   }
 
   if (o.labels) {
-    if (split >= 230) pill(ctx, "AFTER", 36, 36, "left");
-    if (W - split >= 230) pill(ctx, "BEFORE", W - 36, 36, "right");
+        if (split >= 230) pill(ctx, o.afterLabel ?? "AFTER", 36, 36, "left");
+    if (W - split >= 230) pill(ctx, o.beforeLabel ?? "BEFORE", W - 36, 36, "right");
   }
 
   if (o.name.trim()) {
@@ -216,8 +221,10 @@ export default function BeforeAfterCarousel({
   pairs = [],
   defaultCredit = true,
   tone = "teal",
-  examples = true,
+    examples = true,
+  clientLang = "en",
 }: {
+  clientLang?: ClientLanguage; // slide labels, arrow word and caption (the site's clients' language)
   brandName?: string;
   logoUrl?: string;
   bookingUrl?: string; // added to the caption
@@ -226,6 +233,7 @@ export default function BeforeAfterCarousel({
   tone?: "teal" | "indigo";
   examples?: boolean; // start with the example Pomeranian photos
 }) {
+  const t = useT();
   const [pics, setPics] = useState<Record<Side, Pic | null>>({ before: null, after: null });
   const [fits, setFits] = useState<Record<Side, Fit>>({ before: START_FIT, after: START_FIT });
   const [active, setActive] = useState<Side>("after");
@@ -233,7 +241,7 @@ export default function BeforeAfterCarousel({
   const [count, setCount] = useState(6);
   const [labels, setLabels] = useState(true);
   const [arrow, setArrow] = useState(true);
-  const [arrowText, setArrowText] = useState("swipe");
+  const [arrowText, setArrowText] = useState(marketingContent[clientLang].swipe);
   const [name, setName] = useState(brandName);
   const [credit, setCredit] = useState(defaultCredit);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
@@ -262,7 +270,7 @@ export default function BeforeAfterCarousel({
       setExample((e) => ({ ...e, [side]: isExample }));
       if (!isExample) setActive(side === "before" ? "after" : "before");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't open that photo.");
+      setMsg(t(e instanceof Error ? e.message : "Couldn't open that photo."));
     }
   }
 
@@ -276,7 +284,7 @@ export default function BeforeAfterCarousel({
 
   function onFile(side: Side, file?: File | null) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return setMsg("Please choose a photo (JPG or PNG).");
+    if (!file.type.startsWith("image/")) return setMsg(t("Please choose a photo (JPG or PNG)."));
     void setPhoto(side, URL.createObjectURL(file));
   }
 
@@ -284,9 +292,9 @@ export default function BeforeAfterCarousel({
   const opts = useCallback(
     (): Opts | null =>
       pics.before && pics.after
-        ? { before: pics.before.img, after: pics.after.img, fits, labels, arrow, arrowText, name, logo, credit }
+        ? { before: pics.before.img, after: pics.after.img, fits, labels, arrow, arrowText, name, logo, credit, beforeLabel: marketingContent[clientLang].before, afterLabel: marketingContent[clientLang].after }
         : null,
-    [pics, fits, labels, arrow, arrowText, name, logo, credit]
+    [pics, fits, labels, arrow, arrowText, name, logo, credit, clientLang]
   );
 
   /* Line-up view: the photo being adjusted, with the other one see-through on top. */
@@ -322,7 +330,7 @@ export default function BeforeAfterCarousel({
   useEffect(() => {
     const o = opts();
     if (!o) return setThumbs([]);
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const c = document.createElement("canvas");
       c.width = W * THUMB;
       c.height = H * THUMB;
@@ -336,10 +344,10 @@ export default function BeforeAfterCarousel({
         }
         setThumbs(out);
       } catch {
-        setMsg("These photos can't be used from here. Save them to your device and upload them instead.");
+        setMsg(t("These photos can't be used from here. Save them to your device and upload them instead."));
       }
     }, 120);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [opts, count]);
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -382,7 +390,7 @@ export default function BeforeAfterCarousel({
       }
       return files;
     } catch {
-      setMsg("These photos can't be saved from here. Save them to your device and upload them instead.");
+      setMsg(t("These photos can't be saved from here. Save them to your device and upload them instead."));
       return null;
     }
   }
@@ -410,13 +418,13 @@ export default function BeforeAfterCarousel({
         try {
           await navigator.clipboard?.writeText(text).catch(() => {});
           await navigator.share({ files, text });
-          setMsg(`Done! In Instagram, start a post and pick the ${files.length} photos in order, 1 to ${files.length}. The caption is copied: just paste it.`);
+          setMsg(t("Done! In Instagram, start a post and pick the {n} photos in order, 1 to {n}. The caption is copied: just paste it.", { n: files.length }));
         } catch {
           /* closed the share sheet */
         }
       } else {
         await downloadZip(files);
-        setMsg(`Downloaded a .zip with ${files.length} slides. Post them in order, 1 to ${files.length}.`);
+        setMsg(t("Downloaded a .zip with {n} slides. Post them in order, 1 to {n}.", { n: files.length }));
       }
     } finally {
       setBusy(false);
@@ -445,13 +453,7 @@ export default function BeforeAfterCarousel({
     );
   }
 
-  const defaultCaption = [
-    "Before ➡️ after 🐾 Swipe to see the glow-up! ✂️",
-    "",
-    name.trim() ? `Book your groom with ${name.trim()}${bookingUrl ? `: ${bookingUrl}` : " (link in bio)"}` : "Book your groom: link in bio",
-    "",
-    "#doggrooming #beforeandafter #dogsofinstagram #groomer #doggroomer #groomingtransformation #petgrooming",
-  ].join("\n");
+  const defaultCaption = marketingContent[clientLang].carouselCaption(name.trim(), bookingUrl);
 
   const fit = fits[active];
   const box = "rounded-2xl border border-slate-200 bg-white p-4";
@@ -461,10 +463,10 @@ export default function BeforeAfterCarousel({
     <div className="flex flex-col gap-5 text-[15px] text-slate-800">
       {/* 1. Photos */}
       <div className={box}>
-        <p className="mb-3 font-semibold text-slate-900">1. Your photos</p>
+        <p className="mb-3 font-semibold text-slate-900">{t("1. Your photos")}</p>
         {(example.before || example.after) && (
           <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            👀 These are example photos. Tap <strong>Before</strong> or <strong>After</strong> to use your own.
+            {rich(t("👀 These are example photos. Tap **Before** or **After** to use your own."))}
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -484,13 +486,13 @@ export default function BeforeAfterCarousel({
               ) : (
                 <span className="px-3 text-sm text-slate-500">
                   <span className="block text-3xl">{side === "before" ? "🐕" : "✨"}</span>
-                  <span className="mt-1 block font-semibold capitalize text-slate-800">{side} photo</span>
-                  Tap to choose
+                  <span className="mt-1 block font-semibold capitalize text-slate-800">{t(side === "before" ? "Before photo" : "After photo")}</span>
+                  {t("Tap to choose")}
                 </span>
               )}
               {pics[side] && (
                 <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold uppercase text-slate-800">
-                  {example[side] ? `${side} · example · use yours` : `${side} · change`}
+                  {t(side === "before" ? (example[side] ? "Before · example · use yours" : "Before · change") : example[side] ? "After · example · use yours" : "After · change")}
                 </span>
               )}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(side, e.target.files?.[0])} />
@@ -499,7 +501,7 @@ export default function BeforeAfterCarousel({
         </div>
         {pairs.length > 0 && (
           <div className="mt-3">
-            <p className="mb-2 text-sm text-slate-600">Or use a pair from your website:</p>
+            <p className="mb-2 text-sm text-slate-600">{t("Or use a pair from your website:")}</p>
             <div className="flex flex-wrap gap-2">
               {pairs.slice(0, 6).map((p, i) => (
                 <button
@@ -510,7 +512,7 @@ export default function BeforeAfterCarousel({
                     void setPhoto("after", p.afterImage);
                   }}
                   className="flex overflow-hidden rounded-lg border border-slate-200 hover:border-slate-400"
-                  title="Use this before and after"
+                  title={t("Use this before and after")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.beforeImage} alt="" className="h-14 w-11 object-cover" />
@@ -521,16 +523,15 @@ export default function BeforeAfterCarousel({
             </div>
           </div>
         )}
-        <p className="mt-3 text-xs text-slate-500">🔒 Your photos stay on your device. Nothing is uploaded.</p>
+        <p className="mt-3 text-xs text-slate-500">{t("🔒 Your photos stay on your device. Nothing is uploaded.")}</p>
       </div>
 
       {/* 2. Line them up */}
       {ready && (
         <div className={box}>
-          <p className="font-semibold text-slate-900">2. Line them up</p>
+          <p className="font-semibold text-slate-900">{t("2. Line them up")}</p>
           <p className="mb-3 text-sm text-slate-600">
-            For the slider effect, the pet should sit in the same spot in both photos. Drag the photo and zoom until the eyes and nose
-            match the see-through one on top.
+            {t("For the slider effect, the pet should sit in the same spot in both photos. Drag the photo and zoom until the eyes and nose match the see-through one on top.")}
           </p>
           <div className="flex flex-col gap-4 sm:flex-row">
             <canvas
@@ -543,18 +544,19 @@ export default function BeforeAfterCarousel({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              aria-label="Drag to move the photo"
+              aria-label={t("Drag to move the photo")}
             />
             <div className="flex flex-1 flex-col gap-3">
               <div className="flex gap-2">
                 {(["before", "after"] as Side[]).map((s) => (
                   <button key={s} type="button" onClick={() => setActive(s)} className={chip(active === s)}>
-                    Adjust {s}
+                    {t(s === "before" ? "Adjust before" : "Adjust after")}
                   </button>
                 ))}
               </div>
               <label className="block text-sm">
-                Zoom
+                                {t("Zoom")}
+
                 <input
                   type="range"
                   min={1}
@@ -567,10 +569,10 @@ export default function BeforeAfterCarousel({
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={overlay} onChange={(e) => setOverlay(e.target.checked)} />
-                Show the other photo see-through
+                {t("Show the other photo see-through")}
               </label>
               <button type="button" onClick={() => setFits((f) => ({ ...f, [active]: START_FIT }))} className="w-fit text-sm font-semibold text-slate-600 underline">
-                Reset this photo
+                {t("Reset this photo")}
               </button>
             </div>
           </div>
@@ -580,29 +582,29 @@ export default function BeforeAfterCarousel({
       {/* 3. Style */}
       {ready && (
         <div className={box}>
-          <p className="mb-3 font-semibold text-slate-900">3. Style</p>
+          <p className="mb-3 font-semibold text-slate-900">{t("3. Style")}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              Number of slides: <strong>{count}</strong>
+              {t("Number of slides:")} <strong>{count}</strong>
               <input type="range" min={4} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} className="w-full" />
-              <span className="text-xs text-slate-500">6 feels smooth; Instagram allows up to 20.</span>
+              <span className="text-xs text-slate-500">{t("6 feels smooth; Instagram allows up to 20.")}</span>
             </label>
             <label className="block text-sm">
-              Business name (optional)
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="e.g. Seawall Suds" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+              {t("Business name (optional)")}
+              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t("e.g. Seawall Suds")} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={arrow} onChange={(e) => setArrow(e.target.checked)} />
-              Hand-drawn arrow, saying
+              {t("Hand-drawn arrow, saying")}
               <input value={arrowText} onChange={(e) => setArrowText(e.target.value)} maxLength={16} disabled={!arrow} className="w-28 rounded-lg border border-slate-300 px-2 py-1 disabled:opacity-50" />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />
-              &ldquo;Before&rdquo; and &ldquo;After&rdquo; labels
+              {t("“Before” and “After” labels")}
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} />
-              Small &ldquo;Made with SimpleBookMe&rdquo; on the last slide
+              {t("Small “Made with SimpleBookMe” on the last slide")}
             </label>
           </div>
         </div>
@@ -611,13 +613,13 @@ export default function BeforeAfterCarousel({
       {/* 4. Preview and save */}
       {ready && thumbs.length > 0 && (
         <div className={box}>
-          <p className="font-semibold text-slate-900">4. Swipe to preview</p>
-          <p className="mb-3 text-sm text-slate-600">This is how it feels on Instagram. Tap a slide to download just that one.</p>
+          <p className="font-semibold text-slate-900">{t("4. Swipe to preview")}</p>
+          <p className="mb-3 text-sm text-slate-600">{t("This is how it feels on Instagram. Tap a slide to download just that one.")}</p>
           <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2">
             {thumbs.map((src, i) => (
-              <button key={i} type="button" onClick={() => downloadOne(i)} className="relative w-[70%] max-w-[300px] shrink-0 snap-center" title={`Download slide ${i + 1}`}>
+              <button key={i} type="button" onClick={() => downloadOne(i)} className="relative w-[70%] max-w-[300px] shrink-0 snap-center" title={t("Download slide {n}", { n: i + 1 })}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={`Slide ${i + 1}`} className="aspect-[4/5] w-full rounded-xl object-cover" />
+                <img src={src} alt={t("Slide {n}", { n: i + 1 })} className="aspect-[4/5] w-full rounded-xl object-cover" />
                 <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white">
                   {i + 1}/{thumbs.length}
                 </span>
@@ -626,7 +628,7 @@ export default function BeforeAfterCarousel({
           </div>
 
           <label className="mt-4 block text-sm font-medium">
-            Caption
+            {t("Caption")}
             <textarea
               value={caption ?? defaultCaption}
               onChange={(e) => setCaption(e.target.value)}
@@ -637,10 +639,10 @@ export default function BeforeAfterCarousel({
 
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={saveAll} disabled={busy} className={`rounded-xl py-3 font-semibold text-white disabled:opacity-60 ${accent.btn}`}>
-              {busy ? "Making your slides…" : `Save all ${count} slides`}
+              {busy ? t("Making your slides…") : t("Save all {n} slides", { n: count })}
             </button>
             <button type="button" onClick={() => downloadZip()} disabled={busy} className="rounded-xl border border-slate-300 bg-white py-3 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
-              Download .zip
+              {t("Download .zip")}
             </button>
           </div>
         </div>

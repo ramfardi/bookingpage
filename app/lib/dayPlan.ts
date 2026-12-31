@@ -9,6 +9,7 @@ import { normalizeEmail } from "@/app/lib/clients";
 import { petCareLines } from "@/app/lib/petCare";
 import { cleanOwnerInfo } from "@/app/lib/petProfile";
 import { mapsUrl } from "@/app/lib/mobileService";
+import { ownerLanguage, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 /*
  * "My day" (pet grooming, Pro): everything a mobile groomer needs for a day,
@@ -53,6 +54,7 @@ export type DayVisit = {
 
 export type DayPlan = {
   businessName: string;
+  lang?: OwnerLanguage; // the owner's language (app/lib/i18n/owner.ts): the Today screen shows in it
   timeZone: string | null;
   generatedAt: string; // ISO
   days: { date: string; visits: DayVisit[] }[];
@@ -144,6 +146,7 @@ export async function getDayPlan(
 
   return {
     businessName: customer.businessName || "Your business",
+    lang: ownerLanguage(customer),
     timeZone: list.timeZone,
     generatedAt: new Date().toISOString(),
     days: dates.map((date) => ({ date, visits: visits.filter((v) => v.date === date) })),

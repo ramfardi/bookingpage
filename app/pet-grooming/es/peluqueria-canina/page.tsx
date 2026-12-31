@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
-import EsInterestForm from "@/components/es/EsInterestForm";
 import { breadcrumbSchema } from "@/app/lib/petSchema";
 import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
 
@@ -11,8 +10,8 @@ import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
  * /pet-grooming/es/peluqueria-canina: Spanish landing page for a Google Ads
  * test with Spanish-speaking groomers in the US. Written for them (not a
  * translation of /pet-grooming); linked to it with hreflang. The software
- * itself is still in English, and the page says so, with an "avísame"
- * box to measure demand (app/api/es-interest).
+ * and the clients' booking page are both in Spanish (owner language +
+ * client language), and the page says so.
  */
 
 const BASE = "https://simplebookme.com";
@@ -70,7 +69,7 @@ const MOBILE = [
 const FAQ = [
   {
     q: "¿El programa está en español?",
-    a: "Por ahora la página web, la agenda y el panel están en inglés. Son muy visuales y fáciles de usar, y te ayudamos a configurarlo. Estamos preparando la versión en español: deja tu correo y te avisamos.",
+    a: "Sí. Tu panel, la agenda, los correos que recibes y la página para tus clientes están en español. Al crear tu página eliges español, y puedes cambiar el idioma cuando quieras.",
   },
   {
     q: "¿Cuánto cuesta?",
@@ -231,21 +230,22 @@ export default function SpanishLanding() {
         </p>
       </section>
 
-      {/* ============ HONEST NOTE + WAITLIST ============ */}
+      {/* ============ ALL IN SPANISH ============ */}
       <section className="border-y border-slate-200 bg-stone-50">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-2 md:items-center">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Una aclaración honesta</h2>
+            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Todo en español</h2>
             <p className="mt-3 text-lg leading-relaxed text-slate-700">
-              Por ahora el programa (tu panel, la agenda y la página para tus clientes) está <strong>en inglés</strong>. Es muy visual y
-              fácil de usar, y si te atoras, te ayudamos.
-            </p>
-            <p className="mt-3 text-lg leading-relaxed text-slate-700">
-              Estamos preparando la versión en español. ¿La quieres? Déjanos tu correo y serás de los primeros en usarla.
+              Tu panel, la agenda, los recordatorios y la página donde tus clientes reservan están <strong>en español</strong>. Es muy
+              visual y fácil de usar, y si te atoras, te ayudamos.
             </p>
           </div>
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <EsInterestForm page={PATH} />
+            <p className="text-lg font-semibold text-slate-900">Crea tu página en unos minutos</p>
+            <p className="mt-1 text-slate-600">Tus primeros {FREE_BOOKINGS} grooms son gratis, sin tarjeta.</p>
+            <Link href={SETUP} className="mt-4 block rounded-xl bg-teal-700 px-6 py-4 text-center font-semibold text-white transition hover:bg-teal-800">
+              Crear mi página gratis
+            </Link>
           </div>
         </div>
       </section>

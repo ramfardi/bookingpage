@@ -1,4 +1,6 @@
 "use client";
+import { OwnerLanguageProvider, rich, useT } from "@/components/OwnerLanguage";
+import { isOwnerLanguage, ownerLocale, ownerT, ownerText, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import OwnerVerify from "@/components/pet/OwnerVerify";
@@ -17,18 +19,21 @@ import {
 
 type Mode = "loading" | "verify" | "pro" | "live" | "locked" | "offline" | "nothing" | "error";
 const IDLE_LOCK_MS = 10 * 60 * 1000;
+/* The owner's language (DayPlan.lang, remembered on this phone for the PIN screen), for the helpers below. */
+let LANG: OwnerLanguage = "en";
+const LANG_KEY = "sbm_today_lang";
 
 const clock = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   if (!Number.isFinite(h)) return t;
-  return `${h % 12 || 12}:${String(m || 0).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  return ownerTime(`${String(h).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`, LANG);
 };
 const dayLabel = (date: string, today: string) => {
   const d = new Date(`${date}T12:00:00Z`);
-  const name = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-  return date === today ? `Today · ${name}` : date > today ? `Tomorrow · ${name}` : name;
+  const name = d.toLocaleDateString(ownerLocale(LANG), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return date === today ? `${ownerText(LANG, "Today")} · ${name}` : date > today ? `${ownerText(LANG, "Tomorrow")} · ${name}` : name;
 };
-const savedTime = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
+const savedTime = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString(ownerLocale(LANG), { hour: "numeric", minute: "2-digit" }) : "");
 const localToday = (tz: string | null) => {
   try {
     return new Date().toLocaleDateString("en-CA", tz ? { timeZone: tz } : {});
@@ -70,6 +75,7 @@ function PinInput({ value, onChange, autoFocus, label }: { value: string; onChan
 }
 
 function VisitCard({ v }: { v: DayVisit }) {
+  const t = useT();
   const p = v.pet;
   const tel = v.phone?.replace(/[^\d+]/g, "");
   const facts = [p.breed, p.size, p.coat].filter(Boolean).join(" · ");
@@ -81,7 +87,7 @@ function VisitCard({ v }: { v: DayVisit }) {
             {clock(v.time)} – {clock(v.endTime)}
           </p>
           <h3 className="mt-0.5 text-xl font-extrabold text-gray-900">
-            {v.petType === "cat" ? "🐈" : v.petType === "dog" ? "🐕" : "🐾"} {v.petName || "Pet"}
+            {v.petType === "cat" ? "🐈" : v.petType === "dog" ? "🐕" : "🐾"} {v.petName || t("Pet")}
           </h3>
           <p className="text-sm text-gray-600">
             {v.service}
@@ -91,37 +97,37 @@ function VisitCard({ v }: { v: DayVisit }) {
         {v.total && (
           <p className="shrink-0 text-right text-sm font-semibold text-gray-900">
             {v.total}
-            {v.depositPaid && <span className="block text-xs font-medium text-emerald-700">deposit paid</span>}
+            {v.depositPaid && <span className="block text-xs font-medium text-emerald-700">{t("deposit paid")}</span>}
           </p>
         )}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {tel ? (
-          <a href={`tel:${tel}`} className="rounded-xl bg-emerald-600 py-2.5 text-center text-sm font-bold text-white">📞 Call</a>
+          <a href={`tel:${tel}`} className="rounded-xl bg-emerald-600 py-2.5 text-center text-sm font-bold text-white">{t("📞 Call")}</a>
         ) : (
-          <span className="rounded-xl bg-gray-100 py-2.5 text-center text-sm text-gray-400">No phone</span>
+          <span className="rounded-xl bg-gray-100 py-2.5 text-center text-sm text-gray-400">{t("No phone")}</span>
         )}
         {tel ? (
-          <a href={`sms:${tel}`} className="rounded-xl bg-indigo-600 py-2.5 text-center text-sm font-bold text-white">💬 Text</a>
+          <a href={`sms:${tel}`} className="rounded-xl bg-indigo-600 py-2.5 text-center text-sm font-bold text-white">{t("💬 Text")}</a>
         ) : (
           <span className="rounded-xl bg-gray-100 py-2.5 text-center text-sm text-gray-400">—</span>
         )}
         {v.mapsUrl ? (
-          <a href={v.mapsUrl} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-gray-900 py-2.5 text-center text-sm font-bold text-white">🗺️ Map</a>
+          <a href={v.mapsUrl} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-gray-900 py-2.5 text-center text-sm font-bold text-white">{t("🗺️ Map")}</a>
         ) : (
-          <span className="rounded-xl bg-gray-100 py-2.5 text-center text-sm text-gray-400">No address</span>
+          <span className="rounded-xl bg-gray-100 py-2.5 text-center text-sm text-gray-400">{t("No address")}</span>
         )}
       </div>
 
       <dl className="mt-3 space-y-1.5 text-sm">
-        {v.location && <Row label="Address">{v.location}</Row>}
-        {facts && <Row label="Pet">{facts}</Row>}
-        {p.preferredCut && <Row label="Cut">{p.preferredCut}</Row>}
-        {p.allergies && <Row label="Allergies">{p.allergies}</Row>}
-        {(p.medical || p.medications) && <Row label="Health">{[p.medical, p.medications && `Meds: ${p.medications}`].filter(Boolean).join(" · ")}</Row>}
-        {p.vet && <Row label="Vet">{p.vet}</Row>}
-        {v.shopItems.length > 0 && <Row label="Bring">{v.shopItems.join(", ")}</Row>}
+        {v.location && <Row label={t("Address")}>{v.location}</Row>}
+        {facts && <Row label={t("Pet")}>{facts}</Row>}
+        {p.preferredCut && <Row label={t("Cut")}>{p.preferredCut}</Row>}
+        {p.allergies && <Row label={t("Allergies")}>{p.allergies}</Row>}
+        {(p.medical || p.medications) && <Row label={t("Health")}>{[p.medical, p.medications && `${t("Meds:")} ${p.medications}`].filter(Boolean).join(" · ")}</Row>}
+        {p.vet && <Row label={t("Vet")}>{p.vet}</Row>}
+        {v.shopItems.length > 0 && <Row label={t("Bring")}>{v.shopItems.join(", ")}</Row>}
       </dl>
 
       {(p.behaviour || v.vaccineAlert) && (
@@ -131,12 +137,12 @@ function VisitCard({ v }: { v: DayVisit }) {
       )}
       {v.privateNotes.length > 0 && (
         <div className="mt-3 rounded-xl bg-gray-100 p-3 text-sm text-gray-800">
-          <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Your notes</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-gray-500">{t("Your notes")}</p>
           <p className="mt-1 whitespace-pre-line">{v.privateNotes.join("\n")}</p>
         </div>
       )}
-      {p.ownerNotes && <Note title="From the owner">{p.ownerNotes}</Note>}
-      {v.message && <Note title="Booking message">{v.message}</Note>}
+      {p.ownerNotes && <Note title={t("From the owner")}>{p.ownerNotes}</Note>}
+      {v.message && <Note title={t("Booking message")}>{v.message}</Note>}
     </article>
   );
 }
@@ -161,7 +167,28 @@ function Note({ title, children }: { title: string; children: React.ReactNode })
 
 export default function TodayClient({ siteId }: { siteId: string }) {
   const [mode, setMode] = useState<Mode>("loading");
+  const [lang, setLang] = useState<OwnerLanguage>("en");
+  LANG = lang;
+  const t = ownerT(lang);
+  // Before the day loads (no signal, PIN screen): the language used last time on this phone.
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(LANG_KEY);
+      if (isOwnerLanguage(v)) setLang(v);
+    } catch {
+      // storage blocked
+    }
+  }, []);
   const [plan, setPlan] = useState<DayPlan | null>(null);
+  useEffect(() => {
+    if (!plan?.lang) return;
+    setLang(plan.lang);
+    try {
+      localStorage.setItem(LANG_KEY, plan.lang);
+    } catch {
+      // storage blocked
+    }
+  }, [plan?.lang]);
   const [offlineAllowed, setOfflineAllowed] = useState(false);
   const [saved, setSaved] = useState<SavedDay | null>(null);
   const [tab, setTab] = useState(0);
@@ -200,7 +227,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
       return setMode(status === 401 ? "verify" : status === 402 ? "pro" : "error");
     }
     if (!json?.plan) {
-      setMsg(json?.error || "Couldn't load your day.");
+      setMsg(json?.error || t("Couldn't load your day."));
       return setMode("error");
     }
 
@@ -275,11 +302,11 @@ export default function TodayClient({ siteId }: { siteId: string }) {
       if (fails >= MAX_FAILS) {
         await wipeSaved(siteId);
         setSaved(null);
-        setMsg("Too many wrong PINs, so the saved day was deleted from this phone.");
+        setMsg(t("Too many wrong PINs, so the saved day was deleted from this phone."));
         return setMode("nothing");
       }
       writeSaved(siteId, { ...local, fails });
-      setMsg(`Wrong PIN. ${MAX_FAILS - fails} tr${MAX_FAILS - fails === 1 ? "y" : "ies"} left before the saved day is deleted.`);
+      setMsg(t(MAX_FAILS - fails === 1 ? "Wrong PIN. 1 try left before the saved day is deleted." : "Wrong PIN. {n} tries left before the saved day is deleted.", { n: MAX_FAILS - fails }));
     } finally {
       setPin("");
       setBusy(false);
@@ -288,7 +315,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
 
   async function startSaving() {
     if (pin.length !== 4 || pin !== pin2) {
-      setMsg(pin !== pin2 ? "The two PINs don't match." : "Choose a 4-digit PIN.");
+      setMsg(pin !== pin2 ? t("The two PINs don't match.") : t("Choose a 4-digit PIN."));
       return;
     }
     setBusy(true);
@@ -296,7 +323,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
     try {
       const deviceId = newDeviceId();
       const { status, json } = await fetchToday(siteId, deviceId);
-      if (status !== 200 || !json?.key || !json.plan) throw new Error(json?.error || "Couldn't turn it on. Please try again.");
+      if (status !== 200 || !json?.key || !json.plan) throw new Error(json?.error || t("Couldn't turn it on. Please try again."));
       const { saved: fresh, key } = await createSaved(deviceId, json.key, pin);
       const sealed = await sealDay(fresh, key, json.plan, json.plan.days[json.plan.days.length - 1]?.date ?? "");
       writeSaved(siteId, sealed);
@@ -308,7 +335,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
       setSetup(false);
       setShowInstall(true);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't turn it on.");
+      setMsg(e instanceof Error ? e.message : t("Couldn't turn it on."));
     } finally {
       setPin("");
       setPin2("");
@@ -317,13 +344,13 @@ export default function TodayClient({ siteId }: { siteId: string }) {
   }
 
   async function stopSaving() {
-    if (!confirm("Delete your saved day from this phone? You can save it again any time.")) return;
+    if (!confirm(t("Delete your saved day from this phone? You can save it again any time."))) return;
     await wipeSaved(siteId);
     setSaved(null);
   }
 
   async function lockDevice() {
-    if (!confirm("Lock this phone? It deletes the saved day and you'll need a new email code to open your clients and day here.")) return;
+    if (!confirm(t("Lock this phone? It deletes the saved day and you'll need a new email code to open your clients and day here."))) return;
     await wipeSaved(siteId);
     await fetch(`/api/site/${encodeURIComponent(siteId)}/owner`, {
       method: "POST",
@@ -338,23 +365,25 @@ export default function TodayClient({ siteId }: { siteId: string }) {
   /* ---------------- screens ---------------- */
 
   const shell = (children: React.ReactNode) => (
+    <OwnerLanguageProvider lang={lang}>
     <main className="min-h-screen bg-gray-50 px-4 pb-16 pt-6 sm:px-6">
       <div className="mx-auto max-w-xl">{children}</div>
     </main>
+    </OwnerLanguageProvider>
   );
 
-  if (mode === "loading") return shell(<p className="pt-20 text-center text-gray-500">Loading your day…</p>);
+  if (mode === "loading") return shell(<p className="pt-20 text-center text-gray-500">{t("Loading your day…")}</p>);
   if (mode === "verify") return shell(<div className="pt-8"><OwnerVerify siteId={siteId} onVerified={load} /></div>);
-  if (mode === "pro") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">My day is a Pro feature. Upgrade to Pro in Subscription (in your editor) to use it.</p>);
-  if (mode === "error") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">{msg || "This page couldn't be opened."}</p>);
+  if (mode === "pro") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">{t("My day is a Pro feature. Upgrade to Pro in Subscription (in your editor) to use it.")}</p>);
+  if (mode === "error") return shell(<p className="mt-16 rounded-2xl border bg-white p-6 text-center text-gray-700">{msg || t("This page couldn't be opened.")}</p>);
 
   if (mode === "nothing") {
     return shell(
       <div className="mt-12 rounded-3xl border bg-white p-6 text-center">
         <p className="text-4xl">📵</p>
-        <h1 className="mt-2 text-xl font-bold text-gray-900">No signal, and no day saved</h1>
-        <p className="mt-2 text-sm text-gray-600">{msg || "Nothing is saved on this phone for today. Open this screen once with signal to see your day."}</p>
-        <button type="button" onClick={load} className="mt-5 rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white">Try again</button>
+        <h1 className="mt-2 text-xl font-bold text-gray-900">{t("No signal, and no day saved")}</h1>
+        <p className="mt-2 text-sm text-gray-600">{msg || t("Nothing is saved on this phone for today. Open this screen once with signal to see your day.")}</p>
+        <button type="button" onClick={load} className="mt-5 rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white">{t("Try again")}</button>
       </div>
     );
   }
@@ -363,8 +392,8 @@ export default function TodayClient({ siteId }: { siteId: string }) {
     return shell(
       <div className="mt-10 rounded-3xl border bg-white p-6 text-center">
         <p className="text-4xl">🔒</p>
-        <h1 className="mt-2 text-xl font-bold text-gray-900">No signal: enter your PIN</h1>
-        <p className="mt-1 text-sm text-gray-600">Your day saved at {savedTime(saved?.savedAt)} is locked on this phone.</p>
+        <h1 className="mt-2 text-xl font-bold text-gray-900">{t("No signal: enter your PIN")}</h1>
+        <p className="mt-1 text-sm text-gray-600">{t("Your day saved at {time} is locked on this phone.", { time: savedTime(saved?.savedAt) })}</p>
         <form
           className="mt-5 space-y-3"
           onSubmit={(e) => {
@@ -372,25 +401,25 @@ export default function TodayClient({ siteId }: { siteId: string }) {
             unlock();
           }}
         >
-          <PinInput value={pin} onChange={setPin} autoFocus label="Your 4-digit PIN" />
+          <PinInput value={pin} onChange={setPin} autoFocus label={t("Your 4-digit PIN")} />
           <button type="submit" disabled={busy || pin.length !== 4} className="w-full rounded-2xl bg-indigo-600 py-3.5 text-lg font-bold text-white disabled:opacity-50">
-            {busy ? "Unlocking…" : "Unlock"}
+            {busy ? t("Unlocking…") : t("Unlock")}
           </button>
         </form>
         {msg && <p className="mt-3 text-sm font-medium text-red-600">{msg}</p>}
         <div className="mt-5 flex justify-center gap-4 text-sm">
-          <button type="button" onClick={load} className="font-semibold text-indigo-700">Check for signal</button>
+          <button type="button" onClick={load} className="font-semibold text-indigo-700">{t("Check for signal")}</button>
           <button
             type="button"
             className="text-gray-500 underline"
             onClick={async () => {
-              if (!confirm("Forgot your PIN? This deletes the saved day from this phone. Open this screen with signal to save it again with a new PIN.")) return;
+              if (!confirm(t("Forgot your PIN? This deletes the saved day from this phone. Open this screen with signal to save it again with a new PIN."))) return;
               await wipeSaved(siteId);
               setSaved(null);
               setMode("nothing");
             }}
           >
-            Forgot PIN?
+            {t("Forgot PIN?")}
           </button>
         </div>
       </div>
@@ -407,16 +436,16 @@ export default function TodayClient({ siteId }: { siteId: string }) {
     <>
       <header className="mb-4">
         <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">{plan.businessName}</p>
-        <h1 className="text-3xl font-extrabold text-gray-900">My day</h1>
+        <h1 className="text-3xl font-extrabold text-gray-900">{t("My day")}</h1>
       </header>
 
       {offline ? (
         <p className="mb-4 rounded-2xl bg-amber-100 p-3 text-sm font-medium text-amber-900">
-          📵 No signal. Showing your day saved at {savedTime(saved?.savedAt)}. Bookings or changes after that won&apos;t show. It locks again after 10 minutes unused.
+          📵 {t("No signal. Showing your day saved at {time}. Bookings or changes after that won't show. It locks again after 10 minutes unused.", { time: savedTime(saved?.savedAt) })}
         </p>
       ) : saved ? (
         <p className="mb-4 rounded-2xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900">
-          ✓ Up to date, and saved on this phone at {savedTime(saved.savedAt)}. It will open without signal.
+          ✓ {t("Up to date, and saved on this phone at {time}. It will open without signal.", { time: savedTime(saved.savedAt) })}
         </p>
       ) : null}
 
@@ -436,7 +465,7 @@ export default function TodayClient({ siteId }: { siteId: string }) {
       </div>
 
       <div className="space-y-4">
-        {day?.visits.length ? day.visits.map((v) => <VisitCard key={v.eventUID} v={v} />) : <p className="rounded-2xl border bg-white p-6 text-center text-gray-500">No visits this day.</p>}
+        {day?.visits.length ? day.visits.map((v) => <VisitCard key={v.eventUID} v={v} />) : <p className="rounded-2xl border bg-white p-6 text-center text-gray-500">{t("No visits this day.")}</p>}
       </div>
 
       {/* Save on this phone */}
@@ -444,19 +473,18 @@ export default function TodayClient({ siteId }: { siteId: string }) {
         <section className="mt-6 rounded-3xl border bg-white p-5">
           {saved ? (
             <>
-              <h2 className="font-bold text-gray-900">📲 Saved on this phone</h2>
+              <h2 className="font-bold text-gray-900">{t("📲 Saved on this phone")}</h2>
               <p className="mt-1 text-sm text-gray-600">
-                Every time you open this screen with signal, your day is saved again. With no signal, open it the same way and enter your PIN.
-                The saved day deletes itself when the day is over.
+                {t("Every time you open this screen with signal, your day is saved again. With no signal, open it the same way and enter your PIN. The saved day deletes itself when the day is over.")}
               </p>
               {!standalone && (
                 <p className="mt-2 text-sm text-gray-600">
-                  Tip: add it to your home screen so it opens like an app{isIOS ? " (Share ⬆ → Add to Home Screen)" : " (browser menu ⋮ → Add to Home screen)"}.
+                  {t(isIOS ? "Tip: add it to your home screen so it opens like an app (Share ⬆ → Add to Home Screen)." : "Tip: add it to your home screen so it opens like an app (browser menu ⋮ → Add to Home screen).")}
                 </p>
               )}
               <div className="mt-3 flex flex-wrap gap-4 text-sm">
-                <button type="button" onClick={stopSaving} className="font-semibold text-gray-700 underline">Stop saving on this phone</button>
-                <button type="button" onClick={lockDevice} className="font-semibold text-red-600 underline">Lock this phone</button>
+                <button type="button" onClick={stopSaving} className="font-semibold text-gray-700 underline">{t("Stop saving on this phone")}</button>
+                <button type="button" onClick={lockDevice} className="font-semibold text-red-600 underline">{t("Lock this phone")}</button>
               </div>
             </>
           ) : offlineAllowed ? (
@@ -468,31 +496,31 @@ export default function TodayClient({ siteId }: { siteId: string }) {
                   startSaving();
                 }}
               >
-                <h2 className="font-bold text-gray-900">Choose a 4-digit PIN</h2>
+                <h2 className="font-bold text-gray-900">{t("Choose a 4-digit PIN")}</h2>
                 <p className="text-sm text-gray-600">
-                  You&apos;ll only need it when there&apos;s no signal. It protects your clients&apos; details if the phone is lost: without it, the saved day can&apos;t be read.
+                  {t("You'll only need it when there's no signal. It protects your clients' details if the phone is lost: without it, the saved day can't be read.")}
                 </p>
-                <PinInput value={pin} onChange={setPin} autoFocus label="New PIN" />
-                <PinInput value={pin2} onChange={setPin2} label="Type the PIN again" />
+                <PinInput value={pin} onChange={setPin} autoFocus label={t("New PIN")} />
+                <PinInput value={pin2} onChange={setPin2} label={t("Type the PIN again")} />
                 <button type="submit" disabled={busy} className="w-full rounded-2xl bg-indigo-600 py-3.5 font-bold text-white disabled:opacity-50">
-                  {busy ? "Saving…" : "Save my day on this phone"}
+                  {busy ? t("Saving…") : t("Save my day on this phone")}
                 </button>
-                <button type="button" onClick={() => setSetup(false)} className="block w-full text-center text-sm text-gray-500 underline">Cancel</button>
+                <button type="button" onClick={() => setSetup(false)} className="block w-full text-center text-sm text-gray-500 underline">{t("Cancel")}</button>
               </form>
             ) : (
               <>
-                <h2 className="font-bold text-gray-900">📵 Make this screen work without signal</h2>
+                <h2 className="font-bold text-gray-900">{t("📵 Make this screen work without signal")}</h2>
                 <p className="mt-1 text-sm text-gray-600">
-                  Save today&apos;s and tomorrow&apos;s visits on this phone, locked with a PIN. Dead zone or underground parking? Your addresses, phone numbers and pet notes are still here.
+                  {t("Save today's and tomorrow's visits on this phone, locked with a PIN. Dead zone or underground parking? Your addresses, phone numbers and pet notes are still here.")}
                 </p>
                 <button type="button" onClick={() => setSetup(true)} className="mt-3 w-full rounded-2xl bg-indigo-600 py-3.5 font-bold text-white">
-                  Save my day on this phone
+                  {t("Save my day on this phone")}
                 </button>
               </>
             )
           ) : (
             <p className="text-sm text-gray-600">
-              Want this screen to work without signal? In your editor, open <strong>Booking &amp; payments → My day</strong> and turn on <strong>Save my day offline</strong>.
+              {rich(t("Want this screen to work without signal? In your editor, open **Booking & payments → My day** and turn on **Save my day offline**."))}
             </p>
           )}
           {msg && <p className="mt-3 text-sm font-medium text-red-600">{msg}</p>}
@@ -502,20 +530,19 @@ export default function TodayClient({ siteId }: { siteId: string }) {
       {showInstall && !standalone && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white p-4 shadow-[0_-8px_30px_rgba(0,0,0,0.12)]">
           <div className="mx-auto max-w-xl">
-            <p className="font-bold text-gray-900">✓ Saved. Now add it to your home screen</p>
+            <p className="font-bold text-gray-900">{t("✓ Saved. Now add it to your home screen")}</p>
             <p className="mt-1 text-sm text-gray-600">
               {isIOS
-                ? "Tap the Share button ⬆ at the bottom of Safari, then \"Add to Home Screen\". Open My day from that icon, even without signal."
-                : "So it opens like an app, even without signal."}
+                ? t("Tap the Share button ⬆ at the bottom of Safari, then \"Add to Home Screen\". Open My day from that icon, even without signal.") : t("So it opens like an app, even without signal.")}
             </p>
             <div className="mt-3 flex gap-3">
               {!isIOS && installEvent.current && (
                 <button type="button" className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white" onClick={() => installEvent.current?.prompt()}>
-                  Add to home screen
+                  {t("Add to home screen")}
                 </button>
               )}
               <button type="button" className="rounded-xl border px-5 py-2.5 font-semibold text-gray-700" onClick={() => setShowInstall(false)}>
-                {isIOS ? "Got it" : "Later"}
+                {isIOS ? t("Got it") : t("Later")}
               </button>
             </div>
           </div>

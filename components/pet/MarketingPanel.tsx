@@ -3,6 +3,7 @@ import { rich, useT } from "@/components/OwnerLanguage";
 
 import { useEffect, useState } from "react";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
+import { clientLanguage } from "@/app/lib/i18n";
 import { MARKETING_TOOLS } from "@/app/lib/petTools";
 import MarketingStudio from "./MarketingStudio";
 import BeforeAfterCarousel from "./tools/BeforeAfterCarousel";
@@ -120,6 +121,7 @@ export default function MarketingPanel({
                 bookingUrl={site}
                 pairs={pairs}
                 defaultCredit={!hasPro}
+                clientLang={clientLanguage(customer)}
                 tone="indigo"
               />
             </>
