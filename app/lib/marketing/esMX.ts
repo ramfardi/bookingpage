@@ -229,7 +229,7 @@ export const esMX: MarketingSite = {
         { q: "¿Cómo funcionan los recordatorios para volver a agendar?", a: "Eliges cada cuánto regresan la mayoría de las mascotas, por ejemplo cada 6 semanas. Al confirmar una cita, el dueño recibe automáticamente un correo una semana antes de que le toque, con un botón para agendar. Si agenda antes, el recordatorio no se envía." },
         { q: "¿Puedo apagar el presupuesto o los recordatorios?", a: "Sí. Ambos son opcionales. Actívalos o apágalos, y cambia tus precios o el intervalo, en el editor de tu sitio cuando quieras." },
         { q: "¿Y si un dueño necesita cambiar la hora?", a: "Puede pedir el cambio desde su confirmación, y tú también. Los dos reciben la actualización." },
-        { q: "¿Mis clientes verán el sitio en español?", a: "Sí. Al crear tu sitio, elige “Español” como idioma de tus clientes: tu sitio, la página de citas y los correos que reciben tus clientes están en español. El editor que usas tú está en inglés por ahora." },
+        { q: "¿Mis clientes verán el sitio en español?", a: "Sí. Al crear tu sitio, elige “Español” como idioma de tus clientes: tu sitio, la página de citas y los correos que reciben tus clientes están en español. Y tú también puedes usar el editor y recibir tus correos en español." },
         { q: "¿Planea mi ruta si trabajo a domicilio?", a: "Sí, con Pro. Tu día aparece en un mapa en orden de visita, y “Optimizar mi ruta” encuentra un orden más corto con al menos 3 días de anticipación. Revisas los nuevos horarios, los clientes aceptan o conservan su hora con un toque, y los km ahorrados y los cargos por traslado se actualizan solos." },
         { q: "Solo acepto efectivo o transferencia. ¿Mis clientes recibirán un link de pago?", a: "No. Al crear tu sitio eliges cómo te pagan: efectivo, tarjeta en tu propia terminal, transferencia, tarjeta en línea con propina o tu propio link de pago. Los clientes reciben un botón de Pagar solo si eliges un método en línea; si no, su confirmación y su factura solo dicen cómo pagarte." },
         { q: "¿Puede crear publicaciones de Instagram para mi negocio?", a: "Sí, en todos los planes. Abre Marketing en tu editor y obtén una publicación o historia lista para compartir: una promoción con el precio anterior tachado, tus horarios libres de la semana o tu lista de precios, con tu logo, tu link de citas y un texto." },
@@ -855,7 +855,7 @@ export const esMX: MarketingSite = {
     },
     {
       q: "¿Mis clientes verán todo en español?",
-      a: "Sí. Elige “Español” como idioma de tus clientes al crear tu sitio: tu sitio, la página de citas y los correos que reciben tus clientes están en español. El editor que usas tú está en inglés por ahora.",
+      a: "Sí. Elige “Español” como idioma de tus clientes al crear tu sitio: tu sitio, la página de citas y los correos que reciben tus clientes están en español. Y tú también puedes usar el editor y recibir tus correos en español.",
     },
     {
       q: "¿Puedo usar WhatsApp?",
@@ -871,7 +871,7 @@ export const esMX: MarketingSite = {
     },
     {
       q: "¿Puedo cambiar de plan o cancelar?",
-      a: "Sí, cuando quieras desde Subscription en tu editor. El cambio se prorratea, y si cancelas, tu plan sigue activo hasta el final del mes que pagaste.",
+      a: "Sí, cuando quieras desde Suscripción en tu editor. El cambio se prorratea, y si cancelas, tu plan sigue activo hasta el final del mes que pagaste.",
     },
     {
       q: "¿En qué moneda pago?",

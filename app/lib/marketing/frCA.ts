@@ -228,7 +228,7 @@ export const frCA: MarketingSite = {
         { q: "Comment fonctionnent les rappels pour reprendre rendez-vous ?", a: "Vous choisissez à quelle fréquence la plupart des animaux reviennent, par exemple toutes les 6 semaines. Après la confirmation d’un rendez-vous, le propriétaire reçoit automatiquement un courriel une semaine avant la date prévue, avec un bouton pour réserver. S’il réserve plus tôt, le rappel n’est pas envoyé." },
         { q: "Puis-je désactiver l’estimation de prix ou les rappels ?", a: "Oui. Les deux sont facultatifs. Activez-les ou désactivez-les, et modifiez vos prix ou l’intervalle, dans l’éditeur de votre site en tout temps." },
         { q: "Et si un propriétaire doit changer l’heure ?", a: "Il peut demander un changement depuis sa confirmation, et vous aussi. Vous recevez tous les deux la mise à jour." },
-        { q: "Mes clients verront-ils le site en français ?", a: "Oui. À la création de votre site, choisissez « Français » comme langue de vos clients : votre site, la page de réservation et les courriels que reçoivent vos clients sont en français. L’éditeur que vous utilisez est en anglais pour l’instant." },
+        { q: "Mes clients verront-ils le site en français ?", a: "Oui. À la création de votre site, choisissez « Français » comme langue de vos clients : votre site, la page de réservation et les courriels que reçoivent vos clients sont en français. Et vous pouvez aussi utiliser l’éditeur et recevoir vos courriels en français." },
         { q: "Est-ce que ça planifie mon trajet de toiletteur mobile ?", a: "Oui, avec Pro. Votre journée s’affiche sur une carte dans l’ordre des visites, et « Optimiser mon trajet » trouve un ordre plus court au moins 3 jours à l’avance. Vous révisez les nouvelles heures, les clients acceptent ou gardent leur heure en un geste, et les km économisés et les frais de déplacement se mettent à jour." },
         { q: "Je prends seulement l’argent comptant ou le virement Interac. Mes clients recevront-ils un lien de paiement ?", a: "Non. En créant votre site, vous choisissez comment vous êtes payé : comptant, carte sur votre propre terminal, virement Interac, carte en ligne avec pourboire, ou votre propre lien de paiement. Les clients reçoivent un bouton Payer seulement si vous choisissez un mode en ligne; sinon, leur confirmation et leur facture indiquent simplement comment vous payer." },
         { q: "Peut-il créer des publications Instagram pour mon entreprise ?", a: "Oui, avec tous les forfaits. Ouvrez Marketing dans votre éditeur et obtenez une publication ou une story prête à partager : une promotion avec l’ancien prix barré, vos plages libres de la semaine ou votre liste de prix, avec votre logo, votre lien de réservation et une légende." },
@@ -856,7 +856,7 @@ export const frCA: MarketingSite = {
     },
     {
       q: "Mes clients verront-ils tout en français ?",
-      a: "Oui. Choisissez « Français » comme langue de vos clients à la création du site : votre site, la page de réservation et les courriels envoyés à vos clients sont en français. L’éditeur que vous utilisez est en anglais pour l’instant.",
+      a: "Oui. Choisissez « Français » comme langue de vos clients à la création du site : votre site, la page de réservation et les courriels envoyés à vos clients sont en français. Et vous pouvez aussi utiliser l’éditeur et recevoir vos courriels en français.",
     },
     {
       q: "Prenez-vous une part de mes paiements ?",
@@ -872,7 +872,7 @@ export const frCA: MarketingSite = {
     },
     {
       q: "Puis-je changer de forfait ou annuler ?",
-      a: "Oui, en tout temps depuis Subscription dans votre éditeur. Le changement est calculé au prorata, et si vous annulez, votre forfait reste actif jusqu’à la fin du mois payé.",
+      a: "Oui, en tout temps depuis Abonnement dans votre éditeur. Le changement est calculé au prorata, et si vous annulez, votre forfait reste actif jusqu’à la fin du mois payé.",
     },
     {
       q: "Quelle devise et quelles taxes ?",

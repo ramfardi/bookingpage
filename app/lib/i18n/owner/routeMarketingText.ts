@@ -319,8 +319,8 @@ export const ROUTE_MARKETING_TEXT: OwnerDict = {
   },
   "Instagram posts": { fr: "Publications Instagram", es: "Publicaciones de Instagram" },
   "Ready-to-post images made from your services, prices and schedule. Pick a template, adjust it, then share it to Instagram or download it. A caption is written for you.": {
-    fr: "Des images prêtes à publier faites à partir de vos services, prix et horaire. Choisissez un modèle, ajustez-le, puis partagez-le sur Instagram ou téléchargez-le. Une légende est écrite pour vous (en anglais pour l'instant).",
-    es: "Imágenes listas para publicar hechas con tus servicios, precios y horario. Elige una plantilla, ajústala y compártela en Instagram o descárgala. Se escribe un texto por ti (en inglés por ahora).",
+    fr: "Des images prêtes à publier faites à partir de vos services, prix et horaire. Choisissez un modèle, ajustez-le, puis partagez-le sur Instagram ou téléchargez-le. Une légende est écrite pour vous, dans la langue de vos clients.",
+    es: "Imágenes listas para publicar hechas con tus servicios, precios y horario. Elige una plantilla, ajústala y compártela en Instagram o descárgala. Se escribe un texto por ti, en el idioma de tus clientes.",
   },
   "🏷️ Sale": { fr: "🏷️ Rabais", es: "🏷️ Oferta" },
   "📅 Open spots": { fr: "📅 Places libres", es: "📅 Horarios libres" },
