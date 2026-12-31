@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useState } from "react";
 
@@ -23,6 +24,7 @@ export default function ProPlusRequestButton({
   editToken: string;
   className?: string;
 }) {
+  const t = useT();
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [team, setTeam] = useState<Team>("");
   const [error, setError] = useState("");
@@ -48,15 +50,15 @@ export default function ProPlusRequestButton({
   if (state === "sent") {
     return (
       <p className={`rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ${className}`}>
-        ✓ Request sent. We&apos;ll switch on Pro Plus for you, usually within one business day, and email you when it&apos;s ready.
+        {t("✓ Request sent. We'll switch on Pro Plus for you, usually within one business day, and email you when it's ready.")}
       </p>
     );
   }
 
   const options: { value: Team; label: string }[] = [
-    { value: "", label: "Just me" },
-    { value: "forward", label: `With groomers, ${staffPriceText()}/month each: clients' replies are forwarded to the groomer's phone (they call or text back)` },
-    { value: "reply", label: `With groomers, ${staffReplyPriceText()}/month each: groomers reply right from their phone` },
+    { value: "", label: t("Just me") },
+    { value: "forward", label: t("With groomers, {price}/month each: clients' replies are forwarded to the groomer's phone (they call or text back)", { price: staffPriceText() }) },
+    { value: "reply", label: t("With groomers, {price}/month each: groomers reply right from their phone", { price: staffReplyPriceText() }) },
   ];
 
   return (
@@ -75,9 +77,9 @@ export default function ProPlusRequestButton({
         disabled={state === "sending"}
         className="block w-full rounded-xl bg-indigo-600 px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
       >
-        {state === "sending" ? "Sending…" : "Activate Pro Plus"}
+        {state === "sending" ? t("Sending…") : t("Activate Pro Plus")}
       </button>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-600">{t(error)}</p>}
     </div>
   );
 }

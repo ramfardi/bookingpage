@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useState } from "react";
 
@@ -9,8 +11,9 @@ import { useState } from "react";
 
 const WEEKS = [2, 3, 4, 5, 6, 7, 8, 10, 12];
 
+let LANG: OwnerLanguage = "en"; // the groomer's language (set by RepeatControl)
 function shortDate(date: string) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(ownerLocale(LANG), { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export default function RepeatControl({
@@ -30,6 +33,8 @@ export default function RepeatControl({
   defaultWeeks?: number;
   onChanged: () => void;
 }) {
+  const t = useT();
+  LANG = useOwnerLanguage();
   const [open, setOpen] = useState(false);
   const [weeks, setWeeks] = useState(WEEKS.includes(defaultWeeks) ? defaultWeeks : 6);
   const [busy, setBusy] = useState(false);
@@ -62,19 +67,17 @@ export default function RepeatControl({
     const created = (json.created ?? []) as { date: string }[];
     const skipped = (json.skipped ?? []) as { date: string }[];
     setMessage(
-      `Repeats every ${weeks} weeks. Booked ${created.length ? created.map((v) => shortDate(v.date)).join(", ") : "nothing yet (next visits are booked as they come within 2 months)"}.` +
-        (skipped.length ? ` Skipped ${skipped.map((v) => shortDate(v.date)).join(", ")}: time already taken.` : "") +
-        (created.length ? " The client was emailed the dates." : "")
+      (created.length ? t("Repeats every {n} weeks. Booked {dates}.", { n: weeks, dates: created.map((v) => shortDate(v.date)).join(", ") }) : t("Repeats every {n} weeks. Booked nothing yet (next visits are booked as they come within 2 months).", { n: weeks })) + (skipped.length ? " " + t("Skipped {dates}: time already taken.", { dates: skipped.map((v) => shortDate(v.date)).join(", ") }) : "") + (created.length ? " " + t("The client was emailed the dates.") : "")
     );
     setOpen(false);
     onChanged();
   }
 
   async function stop(cancelFuture: boolean) {
-    if (cancelFuture && !confirm("Stop repeating and cancel the future visits in this series? Clients are not emailed automatically.")) return;
+    if (cancelFuture && !confirm(t("Stop repeating and cancel the future visits in this series? Clients are not emailed automatically."))) return;
     const json = await call({ action: "stop", seriesId, cancelFuture });
     if (!json) return;
-    setMessage(cancelFuture ? `Stopped. ${json.cancelled} future visit${json.cancelled === 1 ? "" : "s"} cancelled.` : "Stopped repeating. Booked visits are kept.");
+    setMessage(cancelFuture ? t(json.cancelled === 1 ? "Stopped. 1 future visit cancelled." : "Stopped. {n} future visits cancelled.", { n: json.cancelled }) : t("Stopped repeating. Booked visits are kept."));
     onChanged();
   }
 
@@ -82,16 +85,16 @@ export default function RepeatControl({
     return (
       <div className="mt-2 text-sm">
         <span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">
-          🔁 Repeats{recurrenceWeeks ? ` every ${recurrenceWeeks} weeks` : ""}
+          {recurrenceWeeks ? t("🔁 Repeats every {n} weeks", { n: recurrenceWeeks }) : t("🔁 Repeats")}
         </span>
         <button type="button" disabled={busy} onClick={() => stop(false)} className="ml-2 text-xs font-semibold text-gray-600 hover:underline">
-          Stop repeating
+          {t("Stop repeating")}
         </button>
         <button type="button" disabled={busy} onClick={() => stop(true)} className="ml-2 text-xs font-semibold text-red-600 hover:underline">
-          Stop &amp; cancel future visits
+          {t("Stop & cancel future visits")}
         </button>
         {message && <p className="mt-1 text-xs text-emerald-700">{message}</p>}
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        {error && <p className="mt-1 text-xs text-red-600">{t(error)}</p>}
       </div>
     );
   }
@@ -100,34 +103,34 @@ export default function RepeatControl({
     <div className="mt-2 text-sm">
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="text-xs font-semibold text-violet-700 hover:underline">
-          🔁 Repeat this appointment
+          {t("🔁 Repeat this appointment")}
         </button>
       ) : (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 p-2">
-          <span className="text-gray-700">Repeat every</span>
+          <span className="text-gray-700">{t("Repeat every")}</span>
           <select className="rounded-md border border-gray-300 bg-white px-2 py-1" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
             {WEEKS.map((w) => (
               <option key={w} value={w}>
-                {w} weeks
+                {t("{n} weeks", { n: w })}
               </option>
             ))}
           </select>
-          <span className="text-xs text-gray-500">same day and time</span>
+          <span className="text-xs text-gray-500">{t("same day and time")}</span>
           <button
             type="button"
             disabled={busy}
             onClick={start}
             className="ml-auto rounded-md bg-violet-700 px-3 py-1 font-semibold text-white hover:bg-violet-800 disabled:opacity-60"
           >
-            {busy ? "Booking…" : "Start"}
+            {busy ? t("Booking…") : t("Start")}
           </button>
           <button type="button" onClick={() => setOpen(false)} className="text-xs text-gray-600">
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       )}
       {message && <p className="mt-1 text-xs text-emerald-700">{message}</p>}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-red-600">{t(error)}</p>}
     </div>
   );
 }

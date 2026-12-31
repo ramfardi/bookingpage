@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useState } from "react";
 
@@ -80,6 +81,7 @@ export default function TextButtons({
   defaultMinutes?: number | null;
   compact?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { lang, whatsapp, callingCode } = useMessaging();
   if (!phone) return null;
@@ -94,7 +96,7 @@ export default function TextButtons({
         onClick={() => setOpen(!open)}
         className="inline-flex items-center gap-1 rounded-lg border border-sky-500 px-3 py-1.5 text-sm font-semibold text-sky-800 hover:bg-sky-50"
       >
-        💬 {whatsapp ? "WhatsApp" : "Text"} {formatPhone(phone)}
+        💬 {whatsapp ? "WhatsApp" : t("Text")} {formatPhone(phone)}
       </button>
       {open && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -105,13 +107,12 @@ export default function TextButtons({
               {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className="rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
             >
-              {o.label}
+                            {t(o.label)}
             </a>
           ))}
           <p className="w-full text-xs text-gray-500">
             {whatsapp
-              ? "Opens WhatsApp with the message ready to edit and send."
-              : "Opens your phone's messages with the text ready to edit and send, from your own number."}
+              ? t("Opens WhatsApp with the message ready to edit and send.") : t("Opens your phone's messages with the text ready to edit and send, from your own number.")}
           </p>
         </div>
       )}

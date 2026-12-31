@@ -21,6 +21,7 @@ import {
 import { clientLanguage, intlLocale, pick, type ClientLanguage } from "@/app/lib/i18n";
 import { emails, type EmailText } from "@/app/lib/i18n/text/emails";
 import { shownEmail } from "@/app/lib/clientIdentity";
+import { ownerLanguage, ownerLocale, ownerText, type OwnerLanguage } from "@/app/lib/i18n/owner";
 import {
   EmailBuilder,
   escapeHtml,
@@ -84,7 +85,10 @@ export type AppointmentInfo = {
 };
 
 /* "🛍 2× Oatmeal shampoo · $36" lines + total, for the shop items box. */
-function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: ShopLine[] | undefined, forBusiness: boolean, t: EmailText = emails.en) {
+/* The groomer's language, for the rows only the groomer sees (ClientLanguage -> OwnerLanguage). */
+const asOwner = (lang: ClientLanguage): OwnerLanguage => (lang === "fr" || lang === "es" ? lang : "en");
+
+function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: ShopLine[] | undefined, forBusiness: boolean, t: EmailText = emails.en, lang: ClientLanguage = "en") {
   if (!items?.length) return;
   const sym = currencySymbol(customer);
   const fmt = (n: number) => `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -93,7 +97,7 @@ function shopItemsCallout(e: EmailBuilder, customer: CustomerConfig, items: Shop
   e.callout(
     lines.join("\n"),
     forBusiness ? "warning" : "info",
-    forBusiness ? "Bring to this visit" : t.itemsBring
+    forBusiness ? ownerText(asOwner(lang), "Bring to this visit") : t.itemsBring
   );
 }
 
@@ -133,10 +137,10 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
   return [
     ...(forBusiness
       ? ([
-          ["Client", info.clientName],
-          ["Email", shownEmail(info.clientEmail) || undefined],
-          ["Phone", info.clientPhone ? formatPhone(info.clientPhone) : undefined],
-          ["Groomer", info.groomer ?? undefined],
+          [ownerText(asOwner(lang), "Client"), info.clientName],
+          [ownerText(asOwner(lang), "Email"), shownEmail(info.clientEmail) || undefined],
+          [ownerText(asOwner(lang), "Phone"), info.clientPhone ? formatPhone(info.clientPhone) : undefined],
+          [ownerText(asOwner(lang), "Groomer"), info.groomer ?? undefined],
         ] as [string, string | undefined][])
       : []),
     [t.rowPet, pet && petType ? `${pet} (${petType})` : pet],
@@ -145,7 +149,7 @@ function appointmentRows(info: AppointmentInfo, pet: string, forBusiness: boolea
     [t.rowTime, `${formatTime(info.time, lang)}${info.timeZoneLabel ? ` (${info.timeZoneLabel})` : ""}`],
     [t.rowLength, info.durationMinutes ? formatDuration(info.durationMinutes, lang) : undefined],
     ...(!forBusiness ? ([[t.rowWith, info.groomer ? `${info.groomer} · ${info.customer.businessName}` : info.customer.businessName]] as [string, string][]) : []),
-    ...travelRows(info.travel, forBusiness, t),
+    ...travelRows(info.travel, forBusiness, t, lang),
   ] as [string, string | null | undefined][];
 }
 
@@ -155,12 +159,19 @@ function feeText(t: BookingTravel, tx: EmailText = emails.en): string | undefine
   return t.fee > 0 ? formatMoney(t.fee, t.currency) : tx.noTravelFee;
 }
 
-function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean, tx: EmailText = emails.en): [string, string | undefined][] {
+function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean, tx: EmailText = emails.en, lang: ClientLanguage = "en"): [string, string | undefined][] {
   if (!t) return [];
   const fee = feeText(t, tx);
+  // Groomer rows in the groomer's language ("About 5 km away · about 12 min drive").
+  const ol = asOwner(lang);
+  const line =
+    ol === "en" || t.distance === undefined
+      ? travelLine(t)
+      : ownerText(ol, "About {d} {unit} away", { d: t.distance, unit: t.unit ?? "km" }) +
+        (t.driveMinutes ? ` · ${ownerText(ol, "about {n} min drive", { n: t.driveMinutes })}` : "");
   return [
-    [forBusiness ? "Go to" : tx.rowWhere, forBusiness ? displayLocation(t.location) : displayLocation(t.location, tx.pinnedOnMap)],
-    ...(forBusiness ? ([["Distance", travelLine(t) ?? "Couldn't be estimated, check the address"]] as [string, string][]) : []),
+    [forBusiness ? ownerText(ol, "Go to") : tx.rowWhere, forBusiness ? displayLocation(t.location, tx.pinnedOnMap) : displayLocation(t.location, tx.pinnedOnMap)],
+    ...(forBusiness ? ([[ownerText(ol, "Distance"), line ?? ownerText(ol, "Couldn't be estimated, check the address")]] as [string, string][]) : []),
     [tx.rowTravelFee, fee ? `${fee}${t.fee ? tx.estimateSuffix : ""}` : undefined],
   ];
 }
@@ -172,24 +183,25 @@ function travelRows(t: BookingTravel | null | undefined, forBusiness: boolean, t
  * forward (a teammate, a text message). Picked-on-map locations open at
  * the exact pin (mobileService mapTarget).
  */
-export function locationBox(e: EmailBuilder, location: string | null | undefined, note?: string) {
+export function locationBox(e: EmailBuilder, location: string | null | undefined, note?: string, lang: OwnerLanguage = "en") {
   const where = location?.trim();
   if (!where) return;
   const share = mapsUrl(where);
+  const t = (en: string) => ownerText(lang, en);
   e.callout(
     join(
       // dir="auto": an Arabic address reads right to left inside the English email.
-      { html: `<strong dir="auto" style="display:block;">${escapeHtml(displayLocation(where))}</strong>`, text: `${displayLocation(where)}\n` },
-      link("Directions in Google Maps", directionsUrl(where)),
+      { html: `<strong dir="auto" style="display:block;">${escapeHtml(displayLocation(where, t("pinned on map")))}</strong>`, text: `${displayLocation(where, t("pinned on map"))}\n` },
+      link(t("Directions in Google Maps"), directionsUrl(where)),
       " · ",
       link("Apple Maps", appleDirectionsUrl(where)),
-      "\nShare this location: ",
+      `\n${t("Share this location:")} `,
       // The link itself as the text, so it can be copied or long-pressed to share.
       { html: `<a href="${escapeHtml(share)}" style="color:inherit;word-break:break-all;">${escapeHtml(share)}</a>`, text: share },
       ...(note ? ["\n", note] : [])
     ),
     "info",
-    "📍 Client location"
+    t("📍 Client location")
   );
 }
 
@@ -240,32 +252,46 @@ function clientFooter(customer: CustomerConfig, reason: string): Rich[] {
 ===================================================== */
 
 /* "New client" / "Returning client · 7 visits · ..." for the groomer. */
-function clientHistoryCallout(e: EmailBuilder, customer: CustomerConfig, h: ClientStats & { tags: ClientTag[] }) {
+/* "2 years" / "2 ans" / "2 años" (clientFor in the groomer's language). */
+function clientForText(firstVisit: string, lang: OwnerLanguage): string {
+  if (lang === "en") return clientFor(firstVisit);
+  const days = Math.floor((Date.now() - new Date(firstVisit).getTime()) / 86_400_000);
+  const t = (en: string, n?: number) => ownerText(lang, en, n === undefined ? undefined : { n });
+  if (days >= 730) return t("{n} years", Math.floor(days / 365));
+  if (days >= 365) return t("1 year");
+  if (days >= 60) return t("{n} months", Math.floor(days / 30));
+  if (days >= 14) return t("{n} weeks", Math.floor(days / 7));
+  return days <= 1 ? t("1 day") : t("{n} days", days);
+}
+
+function clientHistoryCallout(e: EmailBuilder, customer: CustomerConfig, h: ClientStats & { tags: ClientTag[] }, lang: OwnerLanguage = "en") {
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
   if (h.visits === 0 && h.noShows === 0) {
     e.callout(
       h.cancellations
-        ? `First visit with you (they cancelled ${h.cancellations} booking${h.cancellations === 1 ? "" : "s"} before).`
-        : "This is their first booking with you.",
+        ? ot(h.cancellations === 1 ? "First visit with you (they cancelled 1 booking before)." : "First visit with you (they cancelled {n} bookings before).", { n: h.cancellations })
+        : ot("This is their first booking with you."),
       "success",
-      "🆕 New client"
+      ot("🆕 New client")
     );
     return;
   }
-  const tags = TAG_ORDER.filter((t) => h.tags.includes(t) && t !== "new" && t !== "no_shows").map((t) => `${TAG_INFO[t].emoji} ${TAG_INFO[t].label}`);
+  const tags = TAG_ORDER.filter((t) => h.tags.includes(t) && t !== "new" && t !== "no_shows").map((t) => `${TAG_INFO[t].emoji} ${ot(TAG_INFO[t].label)}`);
   const sym = currencySymbol(customer);
+  const since = lang === "en" ? monthYear : (iso: string) => new Date(iso).toLocaleDateString(ownerLocale(lang), { month: "short", year: "numeric", timeZone: "UTC" });
   const facts = [
-    `${h.visits} past visit${h.visits === 1 ? "" : "s"}`,
-    h.firstVisit ? `client for ${clientFor(h.firstVisit)} (since ${monthYear(h.firstVisit)})` : "",
-    h.spent > 0 ? `about ${sym}${Math.round(h.spent).toLocaleString("en-US")} spent` : "",
+    ot(h.visits === 1 ? "1 past visit" : "{n} past visits", { n: h.visits }),
+    h.firstVisit ? ot("client for {time} (since {date})", { time: clientForText(h.firstVisit, lang), date: since(h.firstVisit) }) : "",
+    h.spent > 0 ? ot("about {amount} spent", { amount: `${sym}${Math.round(h.spent).toLocaleString(ownerLocale(lang))}` }) : "",
   ].filter(Boolean);
   const warn = [
-    h.noShows ? `${h.noShows} no-show${h.noShows === 1 ? "" : "s"}` : "",
-    h.cancellations ? `${h.cancellations} cancellation${h.cancellations === 1 ? "" : "s"}` : "",
+    h.noShows ? ot(h.noShows === 1 ? "1 no-show" : "{n} no-shows", { n: h.noShows }) : "",
+    h.cancellations ? ot(h.cancellations === 1 ? "1 cancellation" : "{n} cancellations", { n: h.cancellations }) : "",
   ].filter(Boolean);
   e.callout(
     [tags.join(" · "), facts.join(" · "), warn.length ? `⚠️ ${warn.join(", ")}` : ""].filter(Boolean).join("\n"),
     h.noShows ? "warning" : "info",
-    "Returning client"
+    ot("Returning client")
   );
 }
 
@@ -279,65 +305,81 @@ export function bookingRequestEmail(
   }
 ): Email {
   const { pet, message } = splitPet(info);
-  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "A client";
+  // In the groomer's language (app/lib/i18n/owner.ts); the row labels come from the client email texts.
+  const lang = ownerLanguage(info.customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const tx = pick(emails, lang);
+  const when = shortDate(info.date, info.time, lang);
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || ot("A client");
   const e = new EmailBuilder(
     themeFor(info.customer),
-    `${who} wants ${info.service} on ${shortDate(info.date, info.time)}. Confirm with one tap.`
+    ot("{who} wants {service} on {when}. Confirm with one tap.", { who, service: info.service, when })
   );
 
-  e.heading("New booking request");
-  e.paragraph(bold(`**${who}** would like to book **${info.service}**${pet ? ` for **${pet}**` : ""}.`));
-  if (info.clientHistory) clientHistoryCallout(e, info.customer, info.clientHistory);
-  shopItemsCallout(e, info.customer, info.shopItems, true);
+  e.heading(ot("New booking request"));
+  e.paragraph(
+    bold(
+      pet
+        ? ot("**{who}** would like to book **{service}** for **{pet}**.", { who, service: info.service, pet })
+        : ot("**{who}** would like to book **{service}**.", { who, service: info.service })
+    )
+  );
+  if (info.clientHistory) clientHistoryCallout(e, info.customer, info.clientHistory, lang);
+  shopItemsCallout(e, info.customer, info.shopItems, true, tx, lang);
   if (info.petCare) {
     e.callout(
       petCareLines(info.petCare).join("\n"),
       info.petCare.healthIssues || info.petCare.difficulty === "hard" ? "warning" : "info",
-      `About ${pet || "this pet"} (from your notes)`
+      pet ? ot("About {pet} (from your notes)", { pet }) : ot("About this pet (from your notes)")
     );
   }
-  if (info.petProfileUrl) e.paragraph(join("🐾 ", link(`Open ${pet || "the pet"}'s profile`, info.petProfileUrl), " (history, vaccines, owner's notes)"));
-  e.details(appointmentRows(info, pet, true));
-  if (message) e.callout(message, "info", "Message from the client");
+  if (info.petProfileUrl)
+    e.paragraph(
+      join("🐾 ", link(pet ? ot("Open {pet}'s profile", { pet }) : ot("Open the pet's profile"), info.petProfileUrl), ` ${ot("(history, vaccines, owner's notes)")}`)
+    );
+  e.details(appointmentRows(info, pet, true, tx, lang));
+  if (message) e.callout(message, "info", ot("Message from the client"));
   if (info.travel) {
     locationBox(
       e,
       info.travel.location,
       info.travel.driveMinutes
-        ? `Your calendar will block about ${info.travel.driveMinutes} minutes of drive time before it.`
-        : "We couldn't place this location on the map, so please check the address with the client."
+        ? ot("Your calendar will block about {n} minutes of drive time before it.", { n: info.travel.driveMinutes })
+        : ot("We couldn't place this location on the map, so please check the address with the client."),
+      lang
     );
   } else if (mobileEnabled(info.customer)) {
     // Groomer with a van and a salon: say plainly this one is at the salon.
-    e.small("🏠 At your salon: no travel for this visit.");
+    e.small(ot("🏠 At your salon: no travel for this visit."));
   }
   e.buttons([
-    { label: "Confirm appointment", href: info.confirmUrl },
-    { label: "Suggest another time", href: info.rescheduleUrl },
+    { label: ot("Confirm appointment"), href: info.confirmUrl },
+    { label: ot("Suggest another time"), href: info.rescheduleUrl },
   ]);
   if (info.deposit) {
     e.callout(
-      `${info.deposit.label}. When you confirm, the client's confirmation email includes your payment link.`,
+      `${info.deposit.label}. ${ot("When you confirm, the client's confirmation email includes your payment link.")}`,
       "info",
-      "Deposit"
+      ot("Deposit")
     );
   }
   if (info.agreedPolicyTitle) {
-    e.small(`✓ The client agreed to your ${info.agreedPolicyTitle.toLowerCase()} when booking.`);
+    e.small(ot("✓ The client agreed to your {policy} when booking.", { policy: info.agreedPolicyTitle.toLowerCase() }));
   }
   if (info.holdHours) {
     e.small(
-      `We're holding this time for ${info.holdHours} hours so nobody else can book it. Confirm or suggest another time before then, or it opens up again.`
+      ot("We're holding this time for {n} hours so nobody else can book it. Confirm or suggest another time before then, or it opens up again.", { n: info.holdHours })
     );
   }
   e.small(
-    "Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly."
+    ot("Confirming sends the client a confirmation and schedules their reminder. Reply to this email to message the client directly.")
   );
 
   return {
-    subject: clean(`New booking request: ${info.service} – ${who} – ${shortDate(info.date, info.time)}`),
+    subject: clean(ot("New booking request: {service} – {who} – {when}", { service: info.service, who, when })),
     ...e.build({
-      footer: ["You're receiving this because someone used your SimpleBookMe booking page.", POWERED_BY],
+      lang,
+      footer: [ot("You're receiving this because someone used your SimpleBookMe booking page."), POWERED_BY],
     }),
   };
 }
@@ -404,44 +446,53 @@ export function confirmationToBusinessEmail(
   info: AppointmentInfo & { googleCalendarUrl: string; cancelUrl: string }
 ): Email {
   const { pet, message } = splitPet(info);
-  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || "Client";
+  // In the groomer's language (app/lib/i18n/owner.ts).
+  const lang = ownerLanguage(info.customer);
+  const ot = (en: string, vars?: Record<string, string | number>) => ownerText(lang, en, vars);
+  const tx = pick(emails, lang);
+  const when = shortDate(info.date, info.time, lang);
+  const who = info.clientName?.trim() || shownEmail(info.clientEmail) || ot("Client");
   const e = new EmailBuilder(
     themeFor(info.customer),
-    `${who} · ${info.service} · ${shortDate(info.date, info.time)}. Added to your bookings.`
+    ot("{who} · {service} · {when}. Added to your bookings.", { who, service: info.service, when })
   );
 
-  e.heading("Appointment confirmed");
+  e.heading(ot("Appointment confirmed"));
   e.paragraph(
-    "The client has been sent a confirmation, and a reminder is scheduled for the day before."
+    ot("The client has been sent a confirmation, and a reminder is scheduled for the day before.")
   );
-  e.details(appointmentRows(info, pet, true));
-  shopItemsCallout(e, info.customer, info.shopItems, true);
-  if (message) e.callout(message, "info", "Message from the client");
-  if (info.petProfileUrl) e.paragraph(join("🐾 ", link(`Open ${pet || "the pet"}'s profile`, info.petProfileUrl), " (history, vaccines, owner's notes)"));
+  e.details(appointmentRows(info, pet, true, tx, lang));
+  shopItemsCallout(e, info.customer, info.shopItems, true, tx, lang);
+  if (message) e.callout(message, "info", ot("Message from the client"));
+  if (info.petProfileUrl)
+    e.paragraph(
+      join("🐾 ", link(pet ? ot("Open {pet}'s profile", { pet }) : ot("Open the pet's profile"), info.petProfileUrl), ` ${ot("(history, vaccines, owner's notes)")}`)
+    );
   if (info.deposit) {
     e.callout(
-      `The client was sent your deposit link (${info.deposit.label}). Once it shows up in your payment app, mark it as paid in Clients.`,
+      ot("The client was sent your deposit link ({deposit}). Once it shows up in your payment app, mark it as paid in Clients.", { deposit: info.deposit.label }),
       "info",
-      "Deposit"
+      ot("Deposit")
     );
   }
-  if (info.travel) locationBox(e, info.travel.location, "We'll email you when it's time to leave for this visit.");
-  else if (mobileEnabled(info.customer)) e.small("🏠 At your salon: no travel for this visit.");
-  e.button("Add to Google Calendar", info.googleCalendarUrl);
-  e.small("Using Apple Calendar, Outlook or another app? Open the attached calendar file.");
+  if (info.travel) locationBox(e, info.travel.location, ot("We'll email you when it's time to leave for this visit."), lang);
+  else if (mobileEnabled(info.customer)) e.small(ot("🏠 At your salon: no travel for this visit."));
+  e.button(ot("Add to Google Calendar"), info.googleCalendarUrl);
+  e.small(ot("Using Apple Calendar, Outlook or another app? Open the attached calendar file."));
   e.divider();
   e.small(
     join(
-      "Need to cancel? ",
-      link("Cancel this appointment", info.cancelUrl),
-      " to free up the time on your booking page."
+      ot("Need to cancel? "),
+      link(ot("Cancel this appointment"), info.cancelUrl),
+      ot(" to free up the time on your booking page.")
     )
   );
 
   return {
-    subject: clean(`Appointment confirmed: ${info.service} – ${who} – ${shortDate(info.date, info.time)}`),
+    subject: clean(ot("Appointment confirmed: {service} – {who} – {when}", { service: info.service, who, when })),
     ...e.build({
-      footer: ["You're receiving this because you confirmed a booking on SimpleBookMe.", POWERED_BY],
+      lang,
+      footer: [ot("You're receiving this because you confirmed a booking on SimpleBookMe."), POWERED_BY],
     }),
   };
 }

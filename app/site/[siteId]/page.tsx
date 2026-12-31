@@ -55,6 +55,8 @@ import { CLIENT_LANGUAGES, LANGUAGE_INFO, clientLanguage, langDir, type ClientLa
 import { businessInCanada } from "@/app/lib/canada";
 import { callingCodeFor } from "@/app/lib/phone";
 import { serviceNames } from "@/app/lib/serviceCombo";
+import { OWNER_LANGUAGES, OWNER_LANGUAGE_NAMES, ownerLanguage, ownerT, ownerText, type OwnerLanguage } from "@/app/lib/i18n/owner";
+import { OwnerLanguageProvider, rich, useOwnerLanguage } from "@/components/OwnerLanguage";
 
 
 export default function SitePage({
@@ -67,6 +69,9 @@ export default function SitePage({
 
   const [siteId, setSiteId] = useState<string | null>(null);
   const [customer, setCustomer] = useState<CustomerConfig | null>(null);
+  // The groomer's own language (app/lib/i18n/owner.ts), chosen in setup or under Branding.
+  const lang = ownerLanguage(customer);
+  const tr = ownerT(lang);
   // Browser tab: the business name instead of the site's default title.
   const tabName = customer?.businessName?.trim();
   useEffect(() => {
@@ -189,7 +194,9 @@ export default function SitePage({
 
 	// Search: sections whose labels, text, placeholders or keywords match every word.
 	useEffect(() => {
-	  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	  // Accents don't matter ("depot" finds "dépôt").
+	  const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+	  const words = fold(query.trim()).split(/\s+/).filter(Boolean);
 	  if (!words.length) {
 	    setMatches(null);
 	    return;
@@ -199,7 +206,7 @@ export default function SitePage({
 	    const placeholders = Array.from(el.querySelectorAll<HTMLInputElement>("input, textarea"))
 	      .map((i) => i.placeholder)
 	      .join(" ");
-	    const hay = `${el.dataset.keywords ?? ""} ${el.textContent ?? ""} ${placeholders}`.toLowerCase();
+	    const hay = fold(`${el.dataset.keywords ?? ""} ${el.textContent ?? ""} ${placeholders}`);
 	    if (words.every((w) => hay.includes(w))) found.add(el.dataset.block!);
 	  });
 	  if (found.has("schedule")) setScheduleOpen(true);
@@ -340,7 +347,7 @@ useEffect(() => {
   }
 
   if (!customer) {
-    return <div className="p-10">Loading editor…</div>;
+    return <div className="p-10">{tr("Loading editor…")}</div>;
   }
 
   /* ---------------- SAVE ---------------- */
@@ -366,7 +373,7 @@ async function uploadGalleryImage(file: File) {
 
     if (error) {
       console.error(error);
-      notify("Upload failed. Please try again.", "error");
+      notify(tr("Upload failed. Please try again."), "error");
       return;
     }
 
@@ -611,7 +618,7 @@ async function saveChanges() {
 
   // The business name appears everywhere: never save it empty.
   if (!customer.businessName?.trim()) {
-    alert("Please add your business name (Branding) before saving.");
+    alert(tr("Please add your business name (Branding) before saving."));
     return;
   }
   
@@ -634,7 +641,7 @@ if (cleanedTimeZone) {
   const gallery = customer.about.gallery || [];
 
   if (gallery.length > MAX_GALLERY_FILES) {
-    notify(`A website can have a maximum of ${MAX_GALLERY_FILES} gallery files.`, "error");
+    notify(tr("A website can have a maximum of {n} gallery files.", { n: MAX_GALLERY_FILES }), "error");
     setTab("gallery");
     return;
   }
@@ -740,7 +747,7 @@ if (cleanedTimeZone) {
     // Where bookings, texts, calls or payments go: confirm with the emailed code, then save again.
     const json = await res.clone().json().catch(() => null);
     if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
-      setVerifyNeeded({ why: json.error || "This change needs a quick check that it's you.", retry: () => saveRef.current?.() });
+      setVerifyNeeded({ why: lang === "en" ? json.error || "This change needs a quick check that it's you." : tr("This change needs a quick check that it's you."), retry: () => saveRef.current?.() });
       return;
     }
     notify("Your edit link is out of date. Request a new one to keep editing.", "error");
@@ -797,6 +804,7 @@ const galleryImages = (
 ).filter((url) => !isGalleryVideo(url));
 
   return (
+    <OwnerLanguageProvider lang={lang}>
     <div className={`flex h-[calc(100dvh-4rem)] ${isEditor && !mobilePreview ? "editor-phone-editing" : ""}`}>
       {/* Fits the screen under the site's top bar (layout pt-16), so the editor
           header and save bar stay in view while the settings scroll. */}
@@ -931,18 +939,18 @@ const galleryImages = (
 		      }}
 		      className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800"
 		    >
-		      ← Sections
+		      {tr("← Sections")}
 		    </button>
 		    <p className="min-w-0 flex-1 truncate text-center font-semibold">
 		      {(() => {
 		        const t = EDITOR_TABS.find((x) => x.id === tab);
-		        return t ? `${t.icon} ${t.label}` : "";
+		        return t ? `${t.icon} ${tr(t.label)}` : "";
 		      })()}
 		    </p>
 		    <button
 		      type="button"
 		      onClick={() => setMobilePreview(true)}
-		      aria-label="Preview"
+		      aria-label={tr("Preview")}
 		      className="shrink-0 rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm"
 		    >
 		      👁
@@ -953,15 +961,15 @@ const galleryImages = (
 		      disabled={saving}
 		      className="relative shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
 		    >
-		      {saving ? "Saving…" : dirty ? "Save" : "Saved ✓"}
-		      {dirty && !saving && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white" aria-label="Unsaved changes" />}
+		      {saving ? tr("Saving…") : dirty ? tr("Save") : tr("Saved ✓")}
+		      {dirty && !saving && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white" aria-label={tr("Unsaved changes")} />}
 		    </button>
 		  </div>
 		)}
 		<div className={`sticky top-0 z-20 -mx-4 md:-mx-6 border-b border-gray-200 bg-gray-50/95 px-4 md:px-6 pt-4 pb-3 mb-5 backdrop-blur ${mobileSection ? "hidden md:block" : ""}`}>
 		<div className="flex flex-wrap items-center justify-between gap-2">
 		  <h2 className="hidden md:block text-lg font-semibold">
-			Edit your website
+			{tr("Edit your website")}
 		  </h2>
 
 		  <div className="editor-toolbar flex flex-wrap items-center gap-2">
@@ -974,10 +982,10 @@ const galleryImages = (
 				  setBookMode(true);
 				  setUpcomingOpen(true);
 				}}
-				title={hasPro ? "Book an appointment for a client" : "Pro feature"}
+				title={hasPro ? tr("Book an appointment for a client") : tr("Pro feature")}
 				className="editor-book bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm hover:bg-indigo-700"
 			  >
-				📅 Book client{hasPro ? "" : " 🔒"}
+				{tr("📅 Book client")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -986,10 +994,10 @@ const galleryImages = (
 			  <button
 				type="button"
 				onClick={() => (hasPro ? setClientsOpen(true) : setBillingOpen(true))}
-				title={hasPro ? undefined : "Pro feature"}
+				title={hasPro ? undefined : tr("Pro feature")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Clients{hasPro ? "" : " 🔒"}
+				{tr("Clients")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1002,10 +1010,10 @@ const galleryImages = (
 				  setBookMode(false);
 				  setUpcomingOpen(true);
 				}}
-				title={hasPro ? undefined : "Pro feature"}
+				title={hasPro ? undefined : tr("Pro feature")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Upcoming{hasPro ? "" : " 🔒"}
+				{tr("Upcoming")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1014,10 +1022,10 @@ const galleryImages = (
 			  <button
 				type="button"
 				onClick={() => (hasPro ? setEarningsOpen(true) : setBillingOpen(true))}
-				title={hasPro ? "What you earned per week, month or year" : "Pro feature"}
+				title={hasPro ? tr("What you earned per week, month or year") : tr("Pro feature")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				💰 Earnings{hasPro ? "" : " 🔒"}
+				{tr("💰 Earnings")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1026,10 +1034,10 @@ const galleryImages = (
 			  <button
 				type="button"
 				onClick={() => (hasPro ? setRouteOpen(true) : setBillingOpen(true))}
-				title={hasPro ? undefined : "Pro feature"}
+				title={hasPro ? undefined : tr("Pro feature")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				Route{hasPro ? "" : " 🔒"}
+				{tr("Route")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1042,10 +1050,10 @@ const galleryImages = (
 				  setRouteOptimizing(true);
 				  setRouteOpen(true);
 				}}
-				title={hasPro ? "Find a shorter driving order and propose new times to clients" : "Pro feature"}
+				title={hasPro ? tr("Find a shorter driving order and propose new times to clients") : tr("Pro feature")}
 				className="bg-violet-600 text-white px-4 py-2 rounded-md font-medium shadow-sm hover:bg-violet-700"
 			  >
-				✨ Optimize route{hasPro ? "" : " 🔒"}
+				{tr("✨ Optimize route")}{hasPro ? "" : " 🔒"}
 			  </button>
 			)}
 
@@ -1054,10 +1062,10 @@ const galleryImages = (
 			  <button
 				type="button"
 				onClick={() => setTextsOpen(true)}
-				title="Client replies to your reminder texts, and your answers"
+				title={tr("Client replies to your reminder texts, and your answers")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				💬 Texts
+				{tr("💬 Texts")}
 			  </button>
 			)}
 
@@ -1066,10 +1074,10 @@ const galleryImages = (
 			  <button
 				type="button"
 				onClick={() => setMarketingOpen(true)}
-				title="Make Instagram posts from your services, prices and open times"
+				title={tr("Make Instagram posts from your services, prices and open times")}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				📣 Marketing
+				{tr("📣 Marketing")}
 			  </button>
 			)}
 		  </div>
@@ -1081,9 +1089,9 @@ const galleryImages = (
 			  disabled={saving}
 			  className="editor-save relative bg-indigo-600 text-white px-4 py-2 rounded-md font-medium shadow-sm disabled:opacity-60"
 			>
-			  {saving ? "Saving…" : dirty ? "Save changes" : "Saved ✓"}
+			  {saving ? tr("Saving…") : dirty ? tr("Save changes") : tr("Saved ✓")}
 			  {dirty && !saving && (
-			    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-gray-50" aria-label="Unsaved changes" />
+			    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-gray-50" aria-label={tr("Unsaved changes")} />
 			  )}
 			</button>
 			{/* Phones: switch to the live preview */}
@@ -1092,7 +1100,7 @@ const galleryImages = (
 			  onClick={() => setMobilePreview(true)}
 			  className="md:hidden bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			>
-			  👁 Preview
+			  {tr("👁 Preview")}
 			</button>
 
 			{/* Pet grooming plan: free start, change or cancel the subscription */}
@@ -1102,7 +1110,7 @@ const galleryImages = (
 				onClick={() => setBillingOpen(true)}
 				className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			  >
-				🧾 Subscription
+				{tr("🧾 Subscription")}
 			  </button>
 			)}
 
@@ -1110,13 +1118,13 @@ const galleryImages = (
 			<button
 			  type="button"
 			  onClick={() => {
-			    if (dirty && !window.confirm("You have unsaved changes. Refresh anyway? They'll be lost.")) return;
+			    if (dirty && !window.confirm(tr("You have unsaved changes. Refresh anyway? They'll be lost."))) return;
 			    window.location.reload();
 			  }}
-			  title="Load the latest version of your editor"
+			  title={tr("Load the latest version of your editor")}
 			  className="bg-white border border-gray-300 text-gray-800 px-4 py-2 rounded-md font-medium shadow-sm hover:bg-gray-50"
 			>
-			  ↻ Refresh
+			  {tr("↻ Refresh")}
 			</button>
 			</div>
 
@@ -1129,15 +1137,15 @@ const galleryImages = (
 		    type="search"
 		    value={query}
 		    onChange={(e) => setQuery(e.target.value)}
-		    placeholder='Search settings, e.g. "logo", "location", "deposit"'
-		    aria-label="Search settings"
+		    placeholder={tr('Search settings, e.g. "logo", "location", "deposit"')}
+		    aria-label={tr("Search settings")}
 		    className="w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-9 pr-9 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
 		  />
 		  {query && (
 		    <button
 		      type="button"
 		      onClick={() => setQuery("")}
-		      aria-label="Clear search"
+		      aria-label={tr("Clear search")}
 		      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 text-lg leading-none text-gray-400 hover:text-gray-700"
 		    >
 		      ×
@@ -1146,7 +1154,7 @@ const galleryImages = (
 		</div>
 
 		{/* Tabs: one part of the website at a time */}
-		<nav aria-label="Settings sections" className="mt-3 flex flex-wrap gap-1.5">
+		<nav aria-label={tr("Settings sections")} className="mt-3 flex flex-wrap gap-1.5">
 		  {EDITOR_TABS.filter((t) => (!t.pet || customer.templateId === "pet") && (!t.staff || staffOffered())).map((t) => {
 		    const active = !matches && tab === t.id;
 		    const hit = matches && BLOCKS_BY_TAB[t.id].some((b) => matches.has(b));
@@ -1164,7 +1172,7 @@ const galleryImages = (
 		              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
 		        }`}
 		      >
-		        <span aria-hidden="true">{t.icon}</span> {t.label}
+		        <span aria-hidden="true">{t.icon}</span> {tr(t.label)}
 		      </button>
 		    );
 		  })}
@@ -1172,8 +1180,8 @@ const galleryImages = (
 		{matches && (
 		  <p className="mt-2 text-xs text-gray-500">
 		    {matches.size
-		      ? `Showing ${matches.size} matching section${matches.size === 1 ? "" : "s"}. Highlighted tabs have results.`
-		      : `No settings match “${query.trim()}”. Try another word.`}
+		      ? tr(matches.size === 1 ? "Showing 1 matching section. Highlighted tabs have results." : "Showing {n} matching sections. Highlighted tabs have results.", { n: matches.size })
+		      : tr("No settings match “{q}”. Try another word.", { q: query.trim() })}
 		  </p>
 		)}
 		</div>
@@ -1188,7 +1196,7 @@ const galleryImages = (
 		      aria-expanded={mobileMenuOpen}
 		      className="flex w-full items-center justify-between rounded-2xl border border-indigo-200 bg-white px-4 py-3.5 text-left text-base font-semibold text-gray-900 shadow-sm"
 		    >
-		      <span>✏️ Edit your website</span>
+		      <span>{tr("✏️ Edit your website")}</span>
 		      <span aria-hidden="true" className="text-gray-500">{mobileMenuOpen ? "▴" : "▾"}</span>
 		    </button>
 		    {mobileMenuOpen && (
@@ -1199,15 +1207,15 @@ const galleryImages = (
 		            type="search"
 		            value={query}
 		            onChange={(e) => setQuery(e.target.value)}
-		            placeholder='Search, e.g. "logo", "deposit"'
-		            aria-label="Search settings"
+		            placeholder={tr('Search, e.g. "logo", "deposit"')}
+		            aria-label={tr("Search settings")}
 		            className="w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-9 pr-9 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
 		          />
 		          {query && (
 		            <button
 		              type="button"
 		              onClick={() => setQuery("")}
-		              aria-label="Clear search"
+		              aria-label={tr("Clear search")}
 		              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 text-lg leading-none text-gray-400"
 		            >
 		              ×
@@ -1217,8 +1225,8 @@ const galleryImages = (
 		        {matches ? (
 		          <p className="mt-2 text-xs text-gray-500">
 		            {matches.size
-		              ? `${matches.size} matching section${matches.size === 1 ? "" : "s"} below.`
-		              : `No settings match “${query.trim()}”. Try another word.`}
+		              ? tr(matches.size === 1 ? "1 matching section below." : "{n} matching sections below.", { n: matches.size })
+		              : tr("No settings match “{q}”. Try another word.", { q: query.trim() })}
 		          </p>
 		        ) : (
 		          <ul className="mt-2 divide-y">
@@ -1230,7 +1238,7 @@ const galleryImages = (
 		                  className="flex w-full items-center gap-3 px-1 py-3 text-left text-base text-gray-900 active:bg-gray-50"
 		                >
 		                  <span aria-hidden="true" className="w-7 text-center text-lg">{t.icon}</span>
-		                  <span className="flex-1 font-medium">{t.label}</span>
+		                  <span className="flex-1 font-medium">{tr(t.label)}</span>
 		                  <span aria-hidden="true" className="text-gray-400">›</span>
 		                </button>
 		              </li>
@@ -1254,36 +1262,36 @@ const galleryImages = (
 <EditorBlock id="branding" keywords={BLOCK_KEYWORDS.branding} shown={shown("branding", "branding")}>
 {/* -------- BRANDING -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
-  <h3 className="font-medium mb-3">Branding</h3>
+  <h3 className="font-medium mb-3">{tr("Branding")}</h3>
 
   <p className="text-sm text-gray-500 mb-4">
-    Upload your business logo and add a service area such as “Serving North Vancouver”.
+    {tr("Upload your business logo and add a service area such as “Serving North Vancouver”.")}
   </p>
 
   {/* Business name (every plan): website, booking page, emails, texts, Google. The web address stays. */}
   <div className="mb-5">
     <label className="block text-sm font-medium text-gray-800 mb-1" htmlFor="business-name">
-      Business name
+      {tr("Business name")}
     </label>
     <input
       id="business-name"
       className="w-full border rounded-md p-2"
       maxLength={80}
       value={customer.businessName ?? ""}
-      placeholder="e.g. Seawall Suds Mobile Grooming"
+      placeholder={tr("e.g. Seawall Suds Mobile Grooming")}
       onChange={(e) => setCustomer({ ...customer, businessName: e.target.value })}
     />
     <p className="mt-1 text-xs text-gray-500">
-      Shown on your website, booking page, emails, texts and in Google. Your web address ({customer.subdomain}.simplebookme.com) stays the same.
+      {tr("Shown on your website, booking page, emails, texts and in Google. Your web address ({address}) stays the same.", { address: `${customer.subdomain}.simplebookme.com` })}
     </p>
-    {!customer.businessName?.trim() && <p className="mt-1 text-xs text-red-600">Add your business name.</p>}
+    {!customer.businessName?.trim() && <p className="mt-1 text-xs text-red-600">{tr("Add your business name.")}</p>}
   </div>
 
   {/* Pet grooming: the language clients see (website, booking page, client emails). */}
   {customer.templateId === "pet" && (
     <div className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
       <label className="block text-sm font-medium text-gray-800 mb-1" htmlFor="client-language">
-        Language your clients see
+        {tr("Language your clients see")}
       </label>
       <select
         id="client-language"
@@ -1300,20 +1308,49 @@ const galleryImages = (
         {CLIENT_LANGUAGES.map((l) => (
           <option key={l} value={l}>
             {LANGUAGE_INFO[l].flag} {LANGUAGE_INFO[l].native}
-            {l === "en" ? "" : ` (${LANGUAGE_INFO[l].name})`}
+            {l === "en" ? "" : ` (${tr(LANGUAGE_INFO[l].name)})`}
           </option>
         ))}
       </select>
       <p className="mt-1 text-xs text-gray-500">
-        Buttons, labels, the booking page and the emails your clients get use this language. What you type (services,
-        About text, FAQ) is shown as you wrote it, so write it in this language too. This editor stays in English.
+        {tr("Buttons, labels, the booking page and the emails your clients get use this language. What you type (services, About text, FAQ) is shown as you wrote it, so write it in this language too.")}
+      </p>
+    </div>
+  )}
+
+  {/* Pet grooming: the language of this editor and of the emails we send the groomer. */}
+  {customer.templateId === "pet" && (
+    <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-3">
+      <label className="block text-sm font-medium text-gray-800 mb-1" htmlFor="owner-language">
+        {tr("Language of your editor")}
+      </label>
+      <select
+        id="owner-language"
+        className="w-full border rounded-md p-2 bg-white"
+        value={lang}
+        onChange={(e) => {
+          const next = { ...customer };
+          const v = e.target.value as OwnerLanguage;
+          if (v === "en") delete next.ownerLanguage;
+          else next.ownerLanguage = v;
+          setCustomer(next);
+        }}
+      >
+        {OWNER_LANGUAGES.map((l) => (
+          <option key={l} value={l}>
+            {OWNER_LANGUAGE_NAMES[l]}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1 text-xs text-gray-500">
+        {tr("For you only: this editor and the emails we send you. Your clients see the language above. Click Save changes to keep it.")}
       </p>
     </div>
   )}
 
   <div className="mb-5">
     <label className="block text-sm text-gray-600 mb-2">
-      Business logo
+      {tr("Business logo")}
     </label>
 
     <input
@@ -1335,7 +1372,7 @@ const galleryImages = (
       <div className="mt-4 rounded-xl border bg-gray-50 p-4">
         <img
           src={customer.branding.logoUrl}
-          alt="Business logo preview"
+          alt={tr("Business logo preview")}
           className="h-20 max-w-[220px] object-contain bg-white rounded-lg p-2 border"
         />
 
@@ -1352,7 +1389,7 @@ const galleryImages = (
             })
           }
         >
-          Remove logo
+          {tr("Remove logo")}
         </button>
       </div>
     )}
@@ -1360,7 +1397,7 @@ const galleryImages = (
 
   <div className="mb-5">
     <label className="block text-sm text-gray-600 mb-1">
-      Serving city / area
+      {tr("Serving city / area")}
     </label>
 
     <input
@@ -1381,7 +1418,7 @@ const galleryImages = (
     />
 
     <p className="mt-1 text-xs text-gray-500">
-      Example: Serving North Vancouver
+      {tr("Example: Serving North Vancouver")}
     </p>
   </div>
 
@@ -1400,7 +1437,7 @@ const galleryImages = (
         })
       }
     />
-    Show logo above homepage title
+    {tr("Show logo above homepage title")}
   </label>
 </section>
 
@@ -1409,24 +1446,24 @@ const galleryImages = (
 <EditorBlock id="hero" keywords={BLOCK_KEYWORDS.hero} shown={shown("hero", "hero")}>
           {/* -------- HERO -------- */}
           <section className="mb-8">
-            <h3 className="font-medium mb-3">Hero</h3>
+            <h3 className="font-medium mb-3">{tr("Hero")}</h3>
 
 <p className="text-sm text-gray-500 mb-4">
-  Customize the homepage photo and headline.
+  {tr("Customize the homepage photo and headline.")}
 </p>
 
 {/* HERO IMAGE */}
 <div className="mb-6 rounded-2xl border bg-white p-4">
 
   <label className="block text-sm font-medium text-gray-700 mb-2">
-    Homepage photo
+    {tr("Homepage photo")}
   </label>
 
   {customer.heroImage && (
     <div className="mb-4 overflow-hidden rounded-xl border bg-gray-100">
       <img
         src={customer.heroImage}
-        alt="Homepage hero preview"
+        alt={tr("Homepage hero preview")}
         className="h-52 w-full object-cover"
       />
     </div>
@@ -1455,14 +1492,13 @@ const galleryImages = (
   />
 
   <p className="mt-2 text-xs text-gray-500">
-    Recommended: landscape photo at least 1200px wide.
-    Large images are optimized automatically.
+    {tr("Recommended: landscape photo at least 1200px wide. Large images are optimized automatically.")}
   </p>
 
   {heroImageWarning && (
     <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
       <p className="text-xs text-amber-800">
-        {heroImageWarning}
+        {tr(heroImageWarning)}
       </p>
     </div>
   )}
@@ -1490,14 +1526,14 @@ const galleryImages = (
         setHeroImageWarning("");
       }}
     >
-      Use template photo instead
+      {tr("Use template photo instead")}
     </button>
   )}
 </div>
 
             <input
               className="w-full border rounded-md p-2 mb-2"
-              placeholder="Main headline"
+              placeholder={tr("Main headline")}
               value={customer.landing.header1}
               onChange={(e) =>
                 setCustomer({
@@ -1512,7 +1548,7 @@ const galleryImages = (
 
             <input
               className="w-full border rounded-md p-2 mb-2"
-              placeholder="Second headline"
+              placeholder={tr("Second headline")}
               value={customer.landing.header2}
               onChange={(e) =>
                 setCustomer({
@@ -1527,7 +1563,7 @@ const galleryImages = (
 
             <input
               className="w-full border rounded-md p-2 mb-2"
-              placeholder="Subheader line 1"
+              placeholder={tr("Subheader line 1")}
               value={customer.landing.subheader1}
               onChange={(e) =>
                 setCustomer({
@@ -1542,7 +1578,7 @@ const galleryImages = (
 
             <input
               className="w-full border rounded-md p-2"
-              placeholder="Subheader line 2"
+              placeholder={tr("Subheader line 2")}
               value={customer.landing.subheader2}
               onChange={(e) =>
                 setCustomer({
@@ -1576,27 +1612,27 @@ const galleryImages = (
 <EditorBlock id="services" keywords={BLOCK_KEYWORDS.services} shown={shown("services", "services")}>
           {/* -------- SERVICES & PRICING -------- */}
           <section className="mb-8">
-            <h3 className="font-medium mb-3">Services & Pricing</h3>
+            <h3 className="font-medium mb-3">{tr("Services & Pricing")}</h3>
 
             {/* Arabic sites: one currency for every price (services, travel fee, estimate). */}
             {clientLanguage(customer) === "ar" && (() => {
               const current = siteCurrencyCode(customer, ARAB_CURRENCIES.map(([c]) => c));
               return (
                 <label className="mb-4 flex flex-wrap items-center gap-2 rounded-md border bg-gray-50 p-3 text-sm">
-                  <span className="font-medium">Currency</span>
+                  <span className="font-medium">{tr("Currency")}</span>
                   <select
                     className="rounded-md border p-2"
                     value={current}
                     onChange={(e) => e.target.value && setCustomer(applySiteCurrency({ ...customer, pricing: { ...customer.pricing, items: normalizedItems } }, e.target.value))}
                   >
-                    {!current && <option value="">Choose…</option>}
+                    {!current && <option value="">{tr("Choose…")}</option>}
                     {ARAB_CURRENCIES.map(([c, name]) => (
                       <option key={c} value={c}>
                         {c} – {name}
                       </option>
                     ))}
                   </select>
-                  <span className="text-xs text-gray-500">Changes the currency of all your prices below (the amounts stay the same).</span>
+                  <span className="text-xs text-gray-500">{tr("Changes the currency of all your prices below (the amounts stay the same).")}</span>
                 </label>
               );
             })()}
@@ -1609,7 +1645,7 @@ const galleryImages = (
                 {/* Service name */}
                 <input
                   className="w-full border rounded-md p-2"
-                  placeholder="Service name"
+                  placeholder={tr("Service name")}
                   value={item.label ?? ""}
                   onChange={(e) => {
                     const items = [...normalizedItems];
@@ -1639,7 +1675,7 @@ const galleryImages = (
                   return (
                     <div className="rounded-md bg-amber-50 border border-amber-200 p-2">
                       <p className="text-xs font-semibold text-amber-900 mb-1">
-                        📦 Package: tick the services it includes
+                        {tr("📦 Package: tick the services it includes")}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {singles.map((other: any) => {
@@ -1683,12 +1719,12 @@ const galleryImages = (
                           );
                         })}
                         {singles.length === 0 && (
-                          <span className="text-xs text-amber-800">Add some services first.</span>
+                          <span className="text-xs text-amber-800">{tr("Add some services first.")}</span>
                         )}
                       </div>
                       {separately?.text && (
                         <p className="mt-1.5 text-xs text-amber-900">
-                          Booked separately: {separately.text}. Set your package price below.
+                          {tr("Booked separately: {amount}. Set your package price below.", { amount: separately.text })}
                         </p>
                       )}
                     </div>
@@ -1699,7 +1735,7 @@ const galleryImages = (
                 <textarea
                   className="w-full border rounded-md p-2 text-sm"
                   rows={2}
-                  placeholder="Service description"
+                  placeholder={tr("Service description")}
                   value={item.description ?? ""}
                   onChange={(e) => {
                     const items = [...normalizedItems];
@@ -1726,7 +1762,7 @@ const galleryImages = (
                         <img src={item.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-black/10" />
                       )}
                       <label className="cursor-pointer text-sm font-medium text-indigo-600 hover:text-indigo-700">
-                        📷 {item.imageUrl ? "Change photo" : "Add a photo (optional)"}
+                        📷 {item.imageUrl ? tr("Change photo") : tr("Add a photo (optional)")}
                         <input
                           type="file"
                           accept="image/*"
@@ -1749,7 +1785,7 @@ const galleryImages = (
                             setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
                           }}
                         >
-                          Remove photo
+                          {tr("Remove photo")}
                         </button>
                       )}
                     </div>
@@ -1765,12 +1801,12 @@ const galleryImages = (
                           setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
                         }}
                       >
-                        Remove photo
+                        {tr("Remove photo")}
                       </button>
-                      <span className="text-xs text-gray-400">Use your own photo with Pro.</span>
+                      <span className="text-xs text-gray-400">{tr("Use your own photo with Pro.")}</span>
                     </div>
                   ) : (
-                    <p className="text-xs text-gray-400">📷 Service photos are part of Pro.</p>
+                    <p className="text-xs text-gray-400">{tr("📷 Service photos are part of Pro.")}</p>
                   )
                 )}
 
@@ -1778,7 +1814,7 @@ const galleryImages = (
                 <div className="flex gap-2 items-center">
                   <input
                     className="flex-1 border rounded-md p-2"
-                    placeholder="Price (e.g. $50)"
+                    placeholder={tr("Price (e.g. $50)")}
                     value={item.price ?? ""}
                     onChange={(e) => {
                       const items = [...normalizedItems];
@@ -1798,8 +1834,8 @@ const galleryImages = (
                   />
 
                   <select
-                    aria-label="Duration"
-                    title="How long this service takes (blocks that time when booked)"
+                    aria-label={tr("Duration")}
+                    title={tr("How long this service takes (blocks that time when booked)")}
                     className="w-36 border rounded-md p-2 text-sm"
                     value={
                       item.durationMinutes ??
@@ -1839,7 +1875,7 @@ const galleryImages = (
                     type="button"
                     className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
-                      if (!confirm("Remove this service?")) return;
+                      if (!confirm(tr("Remove this service?"))) return;
 
                       const items = [...normalizedItems];
                       items.splice(index, 1);
@@ -1853,7 +1889,7 @@ const galleryImages = (
                       });
                     }}
                   >
-                    Remove
+                    {tr("Remove")}
                   </button>
                 </div>
 
@@ -1864,7 +1900,7 @@ const galleryImages = (
                   const hasNumber = parsePrice(item.price) !== null;
                   return (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="text-gray-700">🏷 Sale</span>
+                      <span className="text-gray-700">{tr("🏷 Sale")}</span>
                       <select
                         aria-label={`Sale for ${item.label || "this service"}`}
                         className="border rounded-md p-1.5 text-sm"
@@ -1876,27 +1912,27 @@ const galleryImages = (
                           setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
                         }}
                       >
-                        <option value={0}>No sale</option>
+                        <option value={0}>{tr("No sale")}</option>
                         {Array.from(new Set([...options, ...(pct ? [pct] : [])]))
                           .sort((a, b) => a - b)
                           .map((p) => (
                             <option key={p} value={p}>
-                              {p}% off
+                              {tr("{p}% off", { p })}
                             </option>
                           ))}
                       </select>
                       {pct > 0 && hasPro && hasNumber && (
                         <span className="text-gray-600">
-                          Shows as <s className="text-gray-400">{item.price}</s>{" "}
+                          {tr("Shows as")} <s className="text-gray-400">{item.price}</s>{" "}
                           <span className="font-semibold text-rose-600">{salePriceText(item.price, pct)}</span>
                         </span>
                       )}
                       {pct > 0 && hasPro && !hasNumber && (
-                        <span className="text-xs text-amber-700">Add a price to show the sale.</span>
+                        <span className="text-xs text-amber-700">{tr("Add a price to show the sale.")}</span>
                       )}
                       {!hasPro && (
                         <span className="text-xs text-gray-400">
-                          {pct ? "Sale paused: sale prices are part of Pro." : "Sale prices are part of Pro."}
+                          {pct ? tr("Sale paused: sale prices are part of Pro.") : tr("Sale prices are part of Pro.")}
                         </span>
                       )}
                     </div>
@@ -1916,7 +1952,7 @@ const galleryImages = (
                     items: [
                       ...normalizedItems,
                       {
-                        label: "New service",
+                        label: tr("New service"),
                         description: "",
                         price: "",
                       },
@@ -1925,7 +1961,7 @@ const galleryImages = (
                 })
               }
             >
-              + Add service
+              {tr("+ Add service")}
             </button>
 
             {customer.templateId === "pet" && (
@@ -1940,7 +1976,7 @@ const galleryImages = (
                       items: [
                         ...normalizedItems,
                         {
-                          label: "New package",
+                          label: tr("New package"),
                           description: "",
                           price: "",
                           includes: [],
@@ -1950,7 +1986,7 @@ const galleryImages = (
                   })
                 }
               >
-                📦 + Create a package
+                {tr("📦 + Create a package")}
               </button>
             )}
             {customer.templateId === "pet" && (
@@ -1965,13 +2001,12 @@ const galleryImages = (
                     })
                   }
                 />
-                Show the price list on my homepage
+                {tr("Show the price list on my homepage")}
               </label>
             )}
             {customer.templateId === "pet" && (
               <p className="mt-2 text-xs text-gray-500">
-                Clients see these on your Services page, add any number of them and book them together.
-                A package bundles services at your own price.
+                {tr("Clients see these on your Services page, add any number of them and book them together. A package bundles services at your own price.")}
               </p>
             )}
           </section>
@@ -1979,11 +2014,10 @@ const galleryImages = (
 <EditorBlock id="quote" keywords={BLOCK_KEYWORDS.quote} shown={shown("services", "quote")}>
 {/* -------- INSTANT QUOTE -------- */}
 <section className="mb-8 rounded-2xl border bg-white p-4">
-  <h3 className="font-medium mb-3">Instant Quote</h3>
+  <h3 className="font-medium mb-3">{tr("Instant Quote")}</h3>
 
   <p className="text-sm text-gray-500 mb-4">
-    Optional. Show an Instant Quote button below Book appointment so customers
-    can send a short message asking about price, availability, or service details.
+    {tr("Optional. Show an Instant Quote button below Book appointment so customers can send a short message asking about price, availability, or service details.")}
   </p>
 
   <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -2000,13 +2034,12 @@ const galleryImages = (
       }
     />
 
-    Enable Instant Quote button
+    {tr("Enable Instant Quote button")}
   </label>
 
   {customer.instantQuote?.enabled && (
     <div className="mt-4 rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-900">
-      Instant Quote is enabled. It will appear below the Book appointment
-      button on your homepage.
+      {tr("Instant Quote is enabled. It will appear below the Book appointment button on your homepage.")}
     </div>
   )}
 </section>
@@ -2016,7 +2049,7 @@ const galleryImages = (
 {customer.templateId === "pet" && (
   <section className="mb-8">
     <EditorBlock id="booking" keywords={BLOCK_KEYWORDS.booking} shown={shown("booking", "booking")}>
-    <h3 className="font-medium mb-3">Booking &amp; payments</h3>
+    <h3 className="font-medium mb-3">{tr("Booking & payments")}</h3>
     <div className="mb-6">
       <PetsGroomedSetting value={customer.petsGroomed} onChange={(petsGroomed) => setCustomer({ ...customer, petsGroomed })} />
     </div>
@@ -2079,7 +2112,7 @@ const galleryImages = (
     )}
     </EditorBlock>
     <EditorBlock id="mobile" keywords={BLOCK_KEYWORDS.mobile} shown={shown("mobile", "mobile")}>
-    <h3 className="font-medium mb-3">Mobile service &amp; area</h3>
+    <h3 className="font-medium mb-3">{tr("Mobile service & area")}</h3>
     <div>
       <MobileSettings
         mobile={customer.mobile}
@@ -2097,25 +2130,20 @@ const galleryImages = (
     {customer.mobile?.enabled && editToken && (
       <div className="mt-6 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
         <h4 className="font-medium text-gray-900">
-          ✨ Optimize my route
-          {!hasPro && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">Pro 🔒</span>}
+          {tr("✨ Optimize my route")}
+          {!hasPro && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">{tr("Pro 🔒")}</span>}
         </h4>
         <p className="mt-1 text-sm text-gray-600">
-          Clients booked all over town, so you drive back and forth? Pick a day at least 3 days ahead and we&apos;ll find a
-          shorter driving order, with new times that fit it.
+          {tr("Clients booked all over town, so you drive back and forth? Pick a day at least 3 days ahead and we'll find a shorter driving order, with new times that fit it.")}
         </p>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
           <li>
-            We show how much driving you&apos;d save:{" "}
-            <span className="font-semibold text-emerald-700">green</span> is worth it,{" "}
-            <span className="font-semibold text-amber-700">amber</span> is a small saving,{" "}
-            <span className="font-semibold text-gray-600">grey</span> isn&apos;t worth asking clients.
+            {rich(tr("We show how much driving you'd save: **green** is worth it, **amber** is a small saving, **grey** isn't worth asking clients."))}
           </li>
-          <li>You review every change and untick anyone whose time should stay. Nothing is sent until you press Send.</li>
-          <li>Each client gets one email: &quot;Yes, move it&quot; or &quot;Keep my time&quot;. Nobody is asked to move more than 2 hours.</li>
+          <li>{tr("You review every change and untick anyone whose time should stay. Nothing is sent until you press Send.")}</li>
+          <li>{tr("Each client gets one email: \"Yes, move it\" or \"Keep my time\". Nobody is asked to move more than 2 hours.")}</li>
           <li>
-            Accepted times update Upcoming, Route, reminders, texts and your calendar automatically. Travel fees stay as booked,
-            so invoices stay right.
+            {tr("Accepted times update Upcoming, Route, reminders, texts and your calendar automatically. Travel fees stay as booked, so invoices stay right.")}
           </li>
         </ol>
         <button
@@ -2127,7 +2155,7 @@ const galleryImages = (
           }}
           className="mt-3 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-violet-700"
         >
-          {hasPro ? "✨ Optimize my route" : "Upgrade to Pro to optimize routes"}
+          {hasPro ? tr("✨ Optimize my route") : tr("Upgrade to Pro to optimize routes")}
         </button>
       </div>
     )}
@@ -2186,11 +2214,11 @@ const galleryImages = (
 <EditorBlock id="about" keywords={BLOCK_KEYWORDS.about} shown={shown("about", "about")}>
           {/* -------- ABOUT -------- */}
           <section className="mb-8">
-            <h3 className="font-medium mb-3">About</h3>
+            <h3 className="font-medium mb-3">{tr("About")}</h3>
 
             <input
               className="w-full border rounded-md p-2 mb-2"
-              placeholder="About title"
+              placeholder={tr("About title")}
               value={customer.about.title}
               onChange={(e) =>
                 setCustomer({
@@ -2206,7 +2234,7 @@ const galleryImages = (
             <textarea
               className="w-full border rounded-md p-2 mb-2"
               rows={4}
-              placeholder="About description"
+              placeholder={tr("About description")}
               value={customer.about.description}
               onChange={(e) =>
                 setCustomer({
@@ -2231,7 +2259,7 @@ const galleryImages = (
                     })
                   }
                 />
-                Show About us on my homepage, under the Book Now button
+                {tr("Show About us on my homepage, under the Book Now button")}
               </label>
             )}
 
@@ -2250,14 +2278,14 @@ const galleryImages = (
 			
 			<div className="mt-4 space-y-3">
   <h4 className="text-sm font-medium text-gray-700">
-    Bullet points
+    {tr("Bullet points")}
   </h4>
 
   {(customer.about.highlights || []).map((highlight, index) => (
     <div key={index} className="flex gap-2">
       <input
         className="flex-1 border rounded-md p-2 text-sm"
-        placeholder="Example: 10+ years experience"
+        placeholder={tr("Example: 10+ years experience")}
         value={highlight}
         onChange={(e) => {
           const updated = [...(customer.about.highlights || [])];
@@ -2288,7 +2316,7 @@ const galleryImages = (
           });
         }}
       >
-        Remove
+        {tr("Remove")}
       </button>
     </div>
   ))}
@@ -2309,7 +2337,7 @@ const galleryImages = (
       });
     }}
   >
-    + Add bullet point
+    {tr("+ Add bullet point")}
   </button>
 </div>
 </section>			
@@ -2319,10 +2347,9 @@ const galleryImages = (
   <EditorBlock id="faq" keywords={BLOCK_KEYWORDS.faq} shown={shown("about", "faq")}>
     {/* -------- FAQ (end of the pet grooming homepage) -------- */}
     <section className="mb-8 rounded-2xl border bg-white p-4">
-      <h3 className="font-medium">Questions &amp; answers</h3>
+      <h3 className="font-medium">{tr("Questions & answers")}</h3>
       <p className="mt-1 mb-4 text-sm text-gray-500">
-        Optional. Add up to {MAX_FAQ} questions clients often ask. They show at the end of your homepage; clients tap the + to read
-        the answer. A question shows only when it has an answer.
+        {tr("Optional. Add up to {n} questions clients often ask. They show at the end of your homepage; clients tap the + to read the answer. A question shows only when it has an answer.", { n: MAX_FAQ })}
       </p>
       <div className="space-y-3">
         {(customer.homepage?.faq ?? []).map((f, i) => {
@@ -2346,7 +2373,7 @@ const galleryImages = (
                     })
                   }
                 >
-                  Remove
+                  {tr("Remove")}
                 </button>
               </div>
               <input
@@ -2359,7 +2386,7 @@ const galleryImages = (
               <textarea
                 className="w-full rounded-md border bg-white p-2 text-sm"
                 rows={3}
-                placeholder="Your answer"
+                placeholder={tr("Your answer")}
                 maxLength={800}
                 value={f.a}
                 onChange={(e) => setItem({ a: e.target.value })}
@@ -2379,7 +2406,7 @@ const galleryImages = (
             })
           }
         >
-          + Add a question
+          {tr("+ Add a question")}
         </button>
       )}
     </section>
@@ -2389,13 +2416,13 @@ const galleryImages = (
   <EditorBlock id="amenities" keywords={BLOCK_KEYWORDS.amenities} shown={shown("about", "amenities")}>
     {/* -------- AMENITIES (pet grooming homepage) -------- */}
     <section className="mb-8 rounded-2xl border bg-white p-4">
-      <h3 className="font-medium">Amenities</h3>
+      <h3 className="font-medium">{tr("Amenities")}</h3>
       <p className="mt-1 mb-4 text-sm text-gray-500">
-        Optional. Tick what applies to you; it shows on your homepage under your prices.
+        {tr("Optional. Tick what applies to you; it shows on your homepage under your prices.")}
       </p>
       {AMENITY_GROUPS.map((g) => (
         <div key={g.id} className="mb-4">
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{g.label}</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{tr(g.label)}</h4>
           <div className="grid gap-2 sm:grid-cols-2">
             {AMENITIES.filter((a) => a.group === g.id).map((a) => {
               const ticked = amenityIds(customer.homepage?.amenities).includes(a.id);
@@ -2413,7 +2440,7 @@ const galleryImages = (
                     }}
                   />
                   <span aria-hidden="true">{a.emoji}</span>
-                  {a.label}
+                  {tr(a.label)}
                 </label>
               );
             })}
@@ -2428,18 +2455,15 @@ const galleryImages = (
 <section className="mb-8 rounded-2xl border bg-white p-4">
   <div className="mb-5">
     <h3 className="font-medium text-gray-900">
-      Gallery
+      {tr("Gallery")}
     </h3>
 
     <p className="mt-2 text-sm leading-6 text-gray-500">
-      Upload photos or short clips showing your work,
-      portfolio, completed projects, business space, or
-      services.
+      {tr("Upload photos or short clips showing your work, portfolio, completed projects, business space, or services.")}
     </p>
 
     <p className="mt-2 text-xs leading-5 text-gray-400">
-      File type, file size, and maximum gallery limits are
-      applied automatically.
+      {tr("File type, file size, and maximum gallery limits are applied automatically.")}
     </p>
   </div>
 
@@ -2455,12 +2479,12 @@ const galleryImages = (
   {galleryImages.length > 0 && (
     <div className="mt-6 border-t pt-6">
       <h4 className="font-medium text-gray-800">
-        Photo descriptions {!hasPro && <span className="text-xs font-normal text-gray-400">(Pro)</span>}
+        {tr("Photo descriptions")} {!hasPro && <span className="text-xs font-normal text-gray-400">(Pro)</span>}
       </h4>
       {hasPro ? (
         <>
           <p className="mt-1 text-xs leading-5 text-gray-500">
-            Optional. Shown under the photo on your Gallery page and homepage.
+            {tr("Optional. Shown under the photo on your Gallery page and homepage.")}
           </p>
           <div className="mt-3 space-y-3">
             {galleryImages.map((url, index) => (
@@ -2470,7 +2494,7 @@ const galleryImages = (
                   rows={2}
                   maxLength={200}
                   className="w-full rounded-md border p-2 text-sm"
-                  placeholder="e.g. Bella's summer teddy-bear cut"
+                  placeholder={tr("e.g. Bella's summer teddy-bear cut")}
                   value={customer.about.galleryCaptions?.[url] ?? ""}
                   onChange={(e) =>
                     setCustomer({
@@ -2488,7 +2512,7 @@ const galleryImages = (
         </>
       ) : (
         <p className="mt-1 text-xs leading-5 text-gray-500">
-          Add a description under each photo with Pro.
+          {tr("Add a description under each photo with Pro.")}
         </p>
       )}
     </div>
@@ -2498,13 +2522,11 @@ const galleryImages = (
   {galleryImages.length > 0 && (
     <div className="mt-6 border-t pt-6">
       <h4 className="font-medium text-gray-800">
-        Select Before / After Photos
+        {tr("Select Before / After Photos")}
       </h4>
 
       <p className="mt-2 text-xs leading-5 text-gray-500">
-        Drag photos into the Before and After boxes, or use
-        the buttons below each photo. As soon as both are picked,
-        the before/after slider is added to your Gallery.
+        {tr("Drag photos into the Before and After boxes, or use the buttons below each photo. As soon as both are picked, the before/after slider is added to your Gallery.")}
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -2533,7 +2555,7 @@ const galleryImages = (
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 }`}
               >
-                Set Before
+                {tr("Set Before")}
               </button>
 
               <button
@@ -2545,7 +2567,7 @@ const galleryImages = (
                     : "bg-indigo-100 text-indigo-700 hover:bg-indigo-200"
                 }`}
               >
-                Set After
+                {tr("Set After")}
               </button>
             </div>
           </div>
@@ -2558,12 +2580,11 @@ const galleryImages = (
   {galleryImages.length >= 2 && (
     <div className="mt-6 rounded-2xl border bg-gray-50 p-4">
       <h4 className="font-medium text-gray-800">
-        Before / After Creator
+        {tr("Before / After Creator")}
       </h4>
 
       <p className="mt-2 text-xs leading-5 text-gray-500">
-        Drag two gallery photos into the boxes, or tap Set
-        Before and Set After above on mobile or tablet.
+        {tr("Drag two gallery photos into the boxes, or tap Set Before and Set After above on mobile or tablet.")}
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -2579,12 +2600,12 @@ const galleryImages = (
           {beforeImage ? (
             <img
               src={beforeImage}
-              alt="Before selected"
+              alt={tr("Before selected")}
               className="h-full w-full object-cover"
             />
           ) : (
             <span className="px-2 text-center text-xs text-gray-500">
-              Drop BEFORE photo here
+              {tr("Drop BEFORE photo here")}
             </span>
           )}
         </div>
@@ -2601,12 +2622,12 @@ const galleryImages = (
           {afterImage ? (
             <img
               src={afterImage}
-              alt="After selected"
+              alt={tr("After selected")}
               className="h-full w-full object-cover"
             />
           ) : (
             <span className="px-2 text-center text-xs text-gray-500">
-              Drop AFTER photo here
+              {tr("Drop AFTER photo here")}
             </span>
           )}
         </div>
@@ -2616,8 +2637,7 @@ const galleryImages = (
         <div className="mt-4 space-y-3">
           {beforeImage === afterImage && (
             <p className="rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-700">
-              Choose two different photos for the best
-              before-and-after result.
+              {tr("Choose two different photos for the best before-and-after result.")}
             </p>
           )}
 
@@ -2629,7 +2649,7 @@ const galleryImages = (
             }}
             className="w-full text-sm text-gray-500 hover:text-gray-700"
           >
-            Clear Selection
+            {tr("Clear Selection")}
           </button>
         </div>
       )}
@@ -2638,7 +2658,7 @@ const galleryImages = (
 
   {sliderAdded && (
     <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-      ✓ Slider added to your gallery. Click Save changes to publish it.
+      {tr("✓ Slider added to your gallery. Click Save changes to publish it.")}
     </p>
   )}
 
@@ -2646,7 +2666,7 @@ const galleryImages = (
   {(customer.beforeAfter || []).length > 0 && (
     <div className="mt-6 rounded-2xl border bg-white p-4">
       <h4 className="font-medium text-gray-800">
-        Saved Before / After Sliders
+        {tr("Saved Before / After Sliders")}
       </h4>
 
       <div className="mt-4 space-y-3">
@@ -2659,7 +2679,7 @@ const galleryImages = (
               <div className="mb-3 grid grid-cols-2 gap-2">
                 <div>
                   <p className="mb-1 text-xs font-medium text-gray-500">
-                    Before
+                    {tr("Before")}
                   </p>
 
                   <img
@@ -2671,7 +2691,7 @@ const galleryImages = (
 
                 <div>
                   <p className="mb-1 text-xs font-medium text-gray-500">
-                    After
+                    {tr("After")}
                   </p>
 
                   <img
@@ -2687,9 +2707,7 @@ const galleryImages = (
                 className="w-full rounded-md bg-red-50 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
                 onClick={() => {
                   if (
-                    !confirm(
-                      "Remove this before/after slider?"
-                    )
+                    !confirm(tr("Remove this before/after slider?"))
                   ) {
                     return;
                   }
@@ -2711,7 +2729,7 @@ const galleryImages = (
                   });
                 }}
               >
-                Remove Slider
+                {tr("Remove Slider")}
               </button>
             </div>
           )
@@ -2719,8 +2737,7 @@ const galleryImages = (
       </div>
 
       <p className="mt-3 text-xs text-gray-500">
-        Click Save changes after adding or removing a
-        slider.
+        {tr("Click Save changes after adding or removing a slider.")}
       </p>
     </div>
   )}
@@ -2731,7 +2748,7 @@ const galleryImages = (
 <EditorBlock id="reviews" keywords={BLOCK_KEYWORDS.reviews} shown={shown("reviews", "reviews")}>
 {/* Testimonials */}
 <section className="mb-8">
-  <h3 className="font-medium mb-3">Testimonials</h3>
+  <h3 className="font-medium mb-3">{tr("Testimonials")}</h3>
 
   <label className="flex items-center gap-2 mb-4">
     <input
@@ -2754,12 +2771,12 @@ const galleryImages = (
         })
       }
     />
-    Enable testimonials section
+    {tr("Enable testimonials section")}
   </label>
 
   <div className="mb-6">
     <label className="block text-sm text-gray-600 mb-1">
-      Google review link
+      {tr("Google review link")}
     </label>
 
     <input
@@ -2794,12 +2811,12 @@ const galleryImages = (
         className="border rounded-xl p-4 mb-4 bg-white"
       >
         <div className="font-medium text-sm mb-3">
-          Review #{index + 1}
+          {tr("Review #{n}", { n: index + 1 })}
         </div>
 
         <input
           className="w-full border rounded-md p-2 mb-3"
-          placeholder="Customer name"
+          placeholder={tr("Customer name")}
           value={review.name}
           onChange={(e) => {
             const updated = [
@@ -2832,7 +2849,7 @@ const galleryImages = (
         <textarea
           className="w-full border rounded-md p-2 text-sm"
           rows={4}
-          placeholder="Customer review"
+          placeholder={tr("Customer review")}
           value={review.text}
           onChange={(e) => {
             const updated = [
@@ -2892,7 +2909,7 @@ const galleryImages = (
             });
           }}
         >
-          Remove review
+          {tr("Remove review")}
         </button>
       </div>
     );
@@ -2904,23 +2921,21 @@ const galleryImages = (
 <EditorBlock id="contact" keywords={BLOCK_KEYWORDS.contact} shown={shown("contact", "contact")}>
 {/* Contact Information */}
 <section className="mb-8">
-  <h3 className="font-medium mb-3">Contact information</h3>
+  <h3 className="font-medium mb-3">{tr("Contact information")}</h3>
 
   <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-    🌐 <strong>Shown publicly on your website</strong>: the address, phone and email here are visible to anyone. Want a number
-    only for clients&apos; text replies? Use <strong>Your cell for clients&apos; text replies (private)</strong> in Bookings,
-    emails and texts. To keep your street address off the site, tick &ldquo;Don&apos;t show my address&rdquo;.
+    {rich(tr("🌐 **Shown publicly on your website**: the address, phone and email here are visible to anyone. Want a number only for clients' text replies? Use **Your cell for clients' text replies (private)** in Bookings, emails and texts. To keep your street address off the site, tick “Don't show my address”."))}
   </p>
 
   {/* ADDRESS */}
   <div className="mb-4">
     <label className="block text-sm text-gray-600 mb-1">
-      Address
+      {tr("Address")}
     </label>
 
     <input
       className="w-full border rounded-md p-2"
-      placeholder="Business address"
+      placeholder={tr("Business address")}
       value={customer.contact?.address || ""}
       onChange={(e) =>
         setCustomer({
@@ -2949,9 +2964,9 @@ const galleryImages = (
         }
       />
       <span>
-        Don&apos;t show my address or a map on my website
+        {tr("Don't show my address or a map on my website")}
         <span className="block text-xs text-gray-500">
-          Only your city / area is shown. Good if you work from home or travel to clients.
+          {tr("Only your city / area is shown. Good if you work from home or travel to clients.")}
         </span>
       </span>
     </label>
@@ -2959,12 +2974,12 @@ const galleryImages = (
   
   <div className="mb-4">
   <label className="block text-sm text-gray-600 mb-1">
-    City
+    {tr("City")}
   </label>
 
   <input
     className="w-full border rounded-md p-2"
-    placeholder="City"
+    placeholder={tr("City")}
     value={customer.contact?.city || ""}
     onChange={(e) =>
       setCustomer({
@@ -2980,12 +2995,12 @@ const galleryImages = (
 
 <div className="mb-4">
   <label className="block text-sm text-gray-600 mb-1">
-    Province / State
+    {tr("Province / State")}
   </label>
 
   <input
     className="w-full border rounded-md p-2"
-    placeholder="Province / State"
+    placeholder={tr("Province / State")}
     value={customer.contact?.province || ""}
     onChange={(e) =>
       setCustomer({
@@ -3001,12 +3016,12 @@ const galleryImages = (
 
 <div className="mb-4">
   <label className="block text-sm text-gray-600 mb-1">
-    Country
+    {tr("Country")}
   </label>
 
   <input
     className="w-full border rounded-md p-2"
-    placeholder="Country"
+    placeholder={tr("Country")}
     value={customer.contact?.country || ""}
     onChange={(e) =>
       setCustomer({
@@ -3023,13 +3038,13 @@ const galleryImages = (
   {/* EMAIL */}
   <div className="mb-4">
     <label className="block text-sm text-gray-600 mb-1">
-      Email
+      {tr("Email")}
     </label>
 
     <input
       type="email"
       className="w-full border rounded-md p-2"
-      placeholder="Contact email"
+      placeholder={tr("Contact email")}
       value={customer.contact?.email || ""}
       onChange={(e) =>
         setCustomer({
@@ -3046,12 +3061,12 @@ const galleryImages = (
   {/* PHONE */}
   <div>
     <label className="block text-sm text-gray-600 mb-1">
-      Phone
+      {tr("Phone")}
     </label>
 
     <input
       className="w-full border rounded-md p-2"
-      placeholder="Phone number"
+      placeholder={tr("Phone number")}
       value={customer.contact?.phone || ""}
       onChange={(e) =>
         setCustomer({
@@ -3079,11 +3094,9 @@ const galleryImages = (
           }
         />
         <span>
-          <span className="font-medium text-gray-900">Use WhatsApp for messages</span>
+          <span className="font-medium text-gray-900">{tr("Use WhatsApp for messages")}</span>
           <span className="block text-gray-500">
-            Your website&apos;s Message button opens a WhatsApp chat with this number, and your one-tap messages to clients
-            (on my way, reminders...) open in WhatsApp instead of your texting app. Enter the full number with the country code,
-            e.g. +34 612 345 678.
+            {tr("Your website's Message button opens a WhatsApp chat with this number, and your one-tap messages to clients (on my way, reminders...) open in WhatsApp instead of your texting app. Enter the full number with the country code, e.g. +34 612 345 678.")}
           </span>
         </span>
       </label>
@@ -3095,10 +3108,10 @@ const galleryImages = (
 <EditorBlock id="social" keywords={BLOCK_KEYWORDS.social} shown={shown("contact", "social")}>
 {/* Social Links */}
 <section className="mb-8">
-  <h3 className="font-medium mb-3">Social media links</h3>
+  <h3 className="font-medium mb-3">{tr("Social media links")}</h3>
 
   <p className="text-sm text-gray-500 mb-4">
-    Optional. These links will appear below your contact information.
+    {tr("Optional. These links will appear below your contact information.")}
   </p>
 
   {[
@@ -3137,13 +3150,13 @@ const galleryImages = (
 </EditorBlock>
 <EditorBlock id="timezone" keywords={BLOCK_KEYWORDS.timezone} shown={shown("schedule", "timezone")}>
 <section className="mb-8 rounded-2xl border bg-white p-4">
-  <h3 className="font-medium mb-3">Business time zone</h3>
+  <h3 className="font-medium mb-3">{tr("Business time zone")}</h3>
 
   <label
     htmlFor="business-timezone"
     className="block text-sm text-gray-600 mb-2"
   >
-    Time zone
+    {tr("Time zone")}
   </label>
 
   <input
@@ -3158,7 +3171,7 @@ const galleryImages = (
         prev ? { ...prev, timeZone: value } : prev
       );
     }}
-    placeholder="Example: America/Vancouver"
+    placeholder={tr("Example: America/Vancouver")}
     autoComplete="off"
     spellCheck={false}
     aria-describedby="business-timezone-help"
@@ -3194,15 +3207,14 @@ const galleryImages = (
       }
     }}
   >
-    Use my device’s time zone
+    {tr("Use my device’s time zone")}
   </button>
 
   <p
     id="business-timezone-help"
     className="mt-2 text-sm text-gray-500"
   >
-    Choose the time zone where your business operates, even if you are
-    currently somewhere else.
+    {tr("Choose the time zone where your business operates, even if you are currently somewhere else.")}
   </p>
 </section>
 
@@ -3228,9 +3240,9 @@ const galleryImages = (
     className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 transition"
   >
     <div>
-      <h3 className="font-medium">Schedule</h3>
+      <h3 className="font-medium">{tr("Schedule")}</h3>
       <p className="text-xs text-gray-500 mt-1">
-        Set weekly availability for your schedule page.
+        {tr("Set weekly availability for your schedule page.")}
       </p>
     </div>
 
@@ -3325,13 +3337,13 @@ const galleryImages = (
                   })
                 }
               />
-              Enable schedule page
+              {tr("Enable schedule page")}
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-xs text-gray-500">
-                  Start time
+                  {tr("Start time")}
                 </label>
                 <input
                   type="time"
@@ -3349,7 +3361,7 @@ const galleryImages = (
 
               <div>
                 <label className="text-xs text-gray-500">
-                  End time
+                  {tr("End time")}
                 </label>
                 <input
                   type="time"
@@ -3367,7 +3379,7 @@ const galleryImages = (
             </div>
 
             <p className="text-xs text-gray-500">
-              Click the time blocks when you are available. Green means available.
+              {tr("Click the time blocks when you are available. Green means available.")}
             </p>
 
             {scheduleDays.map((day) => (
@@ -3388,7 +3400,7 @@ const galleryImages = (
                       })
                     }
                   >
-                    Select all
+                    {tr("Select all")}
                   </button>
                 </div>
 
@@ -3426,7 +3438,7 @@ const galleryImages = (
                     })
                   }
                 >
-                  Clear {day}
+                  {tr("Clear")} {day}
                 </button>
               </div>
             ))}
@@ -3442,14 +3454,14 @@ const galleryImages = (
           <div className="editor-savebar sticky bottom-0 z-20 -mx-4 md:-mx-6 mt-auto border-t border-gray-200 bg-white/95 px-4 md:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
             <div className="flex items-center justify-between gap-3">
               <p className={`text-sm ${dirty ? "font-medium text-amber-700" : "text-gray-500"}`}>
-                {dirty ? "● You have unsaved changes" : "✓ All changes saved"}
+                {dirty ? tr("● You have unsaved changes") : tr("✓ All changes saved")}
               </p>
               <button
                 onClick={saveChanges}
                 disabled={saving || !dirty}
                 className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Save changes"}
+                {saving ? tr("Saving…") : tr("Save changes")}
               </button>
             </div>
           </div>
@@ -3462,8 +3474,8 @@ const galleryImages = (
           <div className="w-full max-w-md">
             <OwnerVerify
               siteId={siteId}
-              title="Confirm it's you"
-              reason={`${verifyNeeded.why} This keeps your bookings, client texts and payments safe if someone else gets your edit link.`}
+              title={tr("Confirm it's you")}
+              reason={`${verifyNeeded.why} ${tr("This keeps your bookings, client texts and payments safe if someone else gets your edit link.")}`}
               onVerified={() => {
                 const retry = verifyNeeded.retry;
                 setVerifyNeeded(null);
@@ -3471,7 +3483,7 @@ const galleryImages = (
               }}
             />
             <button type="button" onClick={() => setVerifyNeeded(null)} className="mx-auto mt-3 block rounded-lg bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700">
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         </div>
@@ -3487,8 +3499,8 @@ const galleryImages = (
           }`}
         >
           <span aria-hidden="true" className="text-base">{toast.tone === "error" ? "⚠️" : toast.tone === "info" ? "ℹ️" : "✓"}</span>
-          <span>{toast.text}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="ml-1 text-lg leading-none text-white/80 hover:text-white">
+          <span>{tr(toast.text)}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label={tr("Dismiss")} className="ml-1 text-lg leading-none text-white/80 hover:text-white">
             ×
           </button>
         </div>
@@ -3507,10 +3519,11 @@ const galleryImages = (
           onClick={() => setMobilePreview(false)}
           className="md:hidden fixed bottom-4 left-1/2 z-[9000] -translate-x-1/2 rounded-full bg-gray-900 px-6 py-3 font-semibold text-white shadow-xl"
         >
-          ✎ Back to editor
+          {tr("✎ Back to editor")}
         </button>
       )}
     </div>
+    </OwnerLanguageProvider>
   );
 }
 
@@ -3591,8 +3604,10 @@ function EditorBlock({
   shown: boolean;
   children: React.ReactNode;
 }) {
+  // Also the section's search words in the groomer's language.
+  const lang = useOwnerLanguage();
   return (
-    <div data-block={id} data-keywords={keywords} className={shown ? undefined : "hidden"}>
+    <div data-block={id} data-keywords={lang === "en" ? keywords : `${keywords} ${ownerText(lang, keywords)}`} className={shown ? undefined : "hidden"}>
       {children}
     </div>
   );

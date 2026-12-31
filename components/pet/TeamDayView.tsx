@@ -1,6 +1,8 @@
 "use client";
 
 import { shownEmail } from "@/app/lib/clientIdentity";
+import { useOwnerLanguage } from "@/components/OwnerLanguage";
+import { ownerHour, ownerText, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 /*
  * Upcoming → Day view (CalendarView): one column per groomer for one day
  * (a single wide column without a team), each visit placed by its start
@@ -28,11 +30,10 @@ const toMin = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + (m || 0);
 };
-const time12 = (t: string) => {
-  const h = Number(t.slice(0, 2));
-  return `${((h + 11) % 12) + 1}:${t.slice(3, 5)} ${h >= 12 ? "PM" : "AM"}`;
-};
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 >= 12 ? "PM" : "AM"}`;
+/* Same language as the calendar around it (the groomer's). */
+let LANG: OwnerLanguage = "en";
+const time12 = (t: string) => ownerTime(t, LANG);
+const hourLabel = (h: number) => ownerHour(h, LANG);
 
 export default function TeamDayView({
   visits,
@@ -43,6 +44,7 @@ export default function TeamDayView({
   groomers: Groomer[];
   onOpen: (eventUID: string) => void;
 }) {
+  LANG = useOwnerLanguage();
   const starts = visits.map((v) => toMin(v.time));
   const ends = visits.map((v) => toMin(v.time) + v.durationMinutes);
   const first = Math.min(8, ...starts.map((m) => Math.floor(m / 60)));
@@ -92,7 +94,7 @@ export default function TeamDayView({
                       style={{ top, height: h, backgroundColor: g.color }}
                     >
                       <span className="block font-semibold">
-                        {time12(v.time)} {v.petName || v.clientName || shownEmail(v.clientEmail) || "Client"}
+                        {time12(v.time)} {v.petName || v.clientName || shownEmail(v.clientEmail) || ownerText(LANG, "Client")}
                       </span>
                       <span className="block truncate opacity-90">{v.service}</span>
                     </button>

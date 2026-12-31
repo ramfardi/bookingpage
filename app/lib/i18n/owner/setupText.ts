@@ -125,8 +125,8 @@ export const SETUP_TEXT: OwnerDict = {
   "Photography Services": { fr: "Photographie", es: "Fotografía" },
   "What language do your clients speak?": { fr: "Quelle langue parlent vos clients?", es: "¿Qué idioma hablan tus clientes?" },
   "Your website, booking page and the emails your clients get will be in this language. Your editor stays in English.": {
-    fr: "Votre site, votre page de réservation et les courriels de vos clients seront dans cette langue. Votre éditeur est en anglais pour l'instant.",
-    es: "Tu sitio, tu página de reservas y los correos que reciben tus clientes estarán en este idioma. Por ahora, tu editor está en inglés.",
+    fr: "Votre site, votre page de réservation et les courriels de vos clients seront dans cette langue. Votre éditeur, lui, suit la langue choisie en haut de la page.",
+    es: "Tu sitio, tu página de reservas y los correos que reciben tus clientes estarán en este idioma. Tu editor sigue el idioma que elegiste arriba.",
   },
   "We've filled in your starter texts and services in this language; change anything you like.": {
     fr: "Nous avons rempli vos textes de départ et vos services dans cette langue; modifiez ce que vous voulez.",

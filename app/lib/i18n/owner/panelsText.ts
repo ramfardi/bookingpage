@@ -1,0 +1,558 @@
+import type { OwnerDict } from "../owner";
+
+/*
+ * Editor panels in French and Spanish: Upcoming, Calendar, Book client
+ * (OwnerBookingForm), Subscription (BillingPanel, PlanCards, PlanBanner),
+ * the emailed-code box and the small tools inside an appointment.
+ */
+export const PANELS_TEXT: OwnerDict = {
+  // Upcoming
+  "Upcoming appointments": { fr: "Rendez-vous à venir", es: "Próximas citas" },
+  "📅 Book a client": { fr: "📅 Réserver pour un client", es: "📅 Agendar a un cliente" },
+  Refresh: { fr: "Actualiser", es: "Actualizar" },
+  Close: { fr: "Fermer", es: "Cerrar" },
+  "Confirmed appointments": { fr: "Rendez-vous confirmés", es: "Citas confirmadas" },
+  "Expected total (before tax)": { fr: "Total prévu (avant taxes)", es: "Total esperado (antes de impuestos)" },
+  "1 appointment has no price in your price list and isn't counted.": {
+    fr: "1 rendez-vous n'a pas de prix dans votre liste de prix et n'est pas compté.",
+    es: "1 cita no tiene precio en tu lista de precios y no se cuenta.",
+  },
+  "{n} appointments have no price in your price list and aren't counted.": {
+    fr: "{n} rendez-vous n'ont pas de prix dans votre liste de prix et ne sont pas comptés.",
+    es: "{n} citas no tienen precio en tu lista de precios y no se cuentan.",
+  },
+  "+ New appointment": { fr: "+ Nouveau rendez-vous", es: "+ Nueva cita" },
+  List: { fr: "Liste", es: "Lista" },
+  Day: { fr: "Jour", es: "Día" },
+  Week: { fr: "Semaine", es: "Semana" },
+  Month: { fr: "Mois", es: "Mes" },
+  Everyone: { fr: "Tout le monde", es: "Todos" },
+  "Loading…": { fr: "Chargement…", es: "Cargando…" },
+  "No upcoming appointments. Confirmed bookings will show up here.": {
+    fr: "Aucun rendez-vous à venir. Les réservations confirmées apparaîtront ici.",
+    es: "No hay próximas citas. Las reservas confirmadas aparecerán aquí.",
+  },
+  "In progress": { fr: "En cours", es: "En curso" },
+  "Asked to cancel": { fr: "Demande d'annulation", es: "Pidió cancelar" },
+  Groomer: { fr: "Toiletteur", es: "Estilista" },
+  from: { fr: "à partir de", es: "desde" },
+  travel: { fr: "déplacement", es: "traslado" },
+  items: { fr: "articles", es: "artículos" },
+  "No price set": { fr: "Aucun prix", es: "Sin precio" },
+  "Deposit paid": { fr: "Dépôt payé", es: "Anticipo pagado" },
+  Directions: { fr: "Itinéraire", es: "Cómo llegar" },
+  Call: { fr: "Appeler", es: "Llamar" },
+  "Client profile": { fr: "Fiche client", es: "Ficha del cliente" },
+  "✏️ Change": { fr: "✏️ Modifier", es: "✏️ Cambiar" },
+  "Totals are your listed service price plus the travel fee, before tax. “From” prices count as their lowest amount. Appointments leave this list when they end, or when you mark them done or no-show in Clients.": {
+    fr: "Les totaux sont le prix de votre liste plus les frais de déplacement, avant taxes. Les prix « à partir de » comptent pour leur montant le plus bas. Les rendez-vous quittent cette liste quand ils se terminent, ou quand vous les marquez faits ou absents dans Clients.",
+    es: "Los totales son el precio de tu lista más el cargo por traslado, antes de impuestos. Los precios \"desde\" cuentan por su monto más bajo. Las citas salen de esta lista cuando terminan, o cuando las marcas como hechas o como no llegó en Clientes.",
+  },
+  "📱 Put this booking screen on your phone": { fr: "📱 Mettre cet écran de réservation sur votre téléphone", es: "📱 Pon esta pantalla de reservas en tu celular" },
+  "Open this link on your phone (copy it, or email it to yourself).": {
+    fr: "Ouvrez ce lien sur votre téléphone (copiez-le, ou envoyez-le-vous par courriel).",
+    es: "Abre este enlace en tu celular (cópialo o envíatelo por correo).",
+  },
+  "**iPhone:** tap Share → Add to Home Screen. **Android:** tap ⋮ → Add to Home screen.": {
+    fr: "**iPhone :** touchez Partager → Sur l'écran d'accueil. **Android :** touchez ⋮ → Ajouter à l'écran d'accueil.",
+    es: "**iPhone:** toca Compartir → Agregar a inicio. **Android:** toca ⋮ → Agregar a la pantalla principal.",
+  },
+  "One tap on the new icon opens this screen, ready to book.": {
+    fr: "Un toucher sur la nouvelle icône ouvre cet écran, prêt à réserver.",
+    es: "Un toque en el nuevo ícono abre esta pantalla, lista para agendar.",
+  },
+  "✓ Copied": { fr: "✓ Copié", es: "✓ Copiado" },
+  "Copy link": { fr: "Copier le lien", es: "Copiar enlace" },
+  "It's your private edit link: keep it to yourself. Anyone with it still needs the code we email you.": {
+    fr: "C'est votre lien de modification privé : gardez-le pour vous. Toute personne qui l'a aurait quand même besoin du code que nous vous envoyons par courriel.",
+    es: "Es tu enlace de edición privado: guárdalo para ti. Quien lo tenga igual necesita el código que te enviamos por correo.",
+  },
+  "For busy and mobile groomers.": { fr: "Pour les toiletteurs occupés et mobiles.", es: "Para estilistas ocupados y a domicilio." },
+  "Couldn't load your appointments.": { fr: "Impossible de charger vos rendez-vous.", es: "No se pudieron cargar tus citas." },
+  "Couldn't change the groomer.": { fr: "Impossible de changer le toiletteur.", es: "No se pudo cambiar el estilista." },
+  "Your groomer": { fr: "Votre toiletteur", es: "Tu estilista" },
+  Today: { fr: "Aujourd'hui", es: "Hoy" },
+  Tomorrow: { fr: "Demain", es: "Mañana" },
+
+  // Calendar
+  Previous: { fr: "Précédent", es: "Anterior" },
+  "· Faded: finished · Crossed out: no-show": { fr: "· Pâle : terminé · Barré : absent", es: "· Claro: terminada · Tachada: no llegó" },
+  "Owner:": { fr: "Propriétaire :", es: "Dueño:" },
+  "No-show": { fr: "Absent", es: "No llegó" },
+  Done: { fr: "Fait", es: "Hecha" },
+  Finished: { fr: "Terminé", es: "Terminada" },
+  Confirmed: { fr: "Confirmé", es: "Confirmada" },
+  "Open appointment": { fr: "Ouvrir le rendez-vous", es: "Abrir la cita" },
+  Client: { fr: "Client", es: "Cliente" },
+  more: { fr: "de plus", es: "más" },
+  "1 visit": { fr: "1 visite", es: "1 cita" },
+  "{n} visits": { fr: "{n} visites", es: "{n} citas" },
+  "Couldn't load your calendar.": { fr: "Impossible de charger votre calendrier.", es: "No se pudo cargar tu calendario." },
+
+  // Book client / change appointment
+  "Add the client's email or mobile number, or pick an existing client.": {
+    fr: "Ajoutez le courriel ou le cellulaire du client, ou choisissez un client existant.",
+    es: "Agrega el correo o el celular del cliente, o elige un cliente existente.",
+  },
+  "Book it anyway?": { fr: "Réserver quand même?", es: "¿Agendarla de todos modos?" },
+  "Saved. The client gets the new time by {how} in a moment.": {
+    fr: "Enregistré. Le client reçoit la nouvelle heure par {how} dans un instant.",
+    es: "Guardado. El cliente recibe el nuevo horario por {how} en un momento.",
+  },
+  and: { fr: "et", es: "y" },
+  email: { fr: "courriel", es: "correo" },
+  text: { fr: "texto", es: "SMS" },
+  "Saved. Reminders and everything scheduled moved with it.": {
+    fr: "Enregistré. Les rappels et tout ce qui était prévu ont suivi.",
+    es: "Guardado. Los recordatorios y todo lo programado se movieron también.",
+  },
+  "Booked. The client gets a confirmation by {how} in a moment.": {
+    fr: "Réservé. Le client reçoit une confirmation par {how} dans un instant.",
+    es: "Agendada. El cliente recibe una confirmación por {how} en un momento.",
+  },
+  "Booked.": { fr: "Réservé.", es: "Agendada." },
+  "Change appointment": { fr: "Modifier le rendez-vous", es: "Cambiar la cita" },
+  "New appointment": { fr: "Nouveau rendez-vous", es: "Nueva cita" },
+  "Reminders, the review message and everything else scheduled move with it.": {
+    fr: "Les rappels, le message d'avis et tout ce qui est prévu suivent.",
+    es: "Los recordatorios, el mensaje de reseña y todo lo programado se mueven también.",
+  },
+  "For a client who called, texted or walked in. It's confirmed right away.": {
+    fr: "Pour un client qui a appelé, texté ou est passé. C'est confirmé tout de suite.",
+    es: "Para un cliente que llamó, escribió o llegó en persona. Se confirma de inmediato.",
+  },
+  "Services (tap to add or remove; several can be booked together)": {
+    fr: "Services (touchez pour ajouter ou retirer; plusieurs peuvent être réservés ensemble)",
+    es: "Servicios (toca para agregar o quitar; se pueden agendar varios juntos)",
+  },
+  Date: { fr: "Date", es: "Fecha" },
+  Time: { fr: "Heure", es: "Hora" },
+  "Existing client": { fr: "Client existant", es: "Cliente existente" },
+  "Which pet is this appointment for?": { fr: "Pour quel animal est ce rendez-vous?", es: "¿Para qué mascota es esta cita?" },
+  "Client's name": { fr: "Nom du client", es: "Nombre del cliente" },
+  "Client's email": { fr: "Courriel du client", es: "Correo del cliente" },
+  "Client's mobile number": { fr: "Cellulaire du client", es: "Celular del cliente" },
+  "Mobile number": { fr: "Cellulaire", es: "Celular" },
+  "⚠️ Add an email or mobile number: without one, the client gets no confirmation or reminders, and this visit can't be linked to their profile.": {
+    fr: "⚠️ Ajoutez un courriel ou un cellulaire : sans ça, le client ne reçoit ni confirmation ni rappels, et cette visite ne peut pas être liée à sa fiche.",
+    es: "⚠️ Agrega un correo o un celular: sin eso, el cliente no recibe confirmación ni recordatorios, y esta cita no se puede ligar a su ficha.",
+  },
+  "Email or phone (or both). Same phone number as before = the same client and pet profiles.": {
+    fr: "Courriel ou téléphone (ou les deux). Même numéro qu'avant = même fiche client et animal.",
+    es: "Correo o teléfono (o ambos). Mismo número que antes = misma ficha de cliente y mascota.",
+  },
+  "Pet's name": { fr: "Nom de l'animal", es: "Nombre de la mascota" },
+  Pet: { fr: "Animal", es: "Mascota" },
+  Dog: { fr: "Chien", es: "Perro" },
+  Cat: { fr: "Chat", es: "Gato" },
+  Other: { fr: "Autre", es: "Otro" },
+  "Client's address (optional, for your route and drive time)": {
+    fr: "Adresse du client (facultatif, pour votre trajet et le temps de route)",
+    es: "Dirección del cliente (opcional, para tu ruta y tiempo de manejo)",
+  },
+  "Notes (only you see them; leave empty to keep them as they are)": {
+    fr: "Notes (vous seul les voyez; laissez vide pour les garder telles quelles)",
+    es: "Notas (solo tú las ves; déjalo vacío para mantenerlas como están)",
+  },
+  "Notes (only you see them)": { fr: "Notes (vous seul les voyez)", es: "Notas (solo tú las ves)" },
+  "Let the client know if the time changes": { fr: "Aviser le client si l'heure change", es: "Avisar al cliente si cambia el horario" },
+  "Send the client a confirmation": { fr: "Envoyer une confirmation au client", es: "Enviar una confirmación al cliente" },
+  "By email and text. Reminders follow automatically.": { fr: "Par courriel et texto. Les rappels suivent automatiquement.", es: "Por correo y SMS. Los recordatorios siguen solos." },
+  "By email. Reminders follow automatically.": { fr: "Par courriel. Les rappels suivent automatiquement.", es: "Por correo. Los recordatorios siguen solos." },
+  "By text. Reminders follow automatically.": { fr: "Par texto. Les rappels suivent automatiquement.", es: "Por SMS. Los recordatorios siguen solos." },
+  "Add an email (or a mobile number, with texts on) to send one. Without an email, only text reminders go out.": {
+    fr: "Ajoutez un courriel (ou un cellulaire, avec les textos activés) pour en envoyer une. Sans courriel, seuls les rappels par texto partent.",
+    es: "Agrega un correo (o un celular, con SMS activados) para enviarla. Sin correo, solo salen recordatorios por SMS.",
+  },
+  "Book appointment": { fr: "Réserver le rendez-vous", es: "Agendar cita" },
+  "Tap to remove": { fr: "Touchez pour retirer", es: "Toca para quitar" },
+  "Or type a custom service, e.g. Teeth cleaning": { fr: "Ou écrivez un service personnalisé, p. ex. Brossage des dents", es: "O escribe un servicio personalizado, p. ej. Limpieza dental" },
+  "How long it takes": { fr: "Durée", es: "Cuánto dura" },
+  "+ Add": { fr: "+ Ajouter", es: "+ Agregar" },
+  "Takes about": { fr: "Dure environ", es: "Dura aproximadamente" },
+  "custom services have no price on the invoice until you add one": {
+    fr: "les services personnalisés n'ont pas de prix sur la facture tant que vous n'en ajoutez pas",
+    es: "los servicios personalizados no tienen precio en el cobro hasta que agregues uno",
+  },
+  "Pick at least one service.": { fr: "Choisissez au moins un service.", es: "Elige al menos un servicio." },
+  "View profile": { fr: "Voir la fiche", es: "Ver ficha" },
+  Change: { fr: "Changer", es: "Cambiar" },
+  "Search 1 client by name, phone, email or pet (or fill in below for a new one)": {
+    fr: "Chercher parmi 1 client par nom, téléphone, courriel ou animal (ou remplissez ci-dessous pour un nouveau)",
+    es: "Busca entre 1 cliente por nombre, teléfono, correo o mascota (o llena abajo para uno nuevo)",
+  },
+  "Search {n} clients by name, phone, email or pet (or fill in below for a new one)": {
+    fr: "Chercher parmi {n} clients par nom, téléphone, courriel ou animal (ou remplissez ci-dessous pour un nouveau)",
+    es: "Busca entre {n} clientes por nombre, teléfono, correo o mascota (o llena abajo para uno nuevo)",
+  },
+  "Couldn't save the appointment.": { fr: "Impossible d'enregistrer le rendez-vous.", es: "No se pudo guardar la cita." },
+
+  // Subscription (BillingPanel)
+  "✓ Verified. Tap the button again to continue.": { fr: "✓ Vérifié. Touchez le bouton de nouveau pour continuer.", es: "✓ Verificado. Toca el botón otra vez para continuar." },
+  "Your 1 team seat will be removed: your groomers stay saved, but clients can only book you.": {
+    fr: "Votre siège d'équipe sera retiré : vos toiletteurs restent enregistrés, mais les clients pourront seulement réserver avec vous.",
+    es: "Se quitará tu lugar de equipo: tus estilistas quedan guardados, pero los clientes solo podrán agendar contigo.",
+  },
+  "Your {n} team seats will be removed: your groomers stay saved, but clients can only book you.": {
+    fr: "Vos {n} sièges d'équipe seront retirés : vos toiletteurs restent enregistrés, mais les clients pourront seulement réserver avec vous.",
+    es: "Se quitarán tus {n} lugares de equipo: tus estilistas quedan guardados, pero los clientes solo podrán agendar contigo.",
+  },
+  "Switch to {plan}? The difference is prorated on your next invoice.": {
+    fr: "Passer à {plan}? La différence est calculée au prorata sur votre prochaine facture.",
+    es: "¿Cambiar a {plan}? La diferencia se prorratea en tu próxima factura.",
+  },
+  "{plan} plan · payment failed": { fr: "Forfait {plan} · paiement refusé", es: "Plan {plan} · pago rechazado" },
+  "Stripe is retrying your card. Please update it in Manage subscription to keep your plan.": {
+    fr: "Stripe réessaie votre carte. Mettez-la à jour dans Gérer l'abonnement pour garder votre forfait.",
+    es: "Stripe está reintentando tu tarjeta. Actualízala en Administrar suscripción para conservar tu plan.",
+  },
+  "{plan} plan": { fr: "Forfait {plan}", es: "Plan {plan}" },
+  "Cancelled. Your plan stays on until {date}, then online booking pauses.": {
+    fr: "Annulé. Votre forfait reste actif jusqu'au {date}, puis la réservation en ligne s'arrête.",
+    es: "Cancelado. Tu plan sigue activo hasta el {date} y luego se pausan las reservas en línea.",
+  },
+  "Renews on {date}. Cancel anytime under Change or cancel.": {
+    fr: "Renouvellement le {date}. Annulez en tout temps dans Modifier ou annuler.",
+    es: "Se renueva el {date}. Cancela cuando quieras en Cambiar o cancelar.",
+  },
+  "Team: 1 groomer × {price}/month.": { fr: "Équipe : 1 toiletteur × {price}/mois.", es: "Equipo: 1 estilista × {price}/mes." },
+  "Team: {n} groomers × {price}/month.": { fr: "Équipe : {n} toiletteurs × {price}/mois.", es: "Equipo: {n} estilistas × {price}/mes." },
+  "Free trial · Pro Plus": { fr: "Essai gratuit · Pro Plus", es: "Prueba gratis · Pro Plus" },
+  "Free trial · Pro": { fr: "Essai gratuit · Pro", es: "Prueba gratis · Pro" },
+  "1 free groom left": { fr: "1 toilettage gratuit restant", es: "Te queda 1 servicio gratis" },
+  "{n} free grooms left": { fr: "{n} toilettages gratuits restants", es: "Te quedan {n} servicios gratis" },
+  "1 day left": { fr: "1 jour restant", es: "Queda 1 día" },
+  "{n} days left": { fr: "{n} jours restants", es: "Quedan {n} días" },
+  "{used} of {max} used.": { fr: "{used} sur {max} utilisés.", es: "{used} de {max} usados." },
+  "Your trial ends after your {max}th groom or on {date} (1 day left), whichever comes first. Choose a plan anytime to keep taking bookings after that.": {
+    fr: "Votre essai se termine après votre {max}e toilettage ou le {date} (1 jour restant), selon ce qui arrive en premier. Choisissez un forfait en tout temps pour continuer à recevoir des réservations ensuite.",
+    es: "Tu prueba termina después de tu servicio número {max} o el {date} (queda 1 día), lo que pase primero. Elige un plan cuando quieras para seguir recibiendo reservas después.",
+  },
+  "Your trial ends after your {max}th groom or on {date} ({n} days left), whichever comes first. Choose a plan anytime to keep taking bookings after that.": {
+    fr: "Votre essai se termine après votre {max}e toilettage ou le {date} ({n} jours restants), selon ce qui arrive en premier. Choisissez un forfait en tout temps pour continuer à recevoir des réservations ensuite.",
+    es: "Tu prueba termina después de tu servicio número {max} o el {date} (quedan {n} días), lo que pase primero. Elige un plan cuando quieras para seguir recibiendo reservas después.",
+  },
+  "You've used all {n} free bookings": { fr: "Vous avez utilisé vos {n} réservations gratuites", es: "Usaste tus {n} reservas gratis" },
+  "Your free period has ended": { fr: "Votre période gratuite est terminée", es: "Tu periodo gratis terminó" },
+  "Online booking is paused on your website (it's still online). Choose a plan to turn booking back on straight away. Your settings and clients are all kept.": {
+    fr: "La réservation en ligne est en pause sur votre site (il reste en ligne). Choisissez un forfait pour la réactiver tout de suite. Vos réglages et vos clients sont tous gardés.",
+    es: "Las reservas en línea están en pausa en tu sitio (sigue en línea). Elige un plan para reactivarlas de inmediato. Tu configuración y tus clientes se conservan.",
+  },
+  Subscription: { fr: "Abonnement", es: "Suscripción" },
+  "Changes to your subscription need a quick check, so no one else can cancel or change it with your edit link.": {
+    fr: "Les changements à votre abonnement demandent une vérification rapide, pour que personne d'autre ne puisse l'annuler ou le modifier avec votre lien de modification.",
+    es: "Los cambios a tu suscripción necesitan una verificación rápida, para que nadie más pueda cancelarla o cambiarla con tu enlace de edición.",
+  },
+  "Couldn't load billing.": { fr: "Impossible de charger la facturation.", es: "No se pudo cargar la facturación." },
+  "Couldn't open billing.": { fr: "Impossible d'ouvrir la facturation.", es: "No se pudo abrir la facturación." },
+  "Couldn't switch plans.": { fr: "Impossible de changer de forfait.", es: "No se pudo cambiar de plan." },
+  "Opening…": { fr: "Ouverture…", es: "Abriendo…" },
+  "Manage subscription": { fr: "Gérer l'abonnement", es: "Administrar suscripción" },
+  Plans: { fr: "Forfaits", es: "Planes" },
+  "Change or cancel": { fr: "Modifier ou annuler", es: "Cambiar o cancelar" },
+  "👥 Groomer seats": { fr: "👥 Sièges de toiletteurs", es: "👥 Lugares de estilistas" },
+  "You pay for **1** groomer seat × {price}/month": { fr: "Vous payez **1** siège de toiletteur × {price}/mois", es: "Pagas **1** lugar de estilista × {price}/mes" },
+  "You pay for **{n}** groomer seats × {price}/month": { fr: "Vous payez **{n}** sièges de toiletteurs × {price}/mois", es: "Pagas **{n}** lugares de estilistas × {price}/mes" },
+  month: { fr: "mois", es: "mes" },
+  "(groomers can reply to clients' texts)": { fr: "(les toiletteurs peuvent répondre aux textos des clients)", es: "(los estilistas pueden responder los SMS de los clientes)" },
+  "You're not counted. 1 groomer on your Team tab.": { fr: "Vous n'êtes pas compté. 1 toiletteur dans votre onglet Équipe.", es: "Tú no cuentas. 1 estilista en tu pestaña Equipo." },
+  "You're not counted. {n} groomers on your Team tab.": { fr: "Vous n'êtes pas compté. {n} toiletteurs dans votre onglet Équipe.", es: "Tú no cuentas. {n} estilistas en tu pestaña Equipo." },
+  "1 groomer has no seat yet, so clients can't book them. Add the seat on the Team tab.": {
+    fr: "1 toiletteur n'a pas encore de siège, donc les clients ne peuvent pas le réserver. Ajoutez le siège dans l'onglet Équipe.",
+    es: "1 estilista todavía no tiene lugar, así que los clientes no pueden agendarlo. Agrega el lugar en la pestaña Equipo.",
+  },
+  "{n} groomers have no seat yet, so clients can't book them. Add the seat on the Team tab.": {
+    fr: "{n} toiletteurs n'ont pas encore de siège, donc les clients ne peuvent pas les réserver. Ajoutez les sièges dans l'onglet Équipe.",
+    es: "{n} estilistas todavía no tienen lugar, así que los clientes no pueden agendarlos. Agrega los lugares en la pestaña Equipo.",
+  },
+  "1 seat is unused. Remove it on the Team tab to save ${amount}/month.": {
+    fr: "1 siège n'est pas utilisé. Retirez-le dans l'onglet Équipe pour économiser {amount} $/mois.",
+    es: "1 lugar no se usa. Quítalo en la pestaña Equipo para ahorrar ${amount}/mes.",
+  },
+  "{n} seats are unused. Remove them on the Team tab to save ${amount}/month.": {
+    fr: "{n} sièges ne sont pas utilisés. Retirez-les dans l'onglet Équipe pour économiser {amount} $/mois.",
+    es: "{n} lugares no se usan. Quítalos en la pestaña Equipo para ahorrar ${amount}/mes.",
+  },
+  "Up to {max} groomers are free during your free start ({n} added). After it, each groomer is {price}/month on Pro and Pro Plus, added to your plan when you choose it.": {
+    fr: "Jusqu'à {max} toiletteurs sont gratuits pendant votre départ gratuit ({n} ajoutés). Ensuite, chaque toiletteur coûte {price}/mois avec Pro et Pro Plus, ajouté à votre forfait quand vous le choisissez.",
+    es: "Hasta {max} estilistas son gratis durante tu inicio gratuito ({n} agregados). Después, cada estilista cuesta {price}/mes en Pro y Pro Plus, y se suma a tu plan cuando lo eliges.",
+  },
+  "Groomer seats come with Pro and Pro Plus ({price}/month each). Basic is just you.": {
+    fr: "Les sièges de toiletteurs viennent avec Pro et Pro Plus ({price}/mois chacun). Basic, c'est seulement vous.",
+    es: "Los lugares de estilistas vienen con Pro y Pro Plus ({price}/mes cada uno). Basic es solo para ti.",
+  },
+  "How it works: add a groomer on the Team tab, then tap \"Add seat\". Remove a groomer, then \"Remove unused seat\". Changes are prorated: you only pay, or get credited, for the rest of the month.": {
+    fr: "Comment ça marche : ajoutez un toiletteur dans l'onglet Équipe, puis touchez « Add seat ». Retirez un toiletteur, puis « Remove unused seat ». Les changements sont au prorata : vous payez, ou êtes crédité, seulement pour le reste du mois.",
+    es: "Cómo funciona: agrega un estilista en la pestaña Equipo y toca \"Add seat\". Quita un estilista y luego \"Remove unused seat\". Los cambios se prorratean: solo pagas, o se te acredita, el resto del mes.",
+  },
+  "Open Team tab": { fr: "Ouvrir l'onglet Équipe", es: "Abrir la pestaña Equipo" },
+  "Change your plan": { fr: "Changer de forfait", es: "Cambiar de plan" },
+  "You're on {plan}. Switching is prorated: you only pay the difference for the rest of the month.": {
+    fr: "Vous avez le forfait {plan}. Le changement est au prorata : vous payez seulement la différence pour le reste du mois.",
+    es: "Estás en {plan}. El cambio se prorratea: solo pagas la diferencia del resto del mes.",
+  },
+  "Switching…": { fr: "Changement…", es: "Cambiando…" },
+  "Switch to {plan} · {price}/mo": { fr: "Passer à {plan} · {price}/mois", es: "Cambiar a {plan} · {price}/mes" },
+  "Card and invoices": { fr: "Carte et factures", es: "Tarjeta y facturas" },
+  "Update your card, billing address or tax number, and download invoices (opens Stripe).": {
+    fr: "Mettez à jour votre carte, votre adresse de facturation ou votre numéro de taxe, et téléchargez vos factures (ouvre Stripe).",
+    es: "Actualiza tu tarjeta, dirección de facturación o RFC, y descarga facturas (abre Stripe).",
+  },
+  "Subscription cancelled": { fr: "Abonnement annulé", es: "Suscripción cancelada" },
+  "Cancel subscription": { fr: "Annuler l'abonnement", es: "Cancelar suscripción" },
+  "Your plan stays on until {date}, then online booking pauses. Changed your mind? You can keep it.": {
+    fr: "Votre forfait reste actif jusqu'au {date}, puis la réservation en ligne s'arrête. Vous avez changé d'idée? Vous pouvez le garder.",
+    es: "Tu plan sigue activo hasta el {date} y luego se pausan las reservas en línea. ¿Cambiaste de opinión? Puedes conservarlo.",
+  },
+  "Keep my subscription": { fr: "Garder mon abonnement", es: "Conservar mi suscripción" },
+  "Your plan stays on until the end of the month you paid for ({date}). After that your website stays online, online booking pauses, and your settings and clients are kept. You can come back anytime.": {
+    fr: "Votre forfait reste actif jusqu'à la fin du mois payé ({date}). Ensuite, votre site reste en ligne, la réservation en ligne s'arrête, et vos réglages et clients sont gardés. Vous pouvez revenir en tout temps.",
+    es: "Tu plan sigue activo hasta el final del mes que pagaste ({date}). Después tu sitio sigue en línea, las reservas en línea se pausan y tu configuración y clientes se conservan. Puedes volver cuando quieras.",
+  },
+  "No paid subscription yet": { fr: "Pas encore d'abonnement payé", es: "Todavía no tienes suscripción pagada" },
+  "You're on your free start, so there's nothing to cancel or pay. Choose a plan anytime to keep taking bookings after it ends.": {
+    fr: "Vous êtes dans votre départ gratuit : rien à annuler ni à payer. Choisissez un forfait en tout temps pour continuer à recevoir des réservations après.",
+    es: "Estás en tu inicio gratuito: no hay nada que cancelar ni pagar. Elige un plan cuando quieras para seguir recibiendo reservas después.",
+  },
+  "There's nothing to cancel. Choose a plan to turn online booking back on.": {
+    fr: "Il n'y a rien à annuler. Choisissez un forfait pour réactiver la réservation en ligne.",
+    es: "No hay nada que cancelar. Elige un plan para reactivar las reservas en línea.",
+  },
+  "See plans": { fr: "Voir les forfaits", es: "Ver planes" },
+  "Active until": { fr: "Actif jusqu'au", es: "Activo hasta el" },
+  "Available in Canada only": { fr: "Offert au Canada seulement", es: "Solo disponible en Canadá" },
+  "Current plan": { fr: "Forfait actuel", es: "Plan actual" },
+  "Switch to {plan}": { fr: "Passer à {plan}", es: "Cambiar a {plan}" },
+  "Choose {plan}": { fr: "Choisir {plan}", es: "Elegir {plan}" },
+  "Secure payment by Stripe. Prices in USD or CAD, plus applicable tax (GST/HST in Canada). Cancel anytime: your plan stays on until the end of the month you paid for.": {
+    fr: "Paiement sécurisé par Stripe. Prix en $ US ou $ CA, plus les taxes applicables (TPS/TVH au Canada). Annulez en tout temps : votre forfait reste actif jusqu'à la fin du mois payé.",
+    es: "Pago seguro con Stripe. Precios en USD, más impuestos aplicables. Cancela cuando quieras: tu plan sigue activo hasta el final del mes que pagaste.",
+  },
+
+  // Plan cards
+  "Most popular": { fr: "Le plus populaire", es: "El más popular" },
+  "Your plan": { fr: "Votre forfait", es: "Tu plan" },
+  "Canada only": { fr: "Canada seulement", es: "Solo Canadá" },
+  "/ month": { fr: "/ mois", es: "/ mes" },
+  "USD or CAD, plus applicable tax": { fr: "$ US ou $ CA, taxes en sus", es: "USD, más impuestos aplicables" },
+  "{n} texts / month · two-way": { fr: "{n} textos / mois · bidirectionnels", es: "{n} SMS / mes · de ida y vuelta" },
+  "For grooming businesses in Canada. Texts go to Canadian mobile numbers only. Not included in the {n} free grooms.": {
+    fr: "Pour les entreprises de toilettage au Canada. Les textos vont aux cellulaires canadiens seulement. Non inclus dans les {n} toilettages gratuits.",
+    es: "Para negocios de estética en Canadá. Los SMS solo van a celulares canadienses. No incluido en los {n} servicios gratis.",
+  },
+  "Everything in Basic, plus:": { fr: "Tout ce qu'il y a dans Basic, plus :", es: "Todo lo de Basic, más:" },
+  "Everything in Pro, plus:": { fr: "Tout ce qu'il y a dans Pro, plus :", es: "Todo lo de Pro, más:" },
+  "Tap ? to see what's inside each one.": { fr: "Touchez ? pour voir le contenu de chaque groupe.", es: "Toca ? para ver qué incluye cada uno." },
+  "For mobile groomers": { fr: "Pour les toiletteurs mobiles", es: "Para estilistas a domicilio" },
+  "Team: +{price}/month per groomer": { fr: "Équipe : +{price}/mois par toiletteur", es: "Equipo: +{price}/mes por estilista" },
+  "Each groomer has their own hours and calendar": { fr: "Chaque toiletteur a son horaire et son calendrier", es: "Cada estilista tiene su propio horario y calendario" },
+  "Clients choose a groomer, or “anyone available”": { fr: "Les clients choisissent un toiletteur, ou « le premier disponible »", es: "Los clientes eligen estilista, o \"cualquiera disponible\"" },
+  "Day view with a column per groomer": { fr: "Vue de la journée avec une colonne par toiletteur", es: "Vista del día con una columna por estilista" },
+  "Clients' text replies go to their groomer's phone": { fr: "Les réponses par texto des clients vont au téléphone de leur toiletteur", es: "Las respuestas por SMS de los clientes van al celular de su estilista" },
+  "Optional: groomers reply from their own phone, {reply}/month per groomer instead of {price}": {
+    fr: "En option : les toiletteurs répondent de leur téléphone, {reply}/mois par toiletteur au lieu de {price}",
+    es: "Opcional: los estilistas responden desde su celular, {reply}/mes por estilista en lugar de {price}",
+  },
+  "More texts each month for every groomer you add": { fr: "Plus de textos chaque mois pour chaque toiletteur ajouté", es: "Más SMS cada mes por cada estilista que agregues" },
+  "Working solo? You pay nothing extra. Up to {n} groomers free during the free start.": {
+    fr: "Vous travaillez seul? Rien de plus à payer. Jusqu'à {n} toiletteurs gratuits pendant le départ gratuit.",
+    es: "¿Trabajas solo? No pagas nada extra. Hasta {n} estilistas gratis durante el inicio gratuito.",
+  },
+  "Your first {n} grooms are free, with everything in Pro.": { fr: "Vos {n} premiers toilettages sont gratuits, avec tout ce qu'il y a dans Pro.", es: "Tus primeros {n} servicios son gratis, con todo lo de Pro." },
+  "Everything you need to take bookings online.": { fr: "Tout ce qu'il faut pour recevoir des réservations en ligne.", es: "Todo lo que necesitas para recibir reservas en línea." },
+  "Pro, plus reminder texts and two-way texting with clients.": {
+    fr: "Pro, plus des rappels par texto et des textos bidirectionnels avec vos clients.",
+    es: "Pro, más recordatorios por SMS y mensajes de ida y vuelta con tus clientes.",
+  },
+
+  // Plan banner
+  "Choose a plan": { fr: "Choisir un forfait", es: "Elegir un plan" },
+  "Fix billing": { fr: "Régler la facturation", es: "Arreglar el pago" },
+  "You've used all {max} free bookings, so online booking is paused. Your website is still online.": {
+    fr: "Vous avez utilisé vos {max} réservations gratuites : la réservation en ligne est en pause. Votre site reste en ligne.",
+    es: "Usaste tus {max} reservas gratis, así que las reservas en línea están en pausa. Tu sitio sigue en línea.",
+  },
+  "Your free period has ended, so online booking is paused. Your website is still online.": {
+    fr: "Votre période gratuite est terminée : la réservation en ligne est en pause. Votre site reste en ligne.",
+    es: "Tu periodo gratis terminó, así que las reservas en línea están en pausa. Tu sitio sigue en línea.",
+  },
+  "Free Pro: {used} of {max} free bookings used (up to 1 more day).": {
+    fr: "Pro gratuit : {used} réservations gratuites utilisées sur {max} (encore 1 jour au maximum).",
+    es: "Pro gratis: {used} de {max} reservas gratis usadas (hasta 1 día más).",
+  },
+  "Free Pro: {used} of {max} free bookings used (up to {days} more days).": {
+    fr: "Pro gratuit : {used} réservations gratuites utilisées sur {max} (encore {days} jours au maximum).",
+    es: "Pro gratis: {used} de {max} reservas gratis usadas (hasta {days} días más).",
+  },
+  "Free Pro: 1 day left.": { fr: "Pro gratuit : 1 jour restant.", es: "Pro gratis: queda 1 día." },
+  "Free Pro: {days} days left.": { fr: "Pro gratuit : {days} jours restants.", es: "Pro gratis: quedan {days} días." },
+  "Your last payment failed. Update your card to keep your plan.": {
+    fr: "Votre dernier paiement a été refusé. Mettez votre carte à jour pour garder votre forfait.",
+    es: "Tu último pago fue rechazado. Actualiza tu tarjeta para conservar tu plan.",
+  },
+  "Your plan is cancelled and ends at the end of this billing month.": {
+    fr: "Votre forfait est annulé et se termine à la fin de ce mois de facturation.",
+    es: "Tu plan está cancelado y termina al final de este mes de facturación.",
+  },
+
+  // Pro Plus request
+  "✓ Request sent. We'll switch on Pro Plus for you, usually within one business day, and email you when it's ready.": {
+    fr: "✓ Demande envoyée. Nous activerons Pro Plus pour vous, habituellement en un jour ouvrable, et vous écrirons quand ce sera prêt.",
+    es: "✓ Solicitud enviada. Activaremos Pro Plus por ti, normalmente en un día hábil, y te avisaremos por correo cuando esté listo.",
+  },
+  "Just me": { fr: "Juste moi", es: "Solo yo" },
+  "With groomers, {price}/month each: clients' replies are forwarded to the groomer's phone (they call or text back)": {
+    fr: "Avec toiletteurs, {price}/mois chacun : les réponses des clients sont transférées au téléphone du toiletteur (il rappelle ou répond par texto)",
+    es: "Con estilistas, {price}/mes cada uno: las respuestas de los clientes se reenvían al celular del estilista (llama o escribe de vuelta)",
+  },
+  "With groomers, {price}/month each: groomers reply right from their phone": {
+    fr: "Avec toiletteurs, {price}/mois chacun : les toiletteurs répondent directement de leur téléphone",
+    es: "Con estilistas, {price}/mes cada uno: los estilistas responden directo desde su celular",
+  },
+  "Sending…": { fr: "Envoi…", es: "Enviando…" },
+  "Activate Pro Plus": { fr: "Activer Pro Plus", es: "Activar Pro Plus" },
+  "Couldn't send your request.": { fr: "Impossible d'envoyer votre demande.", es: "No se pudo enviar tu solicitud." },
+
+  // Emailed code (OwnerVerify)
+  "Client details are private": { fr: "Les renseignements des clients sont privés", es: "Los datos de los clientes son privados" },
+  "To keep your clients' information safe, confirm it's you.": {
+    fr: "Pour protéger les renseignements de vos clients, confirmez que c'est vous.",
+    es: "Para proteger la información de tus clientes, confirma que eres tú.",
+  },
+  "We'll email a 6-digit code to **{email}**. This device then stays verified for 30 days.": {
+    fr: "Nous enverrons un code à 6 chiffres à **{email}**. Cet appareil reste ensuite vérifié pendant 30 jours.",
+    es: "Enviaremos un código de 6 dígitos a **{email}**. Después, este dispositivo queda verificado por 30 días.",
+  },
+  "your business email": { fr: "votre courriel d'entreprise", es: "el correo de tu negocio" },
+  "Email me a code": { fr: "M'envoyer un code", es: "Enviarme un código" },
+  "6-digit code": { fr: "Code à 6 chiffres", es: "Código de 6 dígitos" },
+  Verify: { fr: "Vérifier", es: "Verificar" },
+  "Send a new code": { fr: "Envoyer un nouveau code", es: "Enviar un código nuevo" },
+  "Can't get the email? Check Spam, or contact support@simplebookme.com.": {
+    fr: "Vous ne recevez pas le courriel? Vérifiez vos indésirables, ou écrivez à support@simplebookme.com.",
+    es: "¿No te llega el correo? Revisa Spam o escribe a support@simplebookme.com.",
+  },
+  "Could not send the code.": { fr: "Impossible d'envoyer le code.", es: "No se pudo enviar el código." },
+  "Could not verify.": { fr: "Impossible de vérifier.", es: "No se pudo verificar." },
+  "Something went wrong.": { fr: "Une erreur s'est produite.", es: "Algo salió mal." },
+
+  // Text buttons (the messages themselves stay in the clients' language)
+  Text: { fr: "Texto", es: "SMS" },
+  "🚐 On my way": { fr: "🚐 En route", es: "🚐 Voy en camino" },
+  "⏱ Running late": { fr: "⏱ En retard", es: "⏱ Voy tarde" },
+  "📅 Reminder": { fr: "📅 Rappel", es: "📅 Recordatorio" },
+  "✅ All done": { fr: "✅ Terminé", es: "✅ Listo" },
+  "✏️ Write my own": { fr: "✏️ Écrire le mien", es: "✏️ Escribir el mío" },
+  "Opens WhatsApp with the message ready to edit and send.": {
+    fr: "Ouvre WhatsApp avec le message prêt à modifier et à envoyer.",
+    es: "Abre WhatsApp con el mensaje listo para editar y enviar.",
+  },
+  "Opens your phone's messages with the text ready to edit and send, from your own number.": {
+    fr: "Ouvre les messages de votre téléphone avec le texto prêt à modifier et à envoyer, de votre propre numéro.",
+    es: "Abre los mensajes de tu celular con el SMS listo para editar y enviar, desde tu propio número.",
+  },
+
+  // Payment
+  "✓ Pay link emailed for {amount}.": { fr: "✓ Lien de paiement envoyé pour {amount}.", es: "✓ Enlace de pago enviado por {amount}." },
+  "Charge the {amount} no-show fee to the client's saved card?": {
+    fr: "Facturer les frais d'absence de {amount} sur la carte enregistrée du client?",
+    es: "¿Cobrar el cargo por no llegar de {amount} a la tarjeta guardada del cliente?",
+  },
+  "✓ Charged {amount} to {card}.": { fr: "✓ {amount} facturés sur {card}.", es: "✓ Se cobraron {amount} a {card}." },
+  "💳 Payment": { fr: "💳 Paiement", es: "💳 Pago" },
+  "No-show fee": { fr: "Frais d'absence", es: "Cargo por no llegar" },
+  Paid: { fr: "Payé", es: "Pagado" },
+  "(incl. {amount} tip)": { fr: "(dont {amount} de pourboire)", es: "(incl. {amount} de propina)" },
+  "🧾 Review & send invoice (add or remove items)": { fr: "🧾 Vérifier et envoyer la facture (ajouter ou retirer des articles)", es: "🧾 Revisar y enviar el cobro (agregar o quitar artículos)" },
+  "Connect Stripe under Pet grooming tools → Card payments for card payments and tips, or send an invoice with your own payment link.": {
+    fr: "Connectez Stripe dans Réservations et paiements → paiements par carte pour les paiements par carte et les pourboires, ou envoyez une facture avec votre propre lien de paiement.",
+    es: "Conecta Stripe en Reservas y pagos → pagos con tarjeta para cobrar con tarjeta y propinas, o envía un cobro con tu propio enlace de pago.",
+  },
+  Amount: { fr: "Montant", es: "Monto" },
+  "Email pay link": { fr: "Envoyer le lien de paiement", es: "Enviar enlace de pago" },
+  "Show QR code": { fr: "Afficher le code QR", es: "Mostrar código QR" },
+  "Charge {amount} no-show fee": { fr: "Facturer les frais d'absence de {amount}", es: "Cobrar el cargo por no llegar de {amount}" },
+  "Set a no-show fee in Card payments to charge it.": {
+    fr: "Fixez des frais d'absence dans les paiements par carte pour pouvoir les facturer.",
+    es: "Define un cargo por no llegar en pagos con tarjeta para poder cobrarlo.",
+  },
+  "This client hasn't saved a card.": { fr: "Ce client n'a pas enregistré de carte.", es: "Este cliente no guardó una tarjeta." },
+  "Payment QR code": { fr: "Code QR de paiement", es: "Código QR de pago" },
+  "The client scans this with their phone camera to pay and tip.": {
+    fr: "Le client le balaie avec l'appareil photo de son téléphone pour payer et laisser un pourboire.",
+    es: "El cliente lo escanea con la cámara de su celular para pagar y dejar propina.",
+  },
+
+  // Repeat
+  "Repeats every {n} weeks. Booked {dates}.": { fr: "Se répète aux {n} semaines. Réservé : {dates}.", es: "Se repite cada {n} semanas. Agendadas: {dates}." },
+  "Repeats every {n} weeks. Booked nothing yet (next visits are booked as they come within 2 months).": {
+    fr: "Se répète aux {n} semaines. Rien de réservé pour l'instant (les prochaines visites se réservent quand elles arrivent à moins de 2 mois).",
+    es: "Se repite cada {n} semanas. Nada agendado todavía (las siguientes citas se agendan cuando faltan menos de 2 meses).",
+  },
+  "Skipped {dates}: time already taken.": { fr: "Sauté : {dates} (heure déjà prise).", es: "Se saltó {dates}: horario ya ocupado." },
+  "The client was emailed the dates.": { fr: "Le client a reçu les dates par courriel.", es: "Al cliente le llegaron las fechas por correo." },
+  "Stop repeating and cancel the future visits in this series? Clients are not emailed automatically.": {
+    fr: "Arrêter la répétition et annuler les visites à venir de cette série? Les clients ne sont pas avisés automatiquement.",
+    es: "¿Dejar de repetir y cancelar las próximas citas de esta serie? A los clientes no se les avisa automáticamente.",
+  },
+  "Stopped repeating. Booked visits are kept.": { fr: "Répétition arrêtée. Les visites réservées sont gardées.", es: "Se dejó de repetir. Las citas agendadas se mantienen." },
+  "Stopped. 1 future visit cancelled.": { fr: "Arrêté. 1 visite à venir annulée.", es: "Detenido. 1 cita futura cancelada." },
+  "Stopped. {n} future visits cancelled.": { fr: "Arrêté. {n} visites à venir annulées.", es: "Detenido. {n} citas futuras canceladas." },
+  "🔁 Repeats every {n} weeks": { fr: "🔁 Se répète aux {n} semaines", es: "🔁 Se repite cada {n} semanas" },
+  "🔁 Repeats": { fr: "🔁 Se répète", es: "🔁 Se repite" },
+  "Stop repeating": { fr: "Arrêter la répétition", es: "Dejar de repetir" },
+  "Stop & cancel future visits": { fr: "Arrêter et annuler les visites à venir", es: "Dejar de repetir y cancelar las próximas" },
+  "🔁 Repeat this appointment": { fr: "🔁 Répéter ce rendez-vous", es: "🔁 Repetir esta cita" },
+  "Repeat every": { fr: "Répéter aux", es: "Repetir cada" },
+  "same day and time": { fr: "même jour et même heure", es: "mismo día y hora" },
+  "Booking…": { fr: "Réservation…", es: "Agendando…" },
+  Start: { fr: "Commencer", es: "Empezar" },
+
+  // On my way / late
+  "Sent: on the way, arriving around {time}.": { fr: "Envoyé : en route, arrivée vers {time}.", es: "Enviado: en camino, llegando a las {time}." },
+  "Sent: on the way.": { fr: "Envoyé : en route.", es: "Enviado: en camino." },
+  "Sent: running about {n} min late.": { fr: "Envoyé : environ {n} min de retard.", es: "Enviado: unos {n} min tarde." },
+  "Arriving in about": { fr: "Arrivée dans environ", es: "Llego en unos" },
+  Minutes: { fr: "Minutes", es: "Minutos" },
+  late: { fr: "de retard", es: "tarde" },
+  "Email client": { fr: "Écrire au client", es: "Avisar al cliente" },
+  "Couldn't send.": { fr: "Impossible d'envoyer.", es: "No se pudo enviar." },
+
+  // Cancel appointment
+  "The client asked to cancel": { fr: "Le client a demandé d'annuler", es: "El cliente pidió cancelar" },
+  "Approve cancellation": { fr: "Approuver l'annulation", es: "Aprobar la cancelación" },
+  "Cancel appointment": { fr: "Annuler le rendez-vous", es: "Cancelar la cita" },
+  "Cancel {what}?": { fr: "Annuler {what}?", es: "¿Cancelar {what}?" },
+  "The time opens up on your booking page and the client's reminders stop. This can't be undone.": {
+    fr: "L'heure se libère sur votre page de réservation et les rappels du client s'arrêtent. C'est irréversible.",
+    es: "El horario se libera en tu página de reservas y se detienen los recordatorios del cliente. No se puede deshacer.",
+  },
+  "Email the client that it's cancelled": { fr: "Aviser le client par courriel que c'est annulé", es: "Avisar al cliente por correo que se canceló" },
+  "Optional message, e.g. Sorry, the van is in the shop that day.": {
+    fr: "Message facultatif, p. ex. Désolé, la camionnette est au garage ce jour-là.",
+    es: "Mensaje opcional, p. ej. Lo siento, la camioneta está en el taller ese día.",
+  },
+  "Cancelling…": { fr: "Annulation…", es: "Cancelando…" },
+  "Keep it": { fr: "Le garder", es: "Mantenerla" },
+  "Couldn't cancel it. Please try again.": { fr: "Impossible de l'annuler. Veuillez réessayer.", es: "No se pudo cancelar. Inténtalo de nuevo." },
+
+  // Waitlist, badges
+  Waitlist: { fr: "Liste d'attente", es: "Lista de espera" },
+  "When you cancel an appointment, the first people waiting for that day get an email with a link to book it.": {
+    fr: "Quand vous annulez un rendez-vous, les premières personnes en attente pour cette journée reçoivent un courriel avec un lien pour le réserver.",
+    es: "Cuando cancelas una cita, las primeras personas en espera para ese día reciben un correo con un enlace para agendarla.",
+  },
+  "Nobody is waiting. Clients see “Join the waitlist” on your booking page.": {
+    fr: "Personne n'attend. Vos clients voient « S'inscrire sur la liste d'attente » sur votre page de réservation.",
+    es: "Nadie está esperando. Tus clientes ven \"Unirme a la lista de espera\" en tu página de reservas.",
+  },
+  "Any service": { fr: "N'importe quel service", es: "Cualquier servicio" },
+  emailed: { fr: "avisé", es: "avisado" },
+  "Couldn't load the waitlist.": { fr: "Impossible de charger la liste d'attente.", es: "No se pudo cargar la lista de espera." },
+  usually: { fr: "habituellement", es: "normalmente" },
+  "🩺 Health issues": { fr: "🩺 Problèmes de santé", es: "🩺 Problemas de salud" },
+  "Easy groom": { fr: "Toilettage facile", es: "Servicio fácil" },
+  "Medium groom": { fr: "Toilettage moyen", es: "Servicio medio" },
+  "Hard groom": { fr: "Toilettage difficile", es: "Servicio difícil" },
+  "Bring:": { fr: "Apporter :", es: "Llevar:" },
+};

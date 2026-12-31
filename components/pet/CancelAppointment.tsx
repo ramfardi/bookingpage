@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useState } from "react";
 
@@ -25,6 +26,7 @@ export default function CancelAppointment({
   cancelRequest?: { note: string | null } | null;
   onCancelled: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [notify, setNotify] = useState(true);
   const [message, setMessage] = useState("");
@@ -53,45 +55,45 @@ export default function CancelAppointment({
     <div className="mt-3">
       {cancelRequest && !open && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-semibold">The client asked to cancel</p>
+          <p className="font-semibold">{t("The client asked to cancel")}</p>
           {cancelRequest.note && <p className="mt-0.5">“{cancelRequest.note}”</p>}
           <button
             type="button"
             onClick={() => setOpen(true)}
             className="mt-2 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700"
           >
-            Approve cancellation
+            {t("Approve cancellation")}
           </button>
         </div>
       )}
 
       {!cancelRequest && !open && (
         <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold text-red-600 hover:underline">
-          Cancel appointment
+          {t("Cancel appointment")}
         </button>
       )}
 
       {open && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
-          <p className="font-semibold text-gray-900">Cancel {what}?</p>
+          <p className="font-semibold text-gray-900">{t("Cancel {what}?", { what })}</p>
           <p className="mt-0.5 text-gray-600">
-            The time opens up on your booking page and the client&apos;s reminders stop. This can&apos;t be undone.
+            {t("The time opens up on your booking page and the client's reminders stop. This can't be undone.")}
           </p>
           <label className="mt-2 flex items-center gap-2 text-gray-800">
             <input type="checkbox" className="h-4 w-4" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-            Email the client that it&apos;s cancelled
+            {t("Email the client that it's cancelled")}
           </label>
           {notify && (
             <textarea
               className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               rows={2}
               maxLength={1000}
-              placeholder="Optional message, e.g. Sorry, the van is in the shop that day."
+              placeholder={t("Optional message, e.g. Sorry, the van is in the shop that day.")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
           )}
-          {error && <p className="mt-2 text-red-700">{error}</p>}
+          {error && <p className="mt-2 text-red-700">{t(error)}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
@@ -99,7 +101,7 @@ export default function CancelAppointment({
               onClick={cancel}
               className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
-              {busy ? "Cancelling…" : "Cancel appointment"}
+              {busy ? t("Cancelling…") : t("Cancel appointment")}
             </button>
             <button
               type="button"
@@ -107,7 +109,7 @@ export default function CancelAppointment({
               onClick={() => setOpen(false)}
               className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 font-semibold text-gray-700 hover:bg-gray-50"
             >
-              Keep it
+              {t("Keep it")}
             </button>
           </div>
         </div>

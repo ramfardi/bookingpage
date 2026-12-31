@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerHour, ownerLocale, ownerText, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -18,6 +20,9 @@ export type CalendarMode = "day" | "week" | "month";
 
 const HOUR_PX = 48;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/* The groomer's language for the date and time helpers below (set by the component on each render). */
+let LANG: OwnerLanguage = "en";
+
 
 /* Plain dates (YYYY-MM-DD) as UTC noon, so no time zone can shift the day. */
 const parse = (d: string) => new Date(`${d}T12:00:00Z`);
@@ -35,19 +40,13 @@ const addMonths = (d: string, n: number) => {
   return fmt(x);
 };
 const lastOfMonth = (d: string) => addDays(addMonths(d, 1), -1);
-const label = (d: string, opts: Intl.DateTimeFormatOptions) => parse(d).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+const label = (d: string, opts: Intl.DateTimeFormatOptions) => parse(d).toLocaleDateString(ownerLocale(LANG), { ...opts, timeZone: "UTC" });
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const time12 = (t: string) => {
-  const h = Number(t.slice(0, 2));
-  return `${((h + 11) % 12) + 1}:${t.slice(3, 5)} ${h >= 12 ? "PM" : "AM"}`;
-};
+const time12 = (t: string) => ownerTime(t, LANG);
 /* "1:30p": month cells are narrow. */
-const short12 = (t: string) => {
-  const h = Number(t.slice(0, 2));
-  return `${((h + 11) % 12) + 1}${t.slice(3, 5) === "00" ? "" : ":" + t.slice(3, 5)}${h >= 12 ? "p" : "a"}`;
-};
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 >= 12 ? "PM" : "AM"}`;
-const who = (v: CalendarVisit) => v.petName || v.clientName || shownEmail(v.clientEmail) || "Client";
+const short12 = (t: string) => ownerTime(t, LANG, true);
+const hourLabel = (h: number) => ownerHour(h, LANG);
+const who = (v: CalendarVisit) => v.petName || v.clientName || shownEmail(v.clientEmail) || ownerText(LANG, "Client");
 
 function rangeFor(mode: CalendarMode, anchor: string) {
   if (mode === "day") return { from: anchor, to: anchor };
@@ -109,6 +108,8 @@ export default function CalendarView({
   onOpenInList: (eventUID: string) => void; // an upcoming visit: show its card
   onOpenClient?: (email: string) => void;
 }) {
+  const t = useT();
+  LANG = useOwnerLanguage();
   const [anchor, setAnchor] = useState(today);
   const [cache, setCache] = useState<Record<string, CalendarRange>>({});
   const [error, setError] = useState("");
@@ -182,7 +183,7 @@ export default function CalendarView({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-lg border bg-white text-sm">
-          <button type="button" onClick={() => step(-1)} aria-label="Previous" className="px-3 py-1.5 hover:bg-gray-50">
+          <button type="button" onClick={() => step(-1)} aria-label={t("Previous")} className="px-3 py-1.5 hover:bg-gray-50">
             ‹
           </button>
           <button
@@ -193,17 +194,17 @@ export default function CalendarView({
             }}
             className="border-x px-3 py-1.5 font-medium hover:bg-gray-50"
           >
-            Today
+            {t("Today")}
           </button>
-          <button type="button" onClick={() => step(1)} aria-label="Next" className="px-3 py-1.5 hover:bg-gray-50">
+          <button type="button" onClick={() => step(1)} aria-label={t("Next")} className="px-3 py-1.5 hover:bg-gray-50">
             ›
           </button>
         </div>
         <h3 className="text-base font-semibold text-gray-900">{title}</h3>
-        {loading && <span className="text-xs text-gray-500">Loading…</span>}
+        {loading && <span className="text-xs text-gray-500">{t("Loading…")}</span>}
       </div>
 
-      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
       {mode === "day" && (
         <TeamDayView
@@ -242,7 +243,7 @@ export default function CalendarView({
               {g.name}
             </span>
           ))}
-          <span className="text-gray-400">· Faded: finished · Crossed out: no-show</span>
+          <span className="text-gray-400">{t("· Faded: finished · Crossed out: no-show")}</span>
         </div>
       )}
 
@@ -256,7 +257,7 @@ export default function CalendarView({
               <p className="text-gray-600">
                 {label(selected.date, { weekday: "long", month: "long", day: "numeric" })}, {time12(selected.time)} – {time12(selected.endTime)}
               </p>
-              {selected.clientName && selected.petName && <p className="text-gray-600">Owner: {selected.clientName}</p>}
+              {selected.clientName && selected.petName && <p className="text-gray-600">{t("Owner:")} {selected.clientName}</p>}
               {team && (
                 <p className="mt-1 inline-flex items-center gap-1.5 text-gray-700">
                   <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorOf(selected.staffId) }} />
@@ -264,22 +265,22 @@ export default function CalendarView({
                 </p>
               )}
               <p className="mt-1 text-xs font-medium text-gray-500">
-                {selected.status === "no_show" ? "No-show" : selected.status === "done" ? "Done" : selected.past ? "Finished" : "Confirmed"}
+                {t(selected.status === "no_show" ? "No-show" : selected.status === "done" ? "Done" : selected.past ? "Finished" : "Confirmed")}
               </p>
             </div>
-            <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="text-gray-400 hover:text-gray-700">
+            <button type="button" onClick={() => setSelected(null)} aria-label={t("Close")} className="text-gray-400 hover:text-gray-700">
               ✕
             </button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {!selected.past && selected.status === "confirmed" && (
               <button type="button" onClick={() => onOpenInList(selected.eventUID)} className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white">
-                Open appointment
+                {t("Open appointment")}
               </button>
             )}
             {onOpenClient && selected.clientEmail && (
               <button type="button" onClick={() => onOpenClient(selected.clientEmail)} className="rounded-lg border px-3 py-1.5 font-semibold">
-                Client profile
+                {t("Client profile")}
               </button>
             )}
           </div>
@@ -403,7 +404,7 @@ function Month({
       <div className="grid grid-cols-7 border-b bg-gray-50 text-center text-xs font-medium text-gray-500">
         {WEEKDAYS.map((w) => (
           <div key={w} className="py-1.5">
-            {w}
+            {ownerText(LANG, w)}
           </div>
         ))}
       </div>
@@ -418,7 +419,7 @@ function Month({
               type="button"
               onClick={() => onDay(d)}
               className={`min-h-[88px] border-b border-r p-1 text-left align-top hover:bg-gray-50 [&:nth-child(7n)]:border-r-0 ${inMonth ? "" : "bg-gray-50/70 text-gray-400"}`}
-              aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}: ${mine.length} visit${mine.length === 1 ? "" : "s"}`}
+              aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}: ${ownerText(LANG, mine.length === 1 ? "1 visit" : "{n} visits", { n: mine.length })}`}
             >
               <span
                 className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
@@ -436,7 +437,7 @@ function Month({
                     </span>
                   </span>
                 ))}
-                {mine.length > SHOW && <span className="block text-[11px] font-medium text-teal-700">+{mine.length - SHOW} more</span>}
+                {mine.length > SHOW && <span className="block text-[11px] font-medium text-teal-700">+{mine.length - SHOW} {ownerText(LANG, "more")}</span>}
               </span>
             </button>
           );

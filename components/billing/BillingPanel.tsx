@@ -1,4 +1,7 @@
 "use client";
+import { rich, useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerLocale, type OwnerLanguage } from "@/app/lib/i18n/owner";
+import type { MarketingSite } from "@/app/lib/marketing/types";
 
 import ProPlusRequestButton from "./ProPlusRequestButton";
 import OwnerVerify from "@/components/pet/OwnerVerify";
@@ -20,9 +23,11 @@ import { STAFF_PRICE, STAFF_REPLY_PRICE, TRIAL_STAFF_SEATS, staffOffered, staffP
 const secondary =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50";
 
+/* The groomer's language for longDate (set by BillingPanel on each render). */
+let LANG: OwnerLanguage = "en";
 function longDate(iso: string | null) {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString(ownerLocale(LANG), { month: "long", day: "numeric", year: "numeric" });
 }
 
 export default function BillingPanel({
@@ -42,6 +47,16 @@ export default function BillingPanel({
   groomerReplies?: boolean; // Pro Plus seats at $8 (groomers can reply) instead of $5
   onOpenTeam?: () => void; // close and open the Team tab (seats are changed there)
 }) {
+  const t = useT();
+  const lang = useOwnerLanguage();
+  LANG = lang;
+  // French / Spanish: the plan cards use the translated marketing site's feature texts (loaded only then).
+  const [local, setLocal] = useState<MarketingSite | null>(null);
+  useEffect(() => {
+    if (lang === "fr") import("@/app/lib/marketing/frCA").then((x) => setLocal(x.frCA));
+    else if (lang === "es") import("@/app/lib/marketing/esMX").then((x) => setLocal(x.esMX));
+    else setLocal(null);
+  }, [lang]);
   const [ent, setEnt] = useState<Entitlements | null>(null);
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
@@ -94,7 +109,7 @@ export default function BillingPanel({
       if (json?.code === "OWNER_VERIFICATION_REQUIRED") {
         tab?.close();
         // Opening Stripe needs a tap (pop-up blockers): ask for one more tap after verifying.
-        setVerifyRetry(() => () => setNotice("✓ Verified. Tap the button again to continue."));
+        setVerifyRetry(() => () => setNotice(t("✓ Verified. Tap the button again to continue.")));
         return;
       }
       if (!res.ok || !json?.url) throw new Error(json?.error || "Couldn't open billing.");
@@ -113,9 +128,9 @@ export default function BillingPanel({
     const seats = ent?.staffSeats ?? 0;
     const note =
       plan === "basic" && seats > 0
-        ? ` Your ${seats} team seat${seats === 1 ? "" : "s"} will be removed: your groomers stay saved, but clients can only book you.`
+        ? " " + t(seats === 1 ? "Your 1 team seat will be removed: your groomers stay saved, but clients can only book you." : "Your {n} team seats will be removed: your groomers stay saved, but clients can only book you.", { n: seats })
         : "";
-    if (!confirmed && !window.confirm(`Switch to ${PET_PLANS[plan].name}? The difference is prorated on your next invoice.${note}`)) return;
+    if (!confirmed && !window.confirm(t("Switch to {plan}? The difference is prorated on your next invoice.", { plan: PET_PLANS[plan].name }) + note)) return;
     setSwitching(plan);
     setError("");
     try {
@@ -151,18 +166,18 @@ export default function BillingPanel({
   if (ent) {
     if (subscribed && ent.status === "past_due") {
       status = {
-        title: `${PET_PLANS[ent.plan ?? "basic"].name} plan · payment failed`,
-        body: "Stripe is retrying your card. Please update it in Manage subscription to keep your plan.",
+        title: t("{plan} plan · payment failed", { plan: PET_PLANS[ent.plan ?? "basic"].name }),
+        body: t("Stripe is retrying your card. Please update it in Manage subscription to keep your plan."),
         tone: "border-amber-300 bg-amber-50 text-amber-900",
       };
     } else if (subscribed) {
       status = {
-        title: `${PET_PLANS[ent.plan ?? "basic"].name} plan`,
+        title: t("{plan} plan", { plan: PET_PLANS[ent.plan ?? "basic"].name }),
         body: ent.cancelAtPeriodEnd
-          ? `Cancelled. Your plan stays on until ${longDate(ent.currentPeriodEnd)}, then online booking pauses.`
-          : `Renews on ${longDate(ent.currentPeriodEnd)}. Cancel anytime under Change or cancel.` +
+          ? t("Cancelled. Your plan stays on until {date}, then online booking pauses.", { date: longDate(ent.currentPeriodEnd) })
+          : t("Renews on {date}. Cancel anytime under Change or cancel.", { date: longDate(ent.currentPeriodEnd) }) +
             (staffOffered() && ent.staffSeats > 0
-              ? ` Team: ${ent.staffSeats} groomer${ent.staffSeats === 1 ? "" : "s"} × ${seatText}/month.`
+              ? " " + t(ent.staffSeats === 1 ? "Team: 1 groomer × {price}/month." : "Team: {n} groomers × {price}/month.", { n: ent.staffSeats, price: seatText })
               : ""),
         tone: ent.cancelAtPeriodEnd ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
       };
@@ -170,32 +185,30 @@ export default function BillingPanel({
       const left = ent.freeBookingsLeft;
       const days = ent.trialDaysLeft ?? 0;
       status = {
-        badge: ent.proPlusUntil ? "Free trial · Pro Plus" : "Free trial · Pro",
+        badge: ent.proPlusUntil ? t("Free trial · Pro Plus") : t("Free trial · Pro"),
         title:
           left !== null
-            ? `${left} free groom${left === 1 ? "" : "s"} left`
-            : `${days} day${days === 1 ? "" : "s"} left`,
+            ? t(left === 1 ? "1 free groom left" : "{n} free grooms left", { n: left }) : t(days === 1 ? "1 day left" : "{n} days left", { n: days }),
         body:
-          (left !== null ? `${ent.freeBookingsUsed ?? 0} of ${FREE_BOOKINGS} used. ` : "") +
-          `Your trial ends after your ${FREE_BOOKINGS}th groom or on ${longDate(ent.trialEndsAt)} (${days} day${days === 1 ? "" : "s"} left), whichever comes first. Choose a plan anytime to keep taking bookings after that.`,
+          (left !== null ? t("{used} of {max} used.", { used: ent.freeBookingsUsed ?? 0, max: FREE_BOOKINGS }) + " " : "") + t(days === 1 ? "Your trial ends after your {max}th groom or on {date} (1 day left), whichever comes first. Choose a plan anytime to keep taking bookings after that." : "Your trial ends after your {max}th groom or on {date} ({n} days left), whichever comes first. Choose a plan anytime to keep taking bookings after that.", { max: FREE_BOOKINGS, date: longDate(ent.trialEndsAt), n: days }),
         progress: left !== null ? Math.min(1, (ent.freeBookingsUsed ?? 0) / FREE_BOOKINGS) : undefined,
         tone: "border-teal-300 bg-teal-50 text-teal-900",
       };
     } else {
       status = {
-        title: ent.trialEndedBy === "bookings" ? `You've used all ${FREE_BOOKINGS} free bookings` : "Your free period has ended",
-        body: "Online booking is paused on your website (it's still online). Choose a plan to turn booking back on straight away. Your settings and clients are all kept.",
+        title: ent.trialEndedBy === "bookings" ? t("You've used all {n} free bookings", { n: FREE_BOOKINGS }) : t("Your free period has ended"),
+        body: t("Online booking is paused on your website (it's still online). Choose a plan to turn booking back on straight away. Your settings and clients are all kept."),
         tone: "border-red-300 bg-red-50 text-red-900",
       };
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Subscription">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Subscription")}>
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">Subscription</h2>
+        <h2 className="text-lg font-semibold">{t("Subscription")}</h2>
         <button type="button" onClick={onClose} className={secondary}>
-          Close
+          {t("Close")}
         </button>
       </header>
 
@@ -204,8 +217,8 @@ export default function BillingPanel({
           <div className="w-full max-w-md">
             <OwnerVerify
               siteId={siteId}
-              title="Confirm it's you"
-              reason="Changes to your subscription need a quick check, so no one else can cancel or change it with your edit link."
+              title={t("Confirm it's you")}
+              reason={t("Changes to your subscription need a quick check, so no one else can cancel or change it with your edit link.")}
               onVerified={() => {
                 const retry = verifyRetry;
                 setVerifyRetry(null);
@@ -213,7 +226,7 @@ export default function BillingPanel({
               }}
             />
             <button type="button" onClick={() => setVerifyRetry(null)} className="mx-auto mt-3 block rounded-lg bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700">
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </div>
@@ -221,9 +234,9 @@ export default function BillingPanel({
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-6 p-5">
-          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
           {notice && <p className="rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{notice}</p>}
-          {!ent && !error && <p className="text-sm text-gray-500">Loading…</p>}
+          {!ent && !error && <p className="text-sm text-gray-500">{t("Loading…")}</p>}
 
           {status && (
             <div className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${status.tone}`}>
@@ -248,7 +261,7 @@ export default function BillingPanel({
                   disabled={opening}
                   className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                 >
-                  {opening ? "Opening…" : "Manage subscription"}
+                  {opening ? t("Opening…") : t("Manage subscription")}
                 </button>
               )}
             </div>
@@ -258,9 +271,9 @@ export default function BillingPanel({
             <div className="flex gap-1 rounded-xl bg-gray-200/70 p-1 text-sm font-semibold" role="tablist">
               {(
                 [
-                  ["plans", "Plans"],
-                  ["manage", "Change or cancel"],
-                ] as const
+                  ["plans", t("Plans")],
+                  ["manage", t("Change or cancel")],
+                ] as ["plans" | "manage", string][]
               ).map(([key, label]) => (
                 <button
                   key={key}
@@ -281,49 +294,44 @@ export default function BillingPanel({
               {/* Groomer seats: shown here, changed on the Team tab (add a groomer -> add a seat). */}
               {staffOffered() && (
                 <section className="rounded-2xl border bg-white p-5">
-                  <h3 className="font-semibold">👥 Groomer seats</h3>
+                  <h3 className="font-semibold">{t("👥 Groomer seats")}</h3>
                   {paysSeats ? (
                     <>
                       <p className="mt-1 text-sm text-gray-700">
-                        You pay for <strong>{ent.staffSeats}</strong> groomer seat{ent.staffSeats === 1 ? "" : "s"} × {seatText}/month
+                        {rich(t(ent.staffSeats === 1 ? "You pay for **1** groomer seat × {price}/month" : "You pay for **{n}** groomer seats × {price}/month", { n: ent.staffSeats, price: seatText }))}
                         {ent.staffSeats > 0 && (
                           <>
-                            {" "}= <strong>${(ent.staffSeats * seatPrice).toFixed(2)}/month</strong>
+                            {" "}= <strong>${(ent.staffSeats * seatPrice).toFixed(2)}/{t("month")}</strong>
                           </>
                         )}
-                        {replySeats ? " (groomers can reply to clients' texts)" : ""}. You&apos;re not counted. {groomers} groomer
-                        {groomers === 1 ? "" : "s"} on your Team tab.
+                        {replySeats ? " " + t("(groomers can reply to clients' texts)") : ""}. {t(groomers === 1 ? "You're not counted. 1 groomer on your Team tab." : "You're not counted. {n} groomers on your Team tab.", { n: groomers })}
                       </p>
                       {groomers > ent.staffSeats && (
                         <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
-                          {groomers - ent.staffSeats} groomer{groomers - ent.staffSeats === 1 ? " has" : "s have"} no seat yet, so clients can&apos;t
-                          book them. Add the seat on the Team tab.
+                          {t(groomers - ent.staffSeats === 1 ? "1 groomer has no seat yet, so clients can't book them. Add the seat on the Team tab." : "{n} groomers have no seat yet, so clients can't book them. Add the seat on the Team tab.", { n: groomers - ent.staffSeats })}
                         </p>
                       )}
                       {groomers < ent.staffSeats && (
                         <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
-                          {ent.staffSeats - groomers} seat{ent.staffSeats - groomers === 1 ? " is" : "s are"} unused. Remove {ent.staffSeats - groomers === 1 ? "it" : "them"} on
-                          the Team tab to save ${((ent.staffSeats - groomers) * seatPrice).toFixed(2)}/month.
+                          {t(ent.staffSeats - groomers === 1 ? "1 seat is unused. Remove it on the Team tab to save ${amount}/month." : "{n} seats are unused. Remove them on the Team tab to save ${amount}/month.", { n: ent.staffSeats - groomers, amount: ((ent.staffSeats - groomers) * seatPrice).toFixed(2) })}
                         </p>
                       )}
                     </>
                   ) : ent.source === "trial" ? (
                     <p className="mt-1 text-sm text-gray-700">
-                      Up to {TRIAL_STAFF_SEATS} groomers are free during your free start ({groomers} added). After it, each groomer is{" "}
-                      {staffPriceText()}/month on Pro and Pro Plus, added to your plan when you choose it.
+                      {t("Up to {max} groomers are free during your free start ({n} added). After it, each groomer is {price}/month on Pro and Pro Plus, added to your plan when you choose it.", { max: TRIAL_STAFF_SEATS, n: groomers, price: staffPriceText() })}
                     </p>
                   ) : (
                     <p className="mt-1 text-sm text-gray-700">
-                      Groomer seats come with Pro and Pro Plus ({staffPriceText()}/month each). Basic is just you.
+                      {t("Groomer seats come with Pro and Pro Plus ({price}/month each). Basic is just you.", { price: staffPriceText() })}
                     </p>
                   )}
                   <p className="mt-2 text-xs text-gray-500">
-                    How it works: add a groomer on the Team tab, then tap &quot;Add seat&quot;. Remove a groomer, then &quot;Remove unused seat&quot;.
-                    Changes are prorated: you only pay, or get credited, for the rest of the month.
+                    {t("How it works: add a groomer on the Team tab, then tap \"Add seat\". Remove a groomer, then \"Remove unused seat\". Changes are prorated: you only pay, or get credited, for the rest of the month.")}
                   </p>
                   {onOpenTeam && (
                     <button type="button" onClick={onOpenTeam} className={`mt-3 ${secondary}`}>
-                      Open Team tab
+                      {t("Open Team tab")}
                     </button>
                   )}
                 </section>
@@ -331,9 +339,9 @@ export default function BillingPanel({
               {subscribed ? (
                 <>
                   <section className="rounded-2xl border bg-white p-5">
-                    <h3 className="font-semibold">Change your plan</h3>
+                    <h3 className="font-semibold">{t("Change your plan")}</h3>
                     <p className="mt-1 text-sm text-gray-600">
-                      You&apos;re on {PET_PLANS[ent.plan ?? "basic"].name}. Switching is prorated: you only pay the difference for the rest of the month.
+                      {t("You're on {plan}. Switching is prorated: you only pay the difference for the rest of the month.", { plan: PET_PLANS[ent.plan ?? "basic"].name })}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(["basic", "pro", "proplus"] as const)
@@ -346,36 +354,35 @@ export default function BillingPanel({
                             disabled={switching !== null}
                             className="rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
                           >
-                            {switching === p ? "Switching…" : `Switch to ${PET_PLANS[p].name} · ${formatPlanPrice(PET_PLANS[p])}/mo`}
+                            {switching === p ? t("Switching…") : t("Switch to {plan} · {price}/mo", { plan: PET_PLANS[p].name, price: formatPlanPrice(PET_PLANS[p]) })}
                           </button>
                         ))}
                     </div>
                   </section>
 
                   <section className="rounded-2xl border bg-white p-5">
-                    <h3 className="font-semibold">Card and invoices</h3>
-                    <p className="mt-1 text-sm text-gray-600">Update your card, billing address or tax number, and download invoices (opens Stripe).</p>
+                    <h3 className="font-semibold">{t("Card and invoices")}</h3>
+                    <p className="mt-1 text-sm text-gray-600">{t("Update your card, billing address or tax number, and download invoices (opens Stripe).")}</p>
                     <button type="button" onClick={() => openPortal()} disabled={opening} className={`mt-3 ${secondary}`}>
-                      {opening ? "Opening…" : "Card and invoices"}
+                      {opening ? t("Opening…") : t("Card and invoices")}
                     </button>
                   </section>
 
                   <section className="rounded-2xl border border-red-200 bg-white p-5">
-                    <h3 className="font-semibold text-red-800">{ent.cancelAtPeriodEnd ? "Subscription cancelled" : "Cancel subscription"}</h3>
+                    <h3 className="font-semibold text-red-800">{ent.cancelAtPeriodEnd ? t("Subscription cancelled") : t("Cancel subscription")}</h3>
                     {ent.cancelAtPeriodEnd ? (
                       <>
                         <p className="mt-1 text-sm text-gray-600">
-                          Your plan stays on until {longDate(ent.currentPeriodEnd)}, then online booking pauses. Changed your mind? You can keep it.
+                          {t("Your plan stays on until {date}, then online booking pauses. Changed your mind? You can keep it.", { date: longDate(ent.currentPeriodEnd) })}
                         </p>
                         <button type="button" onClick={() => openPortal()} disabled={opening} className="mt-3 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
-                          {opening ? "Opening…" : "Keep my subscription"}
+                          {opening ? t("Opening…") : t("Keep my subscription")}
                         </button>
                       </>
                     ) : (
                       <>
                         <p className="mt-1 text-sm text-gray-600">
-                          Your plan stays on until the end of the month you paid for ({longDate(ent.currentPeriodEnd)}). After that your website stays
-                          online, online booking pauses, and your settings and clients are kept. You can come back anytime.
+                          {t("Your plan stays on until the end of the month you paid for ({date}). After that your website stays online, online booking pauses, and your settings and clients are kept. You can come back anytime.", { date: longDate(ent.currentPeriodEnd) })}
                         </p>
                         <button
                           type="button"
@@ -383,7 +390,7 @@ export default function BillingPanel({
                           disabled={opening}
                           className="mt-3 rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
                         >
-                          {opening ? "Opening…" : "Cancel subscription"}
+                          {opening ? t("Opening…") : t("Cancel subscription")}
                         </button>
                       </>
                     )}
@@ -391,14 +398,13 @@ export default function BillingPanel({
                 </>
               ) : (
                 <section className="rounded-2xl border bg-white p-5 text-sm text-gray-700">
-                  <h3 className="font-semibold text-gray-900">No paid subscription yet</h3>
+                  <h3 className="font-semibold text-gray-900">{t("No paid subscription yet")}</h3>
                   <p className="mt-1">
                     {ent.source === "trial"
-                      ? "You're on your free start, so there's nothing to cancel or pay. Choose a plan anytime to keep taking bookings after it ends."
-                      : "There's nothing to cancel. Choose a plan to turn online booking back on."}
+                      ? t("You're on your free start, so there's nothing to cancel or pay. Choose a plan anytime to keep taking bookings after it ends.") : t("There's nothing to cancel. Choose a plan to turn online booking back on.")}
                   </p>
                   <button type="button" onClick={() => setTab("plans")} className="mt-3 rounded-xl bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800">
-                    See plans
+                    {t("See plans")}
                   </button>
                 </section>
               )}
@@ -408,23 +414,25 @@ export default function BillingPanel({
           {ent && tab === "plans" && (
             <PlanCards
               compact
+              lang={lang}
+              local={local}
               current={subscribed ? ent.plan : null}
               action={(plan) =>
                 plan === "proplus" && ent.proPlusUntil ? (
                   <span className="block rounded-xl bg-emerald-50 px-5 py-3 text-center text-sm font-semibold text-emerald-800">
-                    ✓ Active until {new Date(ent.proPlusUntil).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    ✓ {t("Active until")} {new Date(ent.proPlusUntil).toLocaleDateString(ownerLocale(lang), { month: "short", day: "numeric", year: "numeric" })}
                   </span>
                 ) : plan === "proplus" && inCanada && ent.plan !== "proplus" ? (
                   // Pro Plus is switched on by hand: send us a request.
                   <ProPlusRequestButton siteId={siteId} editToken={editToken} />
                 ) : plan === "proplus" && !inCanada && ent.plan !== "proplus" ? (
                   <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-500">
-                    <CanadaFlag className="mr-1.5 h-2.5 w-5 rounded-[2px]" />Available in Canada only
+                    <CanadaFlag className="mr-1.5 h-2.5 w-5 rounded-[2px]" />{t("Available in Canada only")}
                   </span>
                 ) : subscribed ? (
                   ent.plan === plan ? (
                     <span className="block rounded-xl bg-slate-100 px-5 py-3 text-center text-sm font-semibold text-slate-600">
-                      Current plan
+                      {t("Current plan")}
                     </span>
                   ) : (
                     <button
@@ -433,7 +441,7 @@ export default function BillingPanel({
                       disabled={switching !== null}
                       className="block w-full rounded-xl border border-teal-700 px-5 py-3 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
                     >
-                      {switching === plan ? "Switching…" : `Switch to ${PET_PLANS[plan].name}`}
+                      {switching === plan ? t("Switching…") : t("Switch to {plan}", { plan: PET_PLANS[plan].name })}
                     </button>
                   )
                 ) : (
@@ -447,7 +455,7 @@ export default function BillingPanel({
                         : "border border-teal-700 text-teal-800 hover:bg-teal-50"
                     }`}
                   >
-                    Choose {PET_PLANS[plan].name}
+                    {t("Choose {plan}", { plan: PET_PLANS[plan].name })}
                   </a>
                 )
               }
@@ -455,8 +463,7 @@ export default function BillingPanel({
           )}
 
           <p className="text-center text-xs text-gray-500">
-            Secure payment by Stripe. Prices in USD or CAD, plus applicable tax (GST/HST in Canada). Cancel anytime:
-            your plan stays on until the end of the month you paid for.
+            {t("Secure payment by Stripe. Prices in USD or CAD, plus applicable tax (GST/HST in Canada). Cancel anytime: your plan stays on until the end of the month you paid for.")}
           </p>
         </div>
       </div>

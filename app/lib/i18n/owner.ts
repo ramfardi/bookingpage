@@ -17,6 +17,9 @@
 import { SETUP_TEXT } from "./owner/setupText";
 import { SETUP_TEXT_2 } from "./owner/setupText2";
 import { WELCOME_EMAIL_TEXT } from "./owner/welcomeEmailText";
+import { EDITOR_TEXT } from "./owner/editorText";
+import { PANELS_TEXT } from "./owner/panelsText";
+import { OWNER_EMAILS_TEXT } from "./owner/ownerEmailsText";
 
 export const OWNER_LANGUAGES = ["en", "fr", "es"] as const;
 export type OwnerLanguage = (typeof OWNER_LANGUAGES)[number];
@@ -33,10 +36,31 @@ export function ownerLanguage(customer?: { templateId?: string; ownerLanguage?: 
   return isOwnerLanguage(customer.ownerLanguage) ? customer.ownerLanguage : "en";
 }
 
+/* Dates for the groomer: "Tuesday, March 3" / "mardi 3 mars" / "martes, 3 de marzo". */
+export const ownerLocale = (lang: OwnerLanguage) => (lang === "fr" ? "fr-CA" : lang === "es" ? "es-MX" : "en-US");
+
+/* "14:30" -> "2:30 PM" (en), "14 h 30" (fr), "2:30 p. m." (es). short: "2:30p" / "14h30" / "2:30p" for tight spots. */
+export function ownerTime(time: string, lang: OwnerLanguage, short = false): string {
+  const h = Number(time.slice(0, 2));
+  const m = time.slice(3, 5);
+  if (!Number.isFinite(h) || time.length < 5) return time;
+  if (lang === "fr") return short ? `${h}h${m === "00" ? "" : m}` : `${h} h ${m}`;
+  const h12 = ((h + 11) % 12) + 1;
+  if (short) return `${h12}${m === "00" ? "" : `:${m}`}${h >= 12 ? "p" : "a"}`;
+  return lang === "es" ? `${h12}:${m} ${h >= 12 ? "p. m." : "a. m."}` : `${h12}:${m} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+/* Calendar hour labels: "2 PM" / "14 h" / "2 p. m.". */
+export function ownerHour(h: number, lang: OwnerLanguage): string {
+  if (lang === "fr") return `${h % 24} h`;
+  const h12 = ((h + 11) % 12) + 1;
+  return lang === "es" ? `${h12} ${h % 24 >= 12 ? "p. m." : "a. m."}` : `${h12} ${h % 24 >= 12 ? "PM" : "AM"}`;
+}
+
 /* English text -> its French and Spanish. */
 export type OwnerDict = Record<string, { fr: string; es: string }>;
 
-const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT };
+const DICT: OwnerDict = { ...SETUP_TEXT, ...SETUP_TEXT_2, ...WELCOME_EMAIL_TEXT, ...EDITOR_TEXT, ...PANELS_TEXT, ...OWNER_EMAILS_TEXT };
 
 export type TextVars = Record<string, string | number>;
 

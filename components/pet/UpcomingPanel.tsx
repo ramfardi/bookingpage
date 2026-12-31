@@ -14,6 +14,8 @@ import BringItems from "./BringItems";
 import CalendarView from "./CalendarView";
 import { shownEmail } from "@/app/lib/clientIdentity";
 import OwnerBookingForm from "./OwnerBookingForm";
+import { rich, useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerHour, ownerLocale, ownerText, ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { directionsUrl } from "@/app/lib/mobileService";
 import { linesTotal, type ShopLine } from "@/app/lib/shop";
@@ -76,16 +78,18 @@ type Upcoming = {
 const secondary =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50";
 
+
+/* The groomer's language for the date and time helpers below (set by the component on each render). */
+let LANG: OwnerLanguage = "en";
+
 function displayTime(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  if (!Number.isFinite(h)) return time;
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return ownerTime(time, LANG);
 }
 
 function dayHeading(date: string, today: string, tomorrow: string) {
-  if (date === today) return "Today";
-  if (date === tomorrow) return "Tomorrow";
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+  if (date === today) return ownerText(LANG, "Today");
+  if (date === tomorrow) return ownerText(LANG, "Tomorrow");
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(ownerLocale(LANG), {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -178,6 +182,8 @@ export default function UpcomingPanel({
   const [formKey, setFormKey] = useState(0); // a fresh form after each booking (book mode)
   const [editing, setEditing] = useState<string | null>(null); // the appointment being changed
   const [notice, setNotice] = useState("");
+  const t = useT();
+  LANG = useOwnerLanguage();
   const [moving, setMoving] = useState<string | null>(null);
   async function assign(eventUID: string, staffId: string, force = false) {
     setMoving(eventUID);
@@ -222,17 +228,17 @@ export default function UpcomingPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label="Upcoming appointments">
+    <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Upcoming appointments")}>
       <header className="flex items-center justify-between border-b bg-white px-5 py-3">
-        <h2 className="text-lg font-semibold">{bookMode ? "📅 Book a client" : "Upcoming appointments"}</h2>
+        <h2 className="text-lg font-semibold">{bookMode ? t("📅 Book a client") : t("Upcoming appointments")}</h2>
         <div className="flex items-center gap-2">
           {!needsVerify && (
             <button type="button" onClick={refresh} className={secondary}>
-              Refresh
+              {t("Refresh")}
             </button>
           )}
           <button type="button" onClick={onClose} className={secondary}>
-            Close
+            {t("Close")}
           </button>
         </div>
       </header>
@@ -243,21 +249,20 @@ export default function UpcomingPanel({
             <OwnerVerify siteId={siteId} onVerified={load} />
           ) : (
             <>
-              {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+              {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(error)}</p>}
 
               {data && (
                 <div className="mb-5 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">Confirmed appointments</p>
+                    <p className="text-sm text-gray-500">{t("Confirmed appointments")}</p>
                     <p className="text-2xl font-bold text-gray-900">{list.length}</p>
                   </div>
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">Expected total (before tax)</p>
+                    <p className="text-sm text-gray-500">{t("Expected total (before tax)")}</p>
                     <p className="text-2xl font-bold text-teal-700">{money(total)}</p>
                     {missing > 0 && (
                       <p className="mt-1 text-xs text-amber-700">
-                        {missing} appointment{missing === 1 ? " has" : "s have"} no price in your price list and{" "}
-                        {missing === 1 ? "isn't" : "aren't"} counted.
+                        {missing === 1 ? t("1 appointment has no price in your price list and isn't counted.") : t("{n} appointments have no price in your price list and aren't counted.", { n: missing })}
                       </p>
                     )}
                   </div>
@@ -266,8 +271,8 @@ export default function UpcomingPanel({
 
               {notice && (
                 <p className="mb-4 flex items-start justify-between gap-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-                  <span>{notice}</span>
-                  <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="text-emerald-700">
+                  <span>{t(notice)}</span>
+                  <button type="button" onClick={() => setNotice("")} aria-label={t("Dismiss")} className="text-emerald-700">
                     ✕
                   </button>
                 </p>
@@ -303,7 +308,7 @@ export default function UpcomingPanel({
                       }}
                       className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
                     >
-                      + New appointment
+                      {t("+ New appointment")}
                     </button>
                   )}
                 </div>
@@ -321,7 +326,7 @@ export default function UpcomingPanel({
                           onClick={() => setView(v)}
                           className={`rounded-full px-3 py-1 font-medium ${view === v ? "bg-slate-900 text-white" : "text-gray-700"}`}
                         >
-                          {v === "list" ? "List" : v === "day" ? "Day" : v === "week" ? "Week" : "Month"}
+                          {t(v === "list" ? "List" : v === "day" ? "Day" : v === "week" ? "Week" : "Month")}
                         </button>
                       ))}
                     </div>
@@ -333,7 +338,7 @@ export default function UpcomingPanel({
                           onClick={() => setOnly(null)}
                           className={`rounded-full border px-3 py-1 text-sm ${!only ? "border-slate-900 bg-slate-900 text-white" : "bg-white"}`}
                         >
-                          Everyone
+                          {t("Everyone")}
                         </button>
                         {groomers.map((g) => (
                           <button
@@ -370,11 +375,11 @@ export default function UpcomingPanel({
                 </div>
               )}
 
-              {loading && !data && <p className="text-sm text-gray-500">Loading…</p>}
+              {loading && !data && <p className="text-sm text-gray-500">{t("Loading…")}</p>}
 
               {data && view === "list" && list.length === 0 && (
                 <p className="rounded-xl border bg-white p-6 text-center text-sm text-gray-500">
-                  No upcoming appointments. Confirmed bookings will show up here.
+                  {t("No upcoming appointments. Confirmed bookings will show up here.")}
                 </p>
               )}
 
@@ -393,12 +398,12 @@ export default function UpcomingPanel({
                                 {displayTime(a.time)} – {displayTime(a.endTime)}
                                 {a.inProgress && (
                                   <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
-                                    In progress
+                                    {t("In progress")}
                                   </span>
                                 )}
                                 {a.cancelRequest && (
                                   <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                                    Asked to cancel
+                                    {t("Asked to cancel")}
                                   </span>
                                 )}
                               </p>
@@ -420,7 +425,7 @@ export default function UpcomingPanel({
                                     className="h-2.5 w-2.5 rounded-full"
                                     style={{ backgroundColor: groomers.find((g) => g.id === a.staffId)?.color ?? groomers[0].color }}
                                   />
-                                  <span className="sr-only">Groomer</span>
+                                  <span className="sr-only">{t("Groomer")}</span>
                                   <select
                                     value={a.staffId ?? groomers[0].id}
                                     disabled={moving === a.eventUID}
@@ -448,22 +453,22 @@ export default function UpcomingPanel({
                               {a.total !== null ? (
                                 <>
                                   <p className="text-lg font-bold text-gray-900">
-                                    {a.priceApproximate ? "from " : ""}
+                                    {a.priceApproximate ? t("from") + " " : ""}
                                     {money(a.total)}
                                   </p>
                                   <p className="text-xs text-gray-500">
-                                    Service {money(a.servicePrice ?? 0)}
-                                    {a.travelFee ? ` + travel ${money(a.travelFee)}` : ""}
-                                    {a.shopItems?.length ? ` + items ${money(linesTotal(a.shopItems))}` : ""}
+                                    {t("Service")} {money(a.servicePrice ?? 0)}
+                                    {a.travelFee ? ` + ${t("travel")} ${money(a.travelFee)}` : ""}
+                                    {a.shopItems?.length ? ` + ${t("items")} ${money(linesTotal(a.shopItems))}` : ""}
                                   </p>
                                 </>
                               ) : (
                                 <p className="text-xs text-amber-700">
-                                  No price set
-                                  {a.travelFee ? ` · travel ${money(a.travelFee)}` : ""}
+                                  {t("No price set")}
+                                  {a.travelFee ? ` · ${t("travel")} ${money(a.travelFee)}` : ""}
                                 </p>
                               )}
-                              {a.depositPaid && <p className="mt-1 text-xs font-medium text-emerald-700">Deposit paid</p>}
+                              {a.depositPaid && <p className="mt-1 text-xs font-medium text-emerald-700">{t("Deposit paid")}</p>}
                             </div>
                           </div>
 
@@ -508,17 +513,17 @@ export default function UpcomingPanel({
                                 target="_blank"
                                 rel="noreferrer"
                               >
-                                Directions
+                                {t("Directions")}
                               </a>
                             )}
                             {a.phone && (
                               <a className="font-semibold text-teal-700 hover:underline" href={`tel:${a.phone.replace(/[^\d+]/g, "")}`}>
-                                Call
+                                {t("Call")}
                               </a>
                             )}
                             {shownEmail(a.clientEmail) && (
                               <a className="font-semibold text-teal-700 hover:underline" href={`mailto:${a.clientEmail}`}>
-                                Email
+                                {t("Email")}
                               </a>
                             )}
                             {onOpenClient && (
@@ -527,7 +532,7 @@ export default function UpcomingPanel({
                                 className="font-semibold text-teal-700 hover:underline"
                                 onClick={() => onOpenClient(a.clientEmail)}
                               >
-                                Client profile
+                                {t("Client profile")}
                               </button>
                             )}
                           </div>
@@ -568,7 +573,7 @@ export default function UpcomingPanel({
                                 onClick={() => setEditing(a.eventUID)}
                                 className="mt-3 me-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
                               >
-                                ✏️ Change
+                                {t("✏️ Change")}
                               </button>
                             )
                           )}
@@ -577,7 +582,7 @@ export default function UpcomingPanel({
                               siteId={siteId}
                               editToken={editToken}
                               eventUID={a.eventUID}
-                              what={`${a.service}${a.petName ? ` for ${a.petName}` : ""}, ${dayHeading(a.date, today, tomorrow)} ${displayTime(a.time)}`}
+                              what={`${a.service}${a.petName ? ` ${t("for")} ${a.petName}` : ""},  ${dayHeading(a.date, today, tomorrow)} ${displayTime(a.time)}`}
                               cancelRequest={a.cancelRequest ?? null}
                               onCancelled={load}
                             />
@@ -593,9 +598,7 @@ export default function UpcomingPanel({
 
               {data && list.length > 0 && (
                 <p className="mt-6 text-xs text-gray-500">
-                  Totals are your listed service price plus the travel fee, before tax. &ldquo;From&rdquo; prices count
-                  as their lowest amount. Appointments leave this list when they end, or when you mark them done or
-                  no-show in Clients.
+                  {t("Totals are your listed service price plus the travel fee, before tax. “From” prices count as their lowest amount. Appointments leave this list when they end, or when you mark them done or no-show in Clients.")}
                 </p>
               )}
             </>
@@ -612,6 +615,7 @@ export default function UpcomingPanel({
  * always), which opens straight on the booking form.
  */
 function PhoneShortcut() {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const link = (() => {
     if (typeof window === "undefined") return "";
@@ -621,13 +625,13 @@ function PhoneShortcut() {
   })();
   return (
     <details className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
-      <summary className="cursor-pointer font-semibold">📱 Put this booking screen on your phone</summary>
+      <summary className="cursor-pointer font-semibold">{t("📱 Put this booking screen on your phone")}</summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
-        <li>Open this link on your phone (copy it, or email it to yourself).</li>
+        <li>{t("Open this link on your phone (copy it, or email it to yourself).")}</li>
         <li>
-          <strong>iPhone:</strong> tap Share → <em>Add to Home Screen</em>. <strong>Android:</strong> tap ⋮ → <em>Add to Home screen</em>.
+          {rich(t("**iPhone:** tap Share → Add to Home Screen. **Android:** tap ⋮ → Add to Home screen."))}
         </li>
-        <li>One tap on the new icon opens this screen, ready to book.</li>
+        <li>{t("One tap on the new icon opens this screen, ready to book.")}</li>
       </ol>
       <div className="mt-2 flex gap-2">
         <input readOnly value={link} className="min-w-0 flex-1 rounded-lg border border-indigo-200 bg-white p-2 text-xs" onFocus={(e) => e.target.select()} />
@@ -640,10 +644,10 @@ function PhoneShortcut() {
           }}
           className="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white"
         >
-          {copied ? "✓ Copied" : "Copy link"}
+          {copied ? t("✓ Copied") : t("Copy link")}
         </button>
       </div>
-      <p className="mt-2 text-xs text-indigo-800">It&apos;s your private edit link: keep it to yourself. Anyone with it still needs the code we email you.</p>
+      <p className="mt-2 text-xs text-indigo-800">{t("It's your private edit link: keep it to yourself. Anyone with it still needs the code we email you.")}</p>
     </details>
   );
 }

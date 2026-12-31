@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useState } from "react";
 
@@ -32,6 +33,7 @@ export default function PaymentControl({
   eventUID: string;
   noShow?: boolean;
 }) {
+  const t = useT();
   const [info, setInfo] = useState<VisitInfo | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -69,7 +71,7 @@ export default function PaymentControl({
     setMsg("");
     try {
       const r = await call({ action: "request", eventUID, amountCents: Math.round(Number(amount) * 100), email });
-      if (email) setMsg(r.emailed ? `✓ Pay link emailed for ${sym(info?.currency ?? "usd")}${Number(amount).toFixed(2)}.` : r.error);
+      if (email) setMsg(r.emailed ? t("✓ Pay link emailed for {amount}.", { amount: `${sym(info?.currency ?? "usd")}${Number(amount).toFixed(2)}` }) : r.error);
       else {
         const QR = await import("qrcode");
         setQr({ url: r.url, img: await QR.toDataURL(r.url, { width: 260, margin: 1 }) });
@@ -82,12 +84,12 @@ export default function PaymentControl({
   }
 
   async function chargeNoShow() {
-    if (!info?.noShowFee || !confirm(`Charge the ${sym(info.currency)}${info.noShowFee} no-show fee to the client's saved card?`)) return;
+    if (!info?.noShowFee || !confirm(t("Charge the {amount} no-show fee to the client's saved card?", { amount: `${sym(info.currency)}${info.noShowFee}` }))) return;
     setBusy(true);
     setError("");
     try {
       const r = await call({ action: "no_show", eventUID });
-      setMsg(`✓ Charged ${r.charged} to ${r.card}.`);
+      setMsg(t("✓ Charged {amount} to {card}.", { amount: r.charged, card: r.card }));
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -99,7 +101,7 @@ export default function PaymentControl({
   if (!open) {
     return (
       <button type="button" onClick={load} className="mt-2 text-xs font-semibold text-indigo-700 hover:underline">
-        💳 Payment
+        {t("💳 Payment")}
       </button>
     );
   }
@@ -109,28 +111,28 @@ export default function PaymentControl({
 
   return (
     <div className="mt-2 space-y-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 text-sm">
-      {!info && !error && <p className="text-gray-500">Loading…</p>}
+      {!info && !error && <p className="text-gray-500">{t("Loading…")}</p>}
       {paid.map((p, i) => (
         <p key={i} className="font-medium text-emerald-700">
-          ✓ {p.kind === "no_show" ? "No-show fee" : "Paid"} {sym(c)}
+          ✓ {p.kind === "no_show" ? t("No-show fee") : t("Paid")} {sym(c)}
           {((p.amount_cents + p.tip_cents) / 100).toFixed(2)}
-          {p.tip_cents > 0 ? ` (incl. ${sym(c)}${(p.tip_cents / 100).toFixed(2)} tip)` : ""}
+          {p.tip_cents > 0 ? " " + t("(incl. {amount} tip)", { amount: `${sym(c)}${(p.tip_cents / 100).toFixed(2)}` }) : ""}
         </p>
       ))}
 
       {info?.invoiceUrl && !noShow && (
         <a href={info.invoiceUrl} target="_blank" rel="noreferrer" className="inline-block font-semibold text-teal-700 hover:underline">
-          🧾 Review &amp; send invoice (add or remove items)
+          {t("🧾 Review & send invoice (add or remove items)")}
         </a>
       )}
 
       {info && !info.chargesEnabled && (
-        <p className="text-amber-800">Connect Stripe under Pet grooming tools → Card payments for card payments and tips, or send an invoice with your own payment link.</p>
+        <p className="text-amber-800">{t("Connect Stripe under Pet grooming tools → Card payments for card payments and tips, or send an invoice with your own payment link.")}</p>
       )}
 
       {info?.chargesEnabled && !noShow && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-gray-700">Amount {sym(c)}</span>
+          <span className="text-gray-700">{t("Amount")} {sym(c)}</span>
           <input
             type="number"
             min={1}
@@ -140,10 +142,10 @@ export default function PaymentControl({
             onChange={(e) => setAmount(e.target.value)}
           />
           <button type="button" disabled={busy || !amount} onClick={() => request(true)} className="rounded-md bg-indigo-600 px-3 py-1 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
-            Email pay link
+            {t("Email pay link")}
           </button>
           <button type="button" disabled={busy || !amount} onClick={() => request(false)} className="rounded-md border border-indigo-600 px-3 py-1 font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">
-            Show QR code
+            {t("Show QR code")}
           </button>
         </div>
       )}
@@ -153,14 +155,13 @@ export default function PaymentControl({
           {info.card ? (
             info.noShowFee ? (
               <button type="button" disabled={busy} onClick={chargeNoShow} className="rounded-md bg-red-600 px-3 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50">
-                Charge {sym(c)}
-                {info.noShowFee} no-show fee
+                {t("Charge {amount} no-show fee", { amount: `${sym(c)}${info.noShowFee}` })}
               </button>
             ) : (
-              <span className="text-gray-600">Set a no-show fee in Card payments to charge it.</span>
+              <span className="text-gray-600">{t("Set a no-show fee in Card payments to charge it.")}</span>
             )
           ) : (
-            <span className="text-gray-600">This client hasn&apos;t saved a card.</span>
+            <span className="text-gray-600">{t("This client hasn't saved a card.")}</span>
           )}
           {info.card && <span className="text-xs text-gray-500">{info.card.brand} •••• {info.card.last4}</span>}
         </div>
@@ -169,12 +170,12 @@ export default function PaymentControl({
       {qr && (
         <div className="rounded-lg bg-white p-3 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr.img} alt="Payment QR code" width={260} height={260} className="mx-auto" />
-          <p className="mt-1 text-xs text-gray-600">The client scans this with their phone camera to pay and tip.</p>
+          <img src={qr.img} alt={t("Payment QR code")} width={260} height={260} className="mx-auto" />
+          <p className="mt-1 text-xs text-gray-600">{t("The client scans this with their phone camera to pay and tip.")}</p>
         </div>
       )}
       {msg && <p className="text-emerald-700">{msg}</p>}
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-red-600">{t(error)}</p>}
     </div>
   );
 }

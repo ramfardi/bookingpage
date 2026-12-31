@@ -1,4 +1,6 @@
 "use client";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
+import { ownerTime, type OwnerLanguage } from "@/app/lib/i18n/owner";
 
 import { useState } from "react";
 
@@ -10,10 +12,9 @@ import { useState } from "react";
 
 const OPTIONS = [5, 10, 15, 20, 30, 45, 60];
 
+let LANG: OwnerLanguage = "en"; // the groomer's language (set by NotifyButtons)
 function displayTime(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  if (!Number.isFinite(h)) return time;
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return ownerTime(time, LANG);
 }
 
 export default function NotifyButtons({
@@ -29,6 +30,8 @@ export default function NotifyButtons({
   defaultMinutes?: number | null;
   compact?: boolean;
 }) {
+  const t = useT();
+  LANG = useOwnerLanguage();
   const nearest = OPTIONS.reduce((best, n) =>
     Math.abs(n - (defaultMinutes || 15)) < Math.abs(best - (defaultMinutes || 15)) ? n : best
   );
@@ -52,8 +55,7 @@ export default function NotifyButtons({
       if (!res.ok) throw new Error(json?.error || "Couldn't send.");
       setDone(
         open === "on_my_way"
-          ? `Sent: on the way${json?.etaTime ? `, arriving around ${displayTime(json.etaTime)}` : ""}.`
-          : `Sent: running about ${minutes} min late.`
+          ? (json?.etaTime ? t("Sent: on the way, arriving around {time}.", { time: displayTime(json.etaTime) }) : t("Sent: on the way.")) : t("Sent: running about {n} min late.", { n: minutes })
       );
       setOpen(null);
     } catch (e) {
@@ -77,7 +79,7 @@ export default function NotifyButtons({
           }}
           className={`${btn} ${open === "on_my_way" ? "border-teal-700 bg-teal-700 text-white" : "border-teal-600 text-teal-800 hover:bg-teal-50"}`}
         >
-          🚐 On my way
+          {t("🚐 On my way")}
         </button>
         <button
           type="button"
@@ -88,18 +90,18 @@ export default function NotifyButtons({
           }}
           className={`${btn} ${open === "late" ? "border-amber-600 bg-amber-600 text-white" : "border-amber-500 text-amber-800 hover:bg-amber-50"}`}
         >
-          ⏱ Running late
+          {t("⏱ Running late")}
         </button>
       </div>
 
       {open && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
-          <span className="text-gray-700">{open === "on_my_way" ? "Arriving in about" : "About"}</span>
+          <span className="text-gray-700">{open === "on_my_way" ? t("Arriving in about") : t("About")}</span>
           <select
             className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
             value={minutes}
             onChange={(e) => setMinutes(Number(e.target.value))}
-            aria-label="Minutes"
+            aria-label={t("Minutes")}
           >
             {OPTIONS.map((n) => (
               <option key={n} value={n}>
@@ -107,20 +109,20 @@ export default function NotifyButtons({
               </option>
             ))}
           </select>
-          {open === "late" && <span className="text-gray-700">late</span>}
+          {open === "late" && <span className="text-gray-700">{t("late")}</span>}
           <button
             type="button"
             onClick={send}
             disabled={busy}
             className="ml-auto rounded-md bg-gray-900 px-3 py-1 font-semibold text-white hover:bg-gray-800 disabled:opacity-60"
           >
-            {busy ? "Sending…" : "Email client"}
+            {busy ? t("Sending…") : t("Email client")}
           </button>
         </div>
       )}
 
       {done && <p className="text-xs font-medium text-emerald-700">✓ {done}</p>}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-red-600">{t(error)}</p>}
     </div>
   );
 }

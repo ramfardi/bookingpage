@@ -1,4 +1,5 @@
 "use client";
+import { rich, useT } from "@/components/OwnerLanguage";
 
 import { useEffect, useState } from "react";
 
@@ -18,6 +19,7 @@ export default function OwnerVerify({
   title?: string; // e.g. "Confirm it's you" for protected settings
   reason?: string;
 }) {
+  const t = useT();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [stage, setStage] = useState<"start" | "sending" | "code" | "verifying">("start");
   const [code, setCode] = useState("");
@@ -77,10 +79,9 @@ export default function OwnerVerify({
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-2xl" aria-hidden="true">
         🔒
       </div>
-      <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+      <h3 className="text-lg font-semibold text-gray-900">{t(title)}</h3>
       <p className="mt-2 text-sm text-gray-600">
-        {reason} We&apos;ll email a 6-digit code to{" "}
-        <strong>{sentTo ?? "your business email"}</strong>. This device then stays verified for 30 days.
+        {t(reason)} {rich(t("We'll email a 6-digit code to **{email}**. This device then stays verified for 30 days.", { email: sentTo ?? t("your business email") }))}
       </p>
 
       {stage === "start" || stage === "sending" ? (
@@ -90,7 +91,7 @@ export default function OwnerVerify({
           disabled={stage === "sending"}
           className="mt-5 w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
         >
-          {stage === "sending" ? "Sending…" : "Email me a code"}
+          {stage === "sending" ? t("Sending…") : t("Email me a code")}
         </button>
       ) : (
         <form onSubmit={verify} className="mt-5 space-y-3">
@@ -100,7 +101,7 @@ export default function OwnerVerify({
             maxLength={6}
             autoFocus
             placeholder="123456"
-            aria-label="6-digit code"
+            aria-label={t("6-digit code")}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-center text-2xl tracking-[0.5em] focus:border-teal-600 focus:outline-none"
@@ -110,17 +111,17 @@ export default function OwnerVerify({
             disabled={code.length !== 6 || stage === "verifying"}
             className="w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
           >
-            {stage === "verifying" ? "Checking…" : "Verify"}
+            {stage === "verifying" ? t("Checking…") : t("Verify")}
           </button>
           <button type="button" onClick={sendCode} className="text-sm font-medium text-teal-700">
-            Send a new code
+            {t("Send a new code")}
           </button>
         </form>
       )}
 
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-600">{t(error)}</p>}
       <p className="mt-4 text-xs text-gray-500">
-        Can&apos;t get the email? Check Spam, or contact support@simplebookme.com.
+        {t("Can't get the email? Check Spam, or contact support@simplebookme.com.")}
       </p>
     </div>
   );

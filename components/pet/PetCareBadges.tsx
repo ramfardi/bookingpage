@@ -1,3 +1,4 @@
+import { useT } from "@/components/OwnerLanguage";
 import { DIFFICULTY_LABEL, groomTimeText, type PetCare } from "@/app/lib/petCare";
 
 /*
@@ -14,6 +15,7 @@ const DIFFICULTY_CLASS = {
 const DOT = { easy: "bg-emerald-500", medium: "bg-amber-400", hard: "bg-red-500" } as const;
 
 export default function PetCareBadges({ care, compact = false }: { care?: PetCare | null; compact?: boolean }) {
+  const t = useT();
   if (!care) return null;
   const size = compact ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-0.5 text-xs";
   return (
@@ -22,16 +24,16 @@ export default function PetCareBadges({ care, compact = false }: { care?: PetCar
         {care.difficulty && (
           <span className={`inline-flex items-center gap-1 rounded-full font-semibold ring-1 ${size} ${DIFFICULTY_CLASS[care.difficulty]}`}>
             <span className={`h-2 w-2 rounded-sm ${DOT[care.difficulty]}`} aria-hidden="true" />
-            {DIFFICULTY_LABEL[care.difficulty]}
+            {t(DIFFICULTY_LABEL[care.difficulty])}
           </span>
         )}
         {care.groomMinutes && (
           <span className={`inline-flex items-center rounded-full bg-gray-100 font-medium text-gray-700 ring-1 ring-gray-200 ${size}`}>
-            ⏱ usually {groomTimeText(care.groomMinutes)}
+            ⏱ {t("usually")} {groomTimeText(care.groomMinutes)}
           </span>
         )}
         {care.healthIssues && (
-          <span className={`inline-flex items-center rounded-full bg-red-600 font-semibold text-white ${size}`}>🩺 Health issues</span>
+          <span className={`inline-flex items-center rounded-full bg-red-600 font-semibold text-white ${size}`}>{t("🩺 Health issues")}</span>
         )}
       </div>
       {care.healthIssues && care.healthNotes && !compact && (

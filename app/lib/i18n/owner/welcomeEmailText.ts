@@ -56,9 +56,9 @@ export const WELCOME_EMAIL_TEXT: OwnerDict = {
     fr: "Quand nous ajoutons quelque chose de nouveau, touchez ↻ Refresh dans votre éditeur pour avoir la dernière version. L'icône sur l'écran d'accueil est privée aussi : elle ouvre votre éditeur sans mot de passe, alors gardez votre téléphone verrouillé.",
     es: "Cuando agreguemos algo nuevo, toca ↻ Refresh en tu editor para tener la última versión. El ícono en la pantalla de inicio también es privado: abre tu editor sin contraseña, así que mantén tu celular bloqueado.",
   },
-  "Your editor is in English for now. Your website and everything your clients see are in your clients' language.": {
-    fr: "Votre éditeur est en anglais pour l'instant. Votre site et tout ce que voient vos clients sont dans la langue de vos clients.",
-    es: "Por ahora tu editor está en inglés. Tu sitio y todo lo que ven tus clientes está en el idioma de tus clientes.",
+  "Your editor is in your language. A few tools inside it are still in English: we're translating them.": {
+    fr: "Votre éditeur est en français. Quelques outils à l'intérieur sont encore en anglais : nous les traduisons.",
+    es: "Tu editor está en español. Algunas herramientas dentro todavía están en inglés: las estamos traduciendo.",
   },
   "Your **first {n} bookings are free** with every Pro feature, for up to {days} days, no card needed. Choose a plan anytime to keep taking bookings after that: **Basic {basic}/month** or **Pro {pro}/month** (USD or CAD, plus tax). Cancel anytime.": {
     fr: "Vos **{n} premières réservations sont gratuites** avec toutes les fonctions Pro, pendant un maximum de {days} jours, sans carte. Choisissez un forfait en tout temps pour continuer à recevoir des réservations ensuite : **Basic {basic}/mois** ou **Pro {pro}/mois** (USD ou CAD, plus taxes). Annulez en tout temps.",

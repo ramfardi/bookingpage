@@ -95,8 +95,8 @@ export function onboardingEmail(info: {
   e.small(
     t("When we add something new, tap ↻ Refresh in your editor to get the latest version. The home-screen icon is private too: it opens your editor without asking for a password, so keep your phone locked.")
   );
-  // The editor itself is still in English (translated next).
-  if (lang !== "en") e.small(t("Your editor is in English for now. Your website and everything your clients see are in your clients' language."));
+  // The editor follows the groomer's language; some tools in it aren't translated yet.
+  if (lang !== "en") e.small(t("Your editor is in your language. A few tools inside it are still in English: we're translating them."));
 
   if (pet) {
     e.callout(

@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/OwnerLanguage";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shownEmail } from "@/app/lib/clientIdentity";
@@ -59,6 +60,7 @@ export default function OwnerBookingForm({
   onDone: (message: string) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   // The price list; services the appointment has that aren't on it (custom ones) show as picked chips.
   const listed = serviceNames(customer);
   const start = {
@@ -116,7 +118,7 @@ export default function OwnerBookingForm({
     // A client needs a way to be reached (and to find their profile again).
     if (!form.clientEmail.trim() && !form.clientPhone.trim()) {
       setNoContact(true);
-      setError("Add the client's email or mobile number, or pick an existing client.");
+      setError(t("Add the client's email or mobile number, or pick an existing client."));
       return;
     }
     setSaving(true);
@@ -146,7 +148,7 @@ export default function OwnerBookingForm({
       });
       const json = await res.json().catch(() => null);
       if (json?.code === "TIME_TAKEN" && !force) {
-        if (window.confirm(`${json.error} Book it anyway?`)) return save(true);
+        if (window.confirm(`${t(json.error)} ${t("Book it anyway?")}`)) return save(true);
         return;
       }
       if (!res.ok) throw new Error(json?.error || "Couldn't save the appointment.");
@@ -154,11 +156,9 @@ export default function OwnerBookingForm({
       onDone(
         existing
           ? told.length
-            ? `Saved. The client gets the new time by ${told.join(" and ")} in a moment.`
-            : "Saved. Reminders and everything scheduled moved with it."
+            ? t("Saved. The client gets the new time by {how} in a moment.", { how: told.map((x) => t(x)).join(` ${t("and")} `) }) : t("Saved. Reminders and everything scheduled moved with it.")
           : told.length
-            ? `Booked. The client gets a confirmation by ${told.join(" and ")} in a moment.`
-            : "Booked."
+            ? t("Booked. The client gets a confirmation by {how} in a moment.", { how: told.map((x) => t(x)).join(` ${t("and")} `) }) : t("Booked.")
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save the appointment.");
@@ -171,26 +171,25 @@ export default function OwnerBookingForm({
     <div className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">{existing ? "Change appointment" : "New appointment"}</h3>
+          <h3 className="text-base font-semibold text-gray-900">{existing ? t("Change appointment") : t("New appointment")}</h3>
           <p className="text-xs text-gray-500">
             {existing
-              ? "Reminders, the review message and everything else scheduled move with it."
-              : "For a client who called, texted or walked in. It's confirmed right away."}
+              ? t("Reminders, the review message and everything else scheduled move with it.") : t("For a client who called, texted or walked in. It's confirmed right away.")}
           </p>
         </div>
-        <button type="button" onClick={onCancel} aria-label="Close" className="text-gray-400 hover:text-gray-700">
+        <button type="button" onClick={onCancel} aria-label={t("Close")} className="text-gray-400 hover:text-gray-700">
           ✕
         </button>
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <span className={label}>Services (tap to add or remove; several can be booked together)</span>
+          <span className={label}>{t("Services (tap to add or remove; several can be booked together)")}</span>
           <ServicePicker customer={customer} services={listed} value={form.service} onChange={(service) => set({ service })} />
         </div>
         {groomers.length > 1 && (
           <div className="sm:col-span-2">
-            <span className={label}>Groomer</span>
+            <span className={label}>{t("Groomer")}</span>
             <select className={field} value={form.staffId} onChange={(e) => set({ staffId: e.target.value })}>
               {groomers.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -201,16 +200,16 @@ export default function OwnerBookingForm({
           </div>
         )}
         <div>
-          <span className={label}>Date</span>
+          <span className={label}>{t("Date")}</span>
           <input type="date" className={field} value={form.date} onChange={(e) => set({ date: e.target.value })} />
         </div>
         <div>
-          <span className={label}>Time</span>
+          <span className={label}>{t("Time")}</span>
           <input type="time" className={field} value={form.time} onChange={(e) => set({ time: e.target.value })} />
         </div>
         {!existing && clients && clients.length > 0 && (
           <div className="sm:col-span-2">
-            <span className={label}>Existing client</span>
+            <span className={label}>{t("Existing client")}</span>
             <ClientPicker
               clients={clients}
               picked={picked}
@@ -223,7 +222,7 @@ export default function OwnerBookingForm({
               onOpenClient={onOpenClient}
             />
             {picked && picked.pets.length > 1 && (
-              <p className="mt-2 text-xs text-gray-600">Which pet is this appointment for?</p>
+              <p className="mt-2 text-xs text-gray-600">{t("Which pet is this appointment for?")}</p>
             )}
             {picked && picked.pets.length > 1 && (
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -243,16 +242,16 @@ export default function OwnerBookingForm({
           </div>
         )}
         <div className="sm:col-span-2">
-          <span className={label}>Client&apos;s name</span>
+          <span className={label}>{t("Client's name")}</span>
           <input className={field} maxLength={100} value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} />
         </div>
         <div>
-          <span className={label}>Client&apos;s email</span>
+          <span className={label}>{t("Client's email")}</span>
           <input
             type="email"
             className={`${field} ${noContact ? "border-red-500 ring-2 ring-red-200" : ""}`}
             value={form.clientEmail}
-            placeholder="Email"
+            placeholder={t("Email")}
             onChange={(e) => {
               setNoContact(false);
               set({ clientEmail: e.target.value });
@@ -260,12 +259,12 @@ export default function OwnerBookingForm({
           />
         </div>
         <div>
-          <span className={label}>Client&apos;s mobile number</span>
+          <span className={label}>{t("Client's mobile number")}</span>
           <input
             type="tel"
             className={`${field} ${noContact ? "border-red-500 ring-2 ring-red-200" : ""}`}
             value={form.clientPhone}
-            placeholder="Mobile number"
+            placeholder={t("Mobile number")}
             onChange={(e) => {
               setNoContact(false);
               set({ clientPhone: e.target.value });
@@ -274,32 +273,31 @@ export default function OwnerBookingForm({
         </div>
         <p className="-mt-1 text-xs text-gray-500 sm:col-span-2">
           {noContact
-            ? "⚠️ Add an email or mobile number: without one, the client gets no confirmation or reminders, and this visit can't be linked to their profile."
-            : "Email or phone (or both). Same phone number as before = the same client and pet profiles."}
+            ? t("⚠️ Add an email or mobile number: without one, the client gets no confirmation or reminders, and this visit can't be linked to their profile.") : t("Email or phone (or both). Same phone number as before = the same client and pet profiles.")}
         </p>
         <div>
-          <span className={label}>Pet&apos;s name</span>
+          <span className={label}>{t("Pet's name")}</span>
           <input className={field} maxLength={50} value={form.petName} onChange={(e) => set({ petName: e.target.value })} />
         </div>
         {/* Dogs only / cats only: no choice (app/lib/petKinds.ts). */}
         {!onlySpecies(customer) && (
           <div>
-            <span className={label}>Pet</span>
+            <span className={label}>{t("Pet")}</span>
             <select className={field} value={onlySpecies(customer) ?? form.petType} disabled={Boolean(onlySpecies(customer))} onChange={(e) => set({ petType: e.target.value })}>
-              <option value="dog">Dog</option>
-              <option value="cat">Cat</option>
-              <option value="other">Other</option>
+              <option value="dog">{t("Dog")}</option>
+              <option value="cat">{t("Cat")}</option>
+              <option value="other">{t("Other")}</option>
             </select>
           </div>
           )}
         {homeVisit && (
           <div className="sm:col-span-2">
-            <span className={label}>Client&apos;s address (optional, for your route and drive time)</span>
+            <span className={label}>{t("Client's address (optional, for your route and drive time)")}</span>
             <input className={field} maxLength={300} value={form.location} onChange={(e) => set({ location: e.target.value })} />
           </div>
         )}
         <div className="sm:col-span-2">
-          <span className={label}>{existing ? "Notes (only you see them; leave empty to keep them as they are)" : "Notes (only you see them)"}</span>
+          <span className={label}>{existing ? t("Notes (only you see them; leave empty to keep them as they are)") : t("Notes (only you see them)")}</span>
           <textarea className={field} rows={2} maxLength={1000} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
         </div>
       </div>
@@ -307,16 +305,16 @@ export default function OwnerBookingForm({
       <label className="mt-3 flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={form.notifyClient} onChange={(e) => set({ notifyClient: e.target.checked })} />
         <span>
-          {existing ? "Let the client know if the time changes" : "Send the client a confirmation"}
+          {existing ? t("Let the client know if the time changes") : t("Send the client a confirmation")}
           <span className="block text-xs text-gray-500">
             {byEmail || byText
-              ? `By ${[byEmail && "email", byText && "text"].filter(Boolean).join(" and ")}. Reminders follow automatically.`
-              : "Add an email (or a mobile number, with texts on) to send one. Without an email, only text reminders go out."}
+              ? t(byEmail && byText ? "By email and text. Reminders follow automatically." : byEmail ? "By email. Reminders follow automatically." : "By text. Reminders follow automatically.")
+              : t("Add an email (or a mobile number, with texts on) to send one. Without an email, only text reminders go out.")}
           </span>
         </span>
       </label>
 
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-700">{t(error)}</p>}
       <div className="mt-3 flex gap-2">
         <button
           type="button"
@@ -324,10 +322,10 @@ export default function OwnerBookingForm({
           disabled={saving || !form.service}
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {saving ? "Saving…" : existing ? "Save changes" : "Book appointment"}
+          {saving ? t("Saving…") : existing ? t("Save changes") : t("Book appointment")}
         </button>
         <button type="button" onClick={onCancel} className="rounded-lg border px-4 py-2 text-sm">
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </div>
@@ -351,6 +349,7 @@ function ServicePicker({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const t = useT();
   const picked = value ? splitCombo(customer, value) : [];
   const [custom, setCustom] = useState("");
   const [minutes, setMinutes] = useState(30);
@@ -393,7 +392,7 @@ function ServicePicker({
             type="button"
             onClick={() => toggle(name)}
             className="rounded-full border border-teal-600 bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white"
-            title="Tap to remove"
+            title={t("Tap to remove")}
           >
             ✓ {name} ✕
           </button>
@@ -402,7 +401,7 @@ function ServicePicker({
       <div className="flex flex-wrap items-center gap-2">
         <input
           className="min-w-0 flex-1 rounded-lg border border-gray-300 p-2 text-sm focus:border-indigo-600 focus:outline-none"
-          placeholder="Or type a custom service, e.g. Teeth cleaning"
+          placeholder={t("Or type a custom service, e.g. Teeth cleaning")}
           value={custom}
           maxLength={80}
           onChange={(e) => setCustom(e.target.value)}
@@ -416,7 +415,7 @@ function ServicePicker({
         <select
           className="rounded-lg border border-gray-300 p-2 text-sm"
           value={minutes}
-          aria-label="How long it takes"
+          aria-label={t("How long it takes")}
           onChange={(e) => setMinutes(Number(e.target.value))}
         >
           {DURATION_OPTIONS.filter((m) => m <= 240).map((m) => (
@@ -426,17 +425,17 @@ function ServicePicker({
           ))}
         </select>
         <button type="button" onClick={addCustom} disabled={!custom.trim()} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50">
-          + Add
+          {t("+ Add")}
         </button>
       </div>
       {value ? (
         <p className="text-xs text-gray-600">
-          Takes about <strong>{formatDuration(getServiceDuration(customer, value))}</strong>
+          {t("Takes about")} <strong>{formatDuration(getServiceDuration(customer, value))}</strong>
           {price?.text ? <> · {price.text}</> : null}
-          {custom_.length ? " · custom services have no price on the invoice until you add one" : ""}
+          {custom_.length ? " · " + t("custom services have no price on the invoice until you add one") : ""}
         </p>
       ) : (
-        <p className="text-xs text-amber-700">Pick at least one service.</p>
+        <p className="text-xs text-amber-700">{t("Pick at least one service.")}</p>
       )}
     </div>
   );
@@ -461,6 +460,7 @@ function ClientPicker({
   onClear: () => void;
   onOpenClient?: (email: string) => void;
 }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const matches = useMemo(() => {
@@ -486,11 +486,11 @@ function ClientPicker({
         <span className="flex gap-3 text-xs font-semibold">
           {onOpenClient && (
             <button type="button" onClick={() => onOpenClient(picked.email)} className="text-indigo-700 underline">
-              View profile
+              {t("View profile")}
             </button>
           )}
           <button type="button" onClick={onClear} className="text-gray-600 underline">
-            Change
+            {t("Change")}
           </button>
         </span>
       </div>
@@ -501,7 +501,7 @@ function ClientPicker({
     <div className="relative">
       <input
         className="w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-indigo-600 focus:outline-none"
-        placeholder={`Search ${clients.length} client${clients.length === 1 ? "" : "s"} by name, phone, email or pet (or fill in below for a new one)`}
+        placeholder={t(clients.length === 1 ? "Search 1 client by name, phone, email or pet (or fill in below for a new one)" : "Search {n} clients by name, phone, email or pet (or fill in below for a new one)", { n: clients.length })}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
