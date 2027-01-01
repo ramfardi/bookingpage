@@ -19,7 +19,6 @@ import {
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings, { type Where as MobileWhere } from "@/components/pet/MobileSettings";
-import SmileMeter from "@/components/pet/SmileMeter";
 
 /* Which starter homepage/About texts a new pet site gets (app/lib/i18n/text/salonStarter.ts). */
 type StarterKind = "salon" | "mobile";
@@ -1509,15 +1508,6 @@ async function handleActivate() {
       innerCircumference -
       (currentStepScore / 100) * innerCircumference;
 
-    // Pet grooming: just the dog, smiling more as the site gets better. No texts.
-    if (templateId === "pet") {
-      return (
-        <div className="fixed right-4 top-20 z-40 hidden lg:block">
-          <SmileMeter score={websiteHealthScore} className="h-36 w-36 rounded-3xl shadow-xl ring-4 ring-white" badge={false} />
-        </div>
-      );
-    }
-
     return (
       <div className="fixed right-4 top-20 z-40 hidden lg:block">
         <div className="w-52 rounded-3xl border border-gray-200 bg-white/95 p-4 shadow-xl backdrop-blur">
@@ -1671,15 +1661,6 @@ if (createdSiteId && createdSubdomain) {
     <OwnerLanguageProvider lang={templateId === "pet" ? ownerLang : "en"}>
       <WebsiteHealthScoreCard />
 
-      {templateId === "pet" ? (
-        // Pet grooming: the dog and a progress bar, no texts.
-        <div className="lg:hidden mb-6 flex items-center gap-3 rounded-2xl border bg-white p-3 shadow-sm">
-          <SmileMeter score={websiteHealthScore} className="h-14 w-14 rounded-xl" badge={false} />
-          <div className="h-2 flex-1 rounded-full bg-gray-100">
-            <div className={`${accent.bg} h-2 rounded-full transition-all duration-500`} style={{ width: `${websiteHealthScore}%` }} />
-          </div>
-        </div>
-      ) : (
       <div className="lg:hidden mb-6 rounded-2xl border bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
@@ -1714,7 +1695,6 @@ if (createdSiteId && createdSubdomain) {
           </p>
         )}
       </div>
-      )}
 
       <div className="max-w-2xl mx-auto py-20 px-4">
       {/* From the French / Spanish marketing site: setup in that language or English. */}
