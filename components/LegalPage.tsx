@@ -23,14 +23,21 @@ const HTML_LANG: Record<LegalLang, string> = { en: "en", fr: "fr-CA", es: "es" }
 
 export function legalMetadata(kind: LegalKind, lang: LegalLang): Metadata {
   const doc = LEGAL[lang][kind];
+  const title = `${doc.title} | SimpleBookMe`;
+  const url = `${BASE}${LEGAL_PATHS[lang][kind]}`;
   return {
-    title: `${doc.title} | SimpleBookMe`,
+    title,
     description: doc.description,
+    // Not the root layout's English keywords and share texts.
+    keywords: null,
+    openGraph: { title, description: doc.description, url, siteName: "SimpleBookMe", type: "website" },
+    twitter: { card: "summary", title, description: doc.description },
     alternates: {
-      canonical: `${BASE}${LEGAL_PATHS[lang][kind]}`,
+      canonical: url,
       languages: {
         en: `${BASE}${LEGAL_PATHS.en[kind]}`,
         "fr-CA": `${BASE}${LEGAL_PATHS.fr[kind]}`,
+        fr: `${BASE}${LEGAL_PATHS.fr[kind]}`,
         es: `${BASE}${LEGAL_PATHS.es[kind]}`,
         "x-default": `${BASE}${LEGAL_PATHS.en[kind]}`,
       },

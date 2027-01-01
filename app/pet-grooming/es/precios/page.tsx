@@ -23,13 +23,11 @@ const DESCRIPTION = `Basic ${formatPlanPrice(PET_PLANS.basic)} y Pro ${formatPla
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: {
-    canonical: PAGE_URL,
-    languages: { en: `${BASE}/pet-grooming/pricing`, es: PAGE_URL, "x-default": `${BASE}/pet-grooming/pricing` },
-  },
+  alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESCRIPTION, url: PAGE_URL, siteName: "SimpleBookMe", type: "website", locale: "es_US" },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-  robots: { index: true, follow: true },
+  // Google Ads page: out of search (the Spanish site's pricing is /es/estetica-canina/precios).
+  robots: { index: false, follow: true },
 };
 
 type Group = { icon: string; label: string; items: string[] };

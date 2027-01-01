@@ -26,10 +26,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: ["software para peluquería canina", "estética canina", "agenda para groomers", "peluquería de perros", "grooming móvil", "citas en línea para groomers"],
-  alternates: {
-    canonical: PAGE_URL,
-    languages: { en: `${BASE}/pet-grooming`, es: PAGE_URL, "x-default": `${BASE}/pet-grooming` },
-  },
+  alternates: { canonical: PAGE_URL },
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,
@@ -40,7 +37,9 @@ export const metadata: Metadata = {
     images: [{ url: `${BASE}/images/pet/og-pet-grooming.jpg`, width: 1200, height: 630, alt: "SimpleBookMe para groomers" }],
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [`${BASE}/images/pet/og-pet-grooming.jpg`] },
-  robots: { index: true, follow: true },
+  // Google Ads landing page: kept out of search so it doesn't compete with
+  // the Spanish site (/es/estetica-canina), which has the hreflang. Ads still work.
+  robots: { index: false, follow: true },
 };
 
 const PAINS = [

@@ -111,13 +111,14 @@ export const frCA: MarketingSite = {
 
   landing: {
     meta: {
-      title: "Logiciel de toilettage pour toiletteurs mobiles | SimpleBookMe",
-      description:
-        "Logiciel de toilettage avec réservation en ligne, rappels, fiches des animaux, factures, boutique, optimisation des trajets et mode hors ligne",
+      title: "Logiciel de toilettage et prise de rendez-vous | SimpleBookMe",
+      description: `Logiciel de toilettage en salon ou mobile : réservation en ligne, rappels par courriel et texto, fiches des animaux. ${FREE_BOOKINGS} toilettages gratuits, sans carte.`,
       keywords: [
         "logiciel de toilettage",
         "logiciel toilettage chien",
+        "logiciel pour toiletteur",
         "toilettage mobile",
+        "rappels par texto toilettage",
         "prise de rendez-vous toilettage",
         "réservation en ligne toiletteur",
         "agenda toiletteur",
@@ -127,8 +128,8 @@ export const frCA: MarketingSite = {
         "rappels de rendez-vous toilettage",
       ],
       ogDescription:
-        "Réservation en ligne, rappels, fiches des animaux, factures et boutique sur votre propre site de toilettage, plus l’optimisation des trajets et le mode hors ligne pour les toiletteurs mobiles.",
-      ogImage: "/images/pet/og-pet-grooming.jpg",
+        "Réservation en ligne, rappels par courriel et texto, fiches des animaux, factures et boutique sur votre propre site de toilettage, plus l’optimisation des trajets et le mode hors ligne pour les toiletteurs mobiles.",
+      ogImage: "/images/pet/og-pet-grooming-fr.jpg",
     },
     badge: "pour les toiletteurs",
     eyebrow: "Logiciel de toilettage pour toiletteurs mobiles et à domicile",
@@ -226,6 +227,7 @@ export const frCA: MarketingSite = {
         { q: "J’ai déjà mes habitués. Pourquoi en aurais-je besoin ?", a: "Pour qu’ils reprennent rendez-vous en une minute sans vous texter, et que leurs amis puissent vous trouver et réserver de la même façon." },
         { q: "Puis-je charger plus pour les gros chiens ou les pelages emmêlés ?", a: "Oui. L’estimation utilise votre propre prix pour chaque taille, plus le supplément que vous fixez pour les nœuds. Les propriétaires le voient avant de réserver." },
         { q: "Comment fonctionnent les rappels pour reprendre rendez-vous ?", a: "Vous choisissez à quelle fréquence la plupart des animaux reviennent, par exemple toutes les 6 semaines. Après la confirmation d’un rendez-vous, le propriétaire reçoit automatiquement un courriel une semaine avant la date prévue, avec un bouton pour réserver. S’il réserve plus tôt, le rappel n’est pas envoyé." },
+        { q: "Puis-je envoyer les rappels par texto ?", a: `Oui, avec Pro Plus (${formatPlanPrice(PET_PLANS.proplus)}/mois, entreprises au Canada) : rappels automatiques par texto la veille et textos bidirectionnels avec vos clients, ${PRO_PLUS_TEXTS} textos par mois inclus. Avec tous les forfaits, vous pouvez aussi texter vos clients en un geste depuis votre propre téléphone.` },
         { q: "Puis-je désactiver l’estimation de prix ou les rappels ?", a: "Oui. Les deux sont facultatifs. Activez-les ou désactivez-les, et modifiez vos prix ou l’intervalle, dans l’éditeur de votre site en tout temps." },
         { q: "Et si un propriétaire doit changer l’heure ?", a: "Il peut demander un changement depuis sa confirmation, et vous aussi. Vous recevez tous les deux la mise à jour." },
         { q: "Mes clients verront-ils le site en français ?", a: "Oui. À la création de votre site, choisissez « Français » comme langue de vos clients : votre site, la page de réservation et les courriels que reçoivent vos clients sont en français. Et vous pouvez aussi utiliser l’éditeur et recevoir vos courriels en français." },
@@ -627,7 +629,7 @@ export const frCA: MarketingSite = {
       card: "Confirmations, rappels la veille, rappels pour reprendre rendez-vous quand chaque animal est dû et visites récurrentes, tous envoyés pour vous.",
       meta: {
         title: "Rappels et nouvelles réservations pour toiletteurs | SimpleBookMe",
-        description: "Confirmations avec invitation de calendrier, rappels la veille, rappels quand chaque animal est dû et visites récurrentes. Moins d’absences, horaire plus plein.",
+        description: "Confirmations avec invitation de calendrier, rappels la veille par courriel ou texto, rappels quand chaque animal est dû et visites récurrentes. Moins d’absences.",
       },
       h1: "Moins d’absences. Plus de clients qui reviennent.",
       intro: "Les clients reçoivent une confirmation et un rappel sans que vous leviez le petit doigt. Quand un animal est dû, le propriétaire reçoit un bouton pour réserver : vos habitués restent fidèles.",
@@ -661,6 +663,16 @@ export const frCA: MarketingSite = {
             "Les réponses arrivent directement sur votre téléphone",
           ],
           shot: { file: "reminders-3.webp", alt: "Répéter ce rendez-vous toutes les 6 semaines" },
+        },
+        {
+          title: "Rappels par texto avec Pro Plus",
+          text: `Au Canada, Pro Plus envoie aussi le rappel de la veille par texto aux clients qui le souhaitent, depuis un numéro d’entreprise. Quand un client répond, vous recevez un courriel et vous lui répondez depuis votre boîte Textos dans l’éditeur, sans donner votre numéro personnel.`,
+          bullets: [
+            "Rappel automatique par texto la veille de chaque visite",
+            "Textos bidirectionnels avec vos clients",
+            `${PRO_PLUS_TEXTS} textos par mois inclus; les textos reçus sont gratuits`,
+            "Entreprises au Canada, vers des cellulaires canadiens",
+          ],
         },
       ],
       included: [

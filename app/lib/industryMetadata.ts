@@ -6,16 +6,17 @@ import { pageLanguages } from "./marketing";
 const BASE = "https://simplebookme.com";
 
 /*
- * Spanish versions (pet grooming only, app/pet-grooming/es/...): the English
- * page and its Spanish page point at each other with hreflang, so Google
- * treats them as language versions, not duplicates.
+ * Industries with translated versions (pet grooming only). hreflang goes to
+ * the full translated sites (pageLanguages: /fr/toilettage, /es/estetica-canina,
+ * /ar/pet-grooming). The Spanish Google Ads pages (/pet-grooming/es/...) are
+ * noindex and not part of the hreflang set.
  */
 const SPANISH: Partial<Record<IndustrySlug, { landing: string; pricing: string }>> = {
   "pet-grooming": { landing: "/pet-grooming/es/peluqueria-canina", pricing: "/pet-grooming/es/precios" },
 };
 /* Pet grooming also has full French (Quebec) and Spanish (Mexico) sites (app/lib/marketing). */
 const languages = (url: string, es?: string, page?: "home" | "pricing") =>
-  es ? { languages: { ...(page ? pageLanguages(page) : {}), en: url, es: `${BASE}${es}`, "x-default": url } } : {};
+  es ? { languages: { ...(page ? pageLanguages(page) : {}), en: url, "x-default": url } } : {};
 
 export function industryLandingMetadata(slug: IndustrySlug): Metadata {
   const industry = INDUSTRIES[slug];

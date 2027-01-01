@@ -112,9 +112,8 @@ export const esMX: MarketingSite = {
 
   landing: {
     meta: {
-      title: "Software para estética canina y groomers | SimpleBookMe",
-      description:
-        "Software para estética canina con citas en línea, recordatorios, fichas de mascotas, facturas, tienda, rutas optimizadas y modo sin conexión",
+      title: "Software para estética y peluquería canina | SimpleBookMe",
+      description: `Software para estética canina en local o a domicilio: citas en línea, recordatorios, fichas de mascotas y cobros. Tus primeros ${FREE_BOOKINGS} servicios gratis, sin tarjeta.`,
       keywords: [
         "software para estética canina",
         "programa para estética canina",
@@ -126,10 +125,12 @@ export const esMX: MarketingSite = {
         "app para groomers México",
         "recordatorios de citas grooming",
         "software para peluquería canina",
+        "peluquería canina",
+        "sistema de citas para estética canina",
       ],
       ogDescription:
         "Citas en línea, recordatorios, fichas de mascotas, facturas y tienda en tu propio sitio de estética canina, más rutas optimizadas y modo sin conexión para groomers a domicilio.",
-      ogImage: "/images/pet/og-pet-grooming.jpg",
+      ogImage: "/images/pet/og-pet-grooming-es.jpg",
     },
     badge: "para groomers",
     eyebrow: "Software para estética canina a domicilio y en casa",

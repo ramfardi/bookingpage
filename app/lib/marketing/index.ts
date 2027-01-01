@@ -72,7 +72,13 @@ export function pageLanguages(page: "home" | "pricing" | "about" | { feature: st
                 const f = s.features.find((x) => x.key === page.feature);
                 return f ? siteFeature(s, f.slug) : null;
               })();
-    if (path) out[s.id] = `${BASE_URL}${path}`;
+    if (path) {
+      // Regional code plus the plain language ("fr-CA" and "fr", "es-MX" and
+      // "es"), so French speakers outside Quebec and Spanish speakers in all
+      // of Latin America get the translated page, not the English one.
+      out[s.id] = `${BASE_URL}${path}`;
+      out[s.htmlLang] = `${BASE_URL}${path}`;
+    }
   }
   return out;
 }

@@ -49,6 +49,11 @@ export default function LocalFeaturePage({ site, f }: { site: MarketingSite; f: 
 
   return (
     <div lang={site.htmlLang} dir={site.dir} className="bg-stone-50 text-slate-900 text-[17px] leading-relaxed">
+      {/* These pages are built statically, so the root layout can't read the
+          language from middleware.ts: set <html lang> here instead. */}
+      <script
+        dangerouslySetInnerHTML={{ __html: `document.documentElement.lang=${JSON.stringify(site.htmlLang)};` }}
+      />
       <section className="mx-auto flex max-w-6xl flex-wrap items-center gap-12 px-6 pb-16 pt-12 md:pt-16">
         <div className={`flex min-w-0 flex-[1_1_440px] flex-col gap-5 ${hasShot(hero) ? "" : "max-w-3xl"}`}>
           <Link href={siteHome(site)} className="text-sm font-semibold text-teal-700 hover:underline">

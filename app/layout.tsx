@@ -220,7 +220,10 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const host = (await headers()).get("host") || "";
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") || "";
+  // Translated marketing pages (/fr, /es, /ar): set by middleware.ts.
+  const pageLang = requestHeaders.get("x-page-lang") as "fr" | "es" | "ar" | null;
 
   const cleanHost = host.split(":")[0];
 
@@ -233,8 +236,10 @@ export default async function RootLayout({
   // React cache) so the navbar shows its logo and links in the HTML.
   const hostCustomer = isSubdomain ? await getHostCustomer() : null;
 
+  const htmlLang = hostCustomer ? clientLanguage(hostCustomer) : pageLang ?? "en";
+
   return (
-    <html lang={clientLanguage(hostCustomer)} dir={langDir(clientLanguage(hostCustomer))} className={arabicFont.variable}>
+    <html lang={htmlLang} dir={langDir(htmlLang)} className={arabicFont.variable}>
       <head>
         {/* Google Ads tag: rendered in <body> by <GoogleAdsTag />,
             which skips private pages (edit/activation links). */}
@@ -247,7 +252,8 @@ export default async function RootLayout({
         {/* Who runs SimpleBookMe + its official profiles (SaaSHub...) */}
         {!isSubdomain && <JsonLd data={ORGANIZATION_SCHEMA} />}
 
-        {!isSubdomain && (
+        {/* English description of SimpleBookMe: not on the translated pages. */}
+        {!isSubdomain && !pageLang && (
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
