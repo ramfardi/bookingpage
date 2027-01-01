@@ -63,14 +63,21 @@ export default function SiteReady({
       <div className="overflow-hidden rounded-3xl border bg-white shadow-xl">
         {/* Header */}
         <div className="border-b bg-gradient-to-b from-gray-50 to-white px-6 py-10 text-center sm:px-10">
-          <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white shadow ring-8 ${accent.ring}`}>
-            {pet ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src="/images/pet/paw.svg" alt="" width={48} height={48} className="h-12 w-12" />
-            ) : (
+          {pet ? (
+            // The dog from the setup score, at its happiest: the site is done (public/images/setup, about 3:2).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/images/setup/dog-final.webp"
+              alt=""
+              width={607}
+              height={411}
+              className="mx-auto h-auto w-64 rounded-2xl shadow-lg sm:w-80"
+            />
+          ) : (
+            <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white shadow ring-8 ${accent.ring}`}>
               <span className={`text-3xl ${accent.text}`} aria-hidden="true">✓</span>
-            )}
-          </div>
+            </div>
+          )}
           <p className={`mt-5 text-sm font-semibold uppercase tracking-widest ${accent.text}`}>{t("You're live")}</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
             {businessName ? t("{name} is ready for bookings", { name: businessName }) : t("Your website is ready for bookings")}
