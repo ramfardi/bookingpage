@@ -32,6 +32,13 @@ const site = (await req.json()) as CustomerConfig;
 
 	// sanitize
 	site.subdomain = sanitizeSubdomain(site.subdomain);
+	// Set only by SimpleBookMe (/admin/plans), never by the browser.
+	delete site.canadaOverride;
+	// Country of the signup IP (Vercel adds this header), used by
+	// businessInCanada when no country was typed in (app/lib/canada.ts).
+	const ipCountry = req.headers.get("x-vercel-ip-country")?.trim().toUpperCase() ?? "";
+	if (/^[A-Z]{2}$/.test(ipCountry)) site.signupCountry = ipCountry;
+	else delete site.signupCountry;
 	// Team from setup (app/lib/staff.ts): clean values only.
 	if (site.staff !== undefined) {
 	  const staff = cleanStaff(site.staff);

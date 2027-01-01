@@ -76,6 +76,10 @@ export type CustomerConfig = {
   // Set only by SimpleBookMe on /admin/plans: treat as a Canadian business
   // for Pro Plus and texts (app/lib/canada.ts). The editor keeps the stored value.
   canadaOverride?: boolean;
+  // Country of the visitor's IP when the site was created (Vercel's
+  // x-vercel-ip-country, e.g. "CA"). Set only by /api/create-site; the
+  // editor keeps the stored value. Used when no country was typed in.
+  signupCountry?: string;
 
   templateId: "hairsalon" | "cleaning" |"beauty" | "fitness" | "home" |"accounting" | "pet" | "auto" | "photo";
 

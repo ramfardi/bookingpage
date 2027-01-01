@@ -129,6 +129,10 @@ export async function PUT(
   // "Treat as Canada" is set only on /admin/plans: keep what's stored.
   if ((site.data as CustomerConfig).canadaOverride === true) data.canadaOverride = true;
   else delete data.canadaOverride;
+  // Signup country (from the IP at creation) is set only by /api/create-site.
+  const signupCountry = (site.data as CustomerConfig).signupCountry;
+  if (signupCountry) data.signupCountry = signupCountry;
+  else delete data.signupCountry;
   // Team (app/lib/staff.ts): only clean values. Who can be booked is
   // limited by the plan's seats when booking, not here.
   if (data.staff !== undefined) {

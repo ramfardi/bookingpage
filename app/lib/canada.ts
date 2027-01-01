@@ -60,7 +60,7 @@ const OTHER_COUNTRY = /\b(usa|us|united states|america|uk|united kingdom|england
  * Forgiving about how they were typed; only a clearly different country
  * means no.
  */
-export function businessInCanada(c: Pick<CustomerConfig, "contact" | "timeZone" | "canadaOverride"> | null | undefined): boolean {
+export function businessInCanada(c: Pick<CustomerConfig, "contact" | "timeZone" | "canadaOverride" | "signupCountry"> | null | undefined): boolean {
   // Turned on by hand by SimpleBookMe (/admin/plans).
   if (c?.canadaOverride === true) return true;
   const country = norm(c?.contact?.country);
@@ -70,12 +70,16 @@ export function businessInCanada(c: Pick<CustomerConfig, "contact" | "timeZone" 
   // (Not "CA" alone here: as a province/state that is California.)
   if (province && (hasProvince(province) || /canad/.test(province))) return true;
   if (province && OTHER_COUNTRY.test(province)) return false;
+  // Nothing typed: where they signed up from. (The time zone alone misses
+  // many Canadians: Windows set to "Pacific Time (US & Canada)" reports
+  // America/Los_Angeles, "Eastern" reports America/New_York.)
+  if (c?.signupCountry === "CA") return true;
   return CA_TIME_ZONES.has(c?.timeZone?.trim() ?? "");
 }
 
 /* Why businessInCanada said yes or no (for /admin/plans). */
-export function canadaCheckDetails(c: Pick<CustomerConfig, "contact" | "timeZone"> | null | undefined): string {
-  return `country "${c?.contact?.country ?? ""}", province "${c?.contact?.province ?? ""}", time zone "${c?.timeZone ?? ""}"`;
+export function canadaCheckDetails(c: Pick<CustomerConfig, "contact" | "timeZone" | "signupCountry"> | null | undefined): string {
+  return `country "${c?.contact?.country ?? ""}", province "${c?.contact?.province ?? ""}", time zone "${c?.timeZone ?? ""}", signup IP country "${c?.signupCountry ?? ""}"`;
 }
 
 /* A Canadian number (+1 and a Canadian area code). */
