@@ -19,6 +19,7 @@ import {
 import PetGroomingSettings from "@/components/pet/PetGroomingSettings";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings, { type Where as MobileWhere } from "@/components/pet/MobileSettings";
+import TimeZoneSelect from "@/components/TimeZoneSelect";
 
 /* Which starter homepage/About texts a new pet site gets (app/lib/i18n/text/salonStarter.ts). */
 type StarterKind = "salon" | "mobile";
@@ -255,33 +256,15 @@ export default function SetupPage({
   });
   
   const [timeZone, setTimeZone] = useState("");
-const [timeZoneOptions, setTimeZoneOptions] = useState<string[]>([]);
-
+// Prefilled from the device (the groomer's own time zone); the dropdown lists the rest.
 useEffect(() => {
   let detected = "";
 
   try {
     detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
-    // Leave empty so the owner can enter their timezone.
+    // Leave empty so the owner picks their time zone.
   }
-
-  // This typing also works with older TypeScript Intl definitions.
-  const intl = Intl as typeof Intl & {
-    supportedValuesOf?: (key: "timeZone") => string[];
-  };
-
-  let available: string[] = [];
-
-  try {
-    available = intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    // Manual entry remains available.
-  }
-
-  setTimeZoneOptions(
-    Array.from(new Set([...available, detected, "UTC"].filter(Boolean))).sort()
-  );
 
   setTimeZone((current) => current || detected);
 }, []);
@@ -2718,24 +2701,7 @@ if (createdSiteId && createdSubdomain) {
     {t("Business time zone")}
   </label>
 
-  <input
-    id="business-timezone"
-    type="text"
-    list="business-timezone-options"
-    value={timeZone}
-    onChange={(e) => setTimeZone(e.target.value)}
-    placeholder={t("Example: America/Vancouver")}
-    autoComplete="off"
-    spellCheck={false}
-    aria-describedby="business-timezone-help"
-    className="w-full border p-3 rounded-md"
-  />
-
-  <datalist id="business-timezone-options">
-    {timeZoneOptions.map((zone) => (
-      <option key={zone} value={zone} />
-    ))}
-  </datalist>
+  <TimeZoneSelect id="business-timezone" value={timeZone} onChange={setTimeZone} />
 
   <p id="business-timezone-help" className="text-sm text-gray-500">
     {t("Prefilled from your device. Check that it matches your business location, especially if you are travelling or setting up for someone else.")}

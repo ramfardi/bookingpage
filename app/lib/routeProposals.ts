@@ -502,10 +502,15 @@ export async function answerProposal(id: string, choice: "accept" | "keep"): Pro
 
 /* ---------- settling a plan ---------- */
 
-function movedIcs(p: ProposalRow, customer: CustomerConfig, durationMinutes: number, location: string | null) {
-  const start = new Date(p.new_at);
+function movedIcs(p: ProposalRow, customer: CustomerConfig, durationMinutes: number, location: string | null, date: string) {
+  // Plain local times (no zone), like the confirmation invite: the groomer and
+  // their clients share one time zone, so calendars show exactly the new time.
+  const [y, mo, d0] = date.split("-").map(Number);
+  const [h, mi] = p.new_time.split(":").map(Number);
+  const start = new Date(Date.UTC(y, mo - 1, d0, h, mi));
   const end = new Date(start.getTime() + durationMinutes * 60_000);
-  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0];
+  const stamp = (d: Date) => `${fmt(d)}Z`;
   const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
   const title = `${p.service || "Appointment"}${p.pet_name ? ` for ${p.pet_name}` : ""} - ${customer.businessName || "Appointment"}`;
   return [
@@ -518,7 +523,7 @@ function movedIcs(p: ProposalRow, customer: CustomerConfig, durationMinutes: num
     `UID:${esc(p.event_uid)}`,
     // Higher than the original invite, so calendar apps replace it.
     `SEQUENCE:${Math.max(1, Math.floor(Date.now() / 1000) - 1_700_000_000)}`,
-    `DTSTAMP:${fmt(new Date())}`,
+    `DTSTAMP:${stamp(new Date())}`,
     `DTSTART:${fmt(start)}`,
     `DTEND:${fmt(end)}`,
     `SUMMARY:${esc(title)}`,
@@ -643,7 +648,7 @@ export async function settlePlan(planId: string, justDeclined: ProposalRow[] = [
       if (!claimed?.length) continue; // another request is handling it
       try {
         const moved = await moveAppointment(p, customer, plan.plan_date);
-        const file = movedIcs(p, customer, moved.durationMinutes, moved.location);
+        const file = movedIcs(p, customer, moved.durationMinutes, moved.location, plan.plan_date);
         ics.push({ name: `appointment-${plan.plan_date}-${p.new_time.replace(":", "-")}.ics`, content: file });
         lines.push({ kind: "moved", p: ownerP(p) });
         const email = routeMovedClientEmail({

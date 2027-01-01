@@ -114,6 +114,11 @@ export const TOOLS_TODAY_TEXT: OwnerDict = {
     es: "Consejo: agrégalo a tu pantalla de inicio para que se abra como una app (menú del navegador ⋮ → Agregar a la pantalla principal).",
   },
 
+  // Time zone dropdown (setup and editor)
+  "Choose your time zone": { fr: "Choisissez votre fuseau horaire", es: "Elige tu zona horaria" },
+  "Common time zones": { fr: "Fuseaux horaires courants", es: "Zonas horarias comunes" },
+  "All time zones": { fr: "Tous les fuseaux horaires", es: "Todas las zonas horarias" },
+
   // Before/after slides
   "Couldn't open that photo.": { fr: "Impossible d'ouvrir cette photo.", es: "No se pudo abrir esa foto." },
   "Please choose a photo (JPG or PNG).": { fr: "Veuillez choisir une photo (JPG ou PNG).", es: "Elige una foto (JPG o PNG)." },

@@ -16,6 +16,7 @@ import EditLinkExpired from "@/components/EditLinkExpired";
 import ClientsPanel from "@/components/pet/ClientsPanel";
 import DepositSettings from "@/components/pet/DepositSettings";
 import MobileSettings from "@/components/pet/MobileSettings";
+import TimeZoneSelect from "@/components/TimeZoneSelect";
 import ShopSettings from "@/components/pet/ShopSettings";
 import RoutePanel from "@/components/pet/RoutePanel";
 import OwnerPhotoUpload from "@/components/OwnerPhotoUpload";
@@ -213,26 +214,6 @@ export default function SitePage({
 	  setMatches(found);
 	}, [query]);
 	
-	const [timeZoneOptions, setTimeZoneOptions] = useState<string[]>([]);
-
-useEffect(() => {
-  const intl = Intl as typeof Intl & {
-    supportedValuesOf?: (key: "timeZone") => string[];
-  };
-
-  let zones: string[] = [];
-
-  try {
-    zones = intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    // Manual entry remains available.
-  }
-
-  setTimeZoneOptions(
-    Array.from(new Set([...zones, "UTC"])).sort()
-  );
-}, []);
-
   /* ---------------- RESOLVE PARAMS ---------------- */
   useEffect(() => {
     async function resolveParams() {
@@ -3159,36 +3140,11 @@ const galleryImages = (
     {tr("Time zone")}
   </label>
 
-  <input
+  <TimeZoneSelect
     id="business-timezone"
-    type="text"
-    list="business-timezone-options"
     value={customer.timeZone ?? ""}
-    onChange={(e) => {
-      const value = e.target.value;
-
-      setCustomer((prev) =>
-        prev ? { ...prev, timeZone: value } : prev
-      );
-    }}
-    placeholder={tr("Example: America/Vancouver")}
-    autoComplete="off"
-    spellCheck={false}
-    aria-describedby="business-timezone-help"
-    className="w-full border p-3 rounded-md"
+    onChange={(value) => setCustomer((prev) => (prev ? { ...prev, timeZone: value } : prev))}
   />
-
-  <datalist id="business-timezone-options">
-    {Array.from(
-      new Set([
-        ...timeZoneOptions,
-        ...(customer.timeZone ? [customer.timeZone] : []),
-      ])
-    ).map((zone) => (
-      <option key={zone} value={zone} />
-    ))}
-  </datalist>
-
   <button
     type="button"
     className="mt-2 text-sm text-indigo-600 underline"

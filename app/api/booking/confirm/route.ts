@@ -155,31 +155,6 @@ function getErrorMessage(error: unknown) {
   }
 }
 
-// Preserve the existing calendar helper's metadata and replace only event times.
-function applyUtcCalendarTimes(ics: string, start: string, end: string) {
-  let startCount = 0;
-  let endCount = 0;
-  const result = ics
-    .replace(
-      /^DTSTART(?:;[^:\r\n]*)?:[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*/gm,
-      () => {
-        startCount += 1;
-        return `DTSTART:${start}`;
-      }
-    )
-    .replace(
-      /^DTEND(?:;[^:\r\n]*)?:[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*/gm,
-      () => {
-        endCount += 1;
-        return `DTEND:${end}`;
-      }
-    );
-  if (startCount !== 1 || endCount !== 1) {
-    throw new Error("Calendar helper must produce one DTSTART and one DTEND");
-  }
-  return result;
-}
-
 /* =====================
    Browser response helper
 ===================== */
@@ -682,21 +657,15 @@ const safeBusinessContactPhone =
     const APPOINTMENT_DURATION_MINUTES =
       durationMinutes;
 
-    const formatUtcCalendarTime = (milliseconds: number) =>
-      new Date(milliseconds).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 
-    const { start: calendarStart, end: calendarEnd } = calendarInstant
-      ? {
-          start: formatUtcCalendarTime(calendarInstant.epochMilliseconds),
-          end: formatUtcCalendarTime(
-            calendarInstant.epochMilliseconds + APPOINTMENT_DURATION_MINUTES * 60_000
-          ),
-        }
-      : buildCalendarDateTimeRange(
-          cleanDate,
-          cleanTime,
-          APPOINTMENT_DURATION_MINUTES
-        );
+    // Plain local times (no zone): the groomer and their clients share one time
+    // zone, so calendars show exactly the booked time, whatever time zone rules
+    // the phone or the server has.
+    const { start: calendarStart, end: calendarEnd } = buildCalendarDateTimeRange(
+      appointmentDate,
+      appointmentTime,
+      APPOINTMENT_DURATION_MINUTES
+    );
 
     /*
      * Calendar title:
@@ -756,10 +725,10 @@ const safeBusinessContactPhone =
         calendarDescription,
 
       date:
-        cleanDate,
+        appointmentDate,
 
       time:
-        cleanTime,
+        appointmentTime,
 
       durationMinutes:
         APPOINTMENT_DURATION_MINUTES,
@@ -767,9 +736,7 @@ const safeBusinessContactPhone =
       location: travel?.location,
     });
 
-    const ics = calendarInstant
-      ? applyUtcCalendarTimes(originalIcs, calendarStart, calendarEnd)
-      : originalIcs;
+    const ics = originalIcs;
 
     const attachment = {
       filename:
