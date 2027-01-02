@@ -80,11 +80,19 @@ export type CustomerConfig = {
   // x-vercel-ip-country, e.g. "CA"). Set only by /api/create-site; the
   // editor keeps the stored value. Used when no country was typed in.
   signupCountry?: string;
+  // Region of the signup IP (x-vercel-ip-country-region, e.g. "QC"). Same rules as signupCountry.
+  signupRegion?: string;
   // Earnings settings (editor -> 💰 Earnings, app/lib/revenue.ts). Saved only
   // by /api/site/{id}/revenue; the editor keeps the stored value.
   accounting?: {
     setAsidePercent?: number; // "Set aside for taxes": share of profit, 0 = off
     province?: string; // Canada: sales tax report province (app/lib/canadaTax.ts)
+    // Simple sales tax estimate (app/lib/salesTaxSimple.ts)
+    taxPlace?: string; // "CA-QC", "GB", "US", "OTHER"...
+    taxRates?: { name: string; rate: number; recoverable: boolean }[]; // own rates (unset: the place's)
+    pricesIncludeTax?: boolean; // unset: the place's usual way
+    taxMode?: "simple" | "invoices"; // Canada: which sales tax report shows
+    taxManual?: boolean; // true: taxPlace / taxRates chosen by the groomer; otherwise automatic (Contact info, signup place)
   };
 
   templateId: "hairsalon" | "cleaning" |"beauty" | "fitness" | "home" |"accounting" | "pet" | "auto" | "photo";

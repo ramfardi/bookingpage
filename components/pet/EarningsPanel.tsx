@@ -95,7 +95,7 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
   const hasTeam = Boolean(data?.hasTeam);
   const picked = buckets.find((b) => b.key === pickedKey) ?? current;
   const share = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");
-  const canada = Boolean(data?.salesTax);
+  const canada = Boolean(data?.salesTax?.canada);
   const quebec = data?.salesTax?.province === "QC";
 
   return (

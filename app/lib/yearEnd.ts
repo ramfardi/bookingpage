@@ -9,7 +9,7 @@ import { buildReport, salesTaxMonths, type RevenueReport, type SalesTax } from "
 import { getMonthReport } from "@/app/lib/mileageReport";
 import { EXPENSE_CATEGORIES } from "@/app/lib/expenseCategories";
 import { provinceOf } from "@/app/lib/canadaTax";
-import { businessInCanada } from "@/app/lib/canada";
+import { placeOf, ratesFor, simpleTax, type SimpleTaxResult } from "@/app/lib/salesTaxSimple";
 import { getEntitlements } from "@/app/lib/plan";
 import { editUrlFor } from "@/app/lib/siteAccess";
 import { EmailBuilder, SIMPLEBOOKME_THEME, ACCENTS, bold } from "@/app/lib/email/template";
@@ -38,7 +38,13 @@ export type YearPack = {
   profit: number;
   setAsidePercent: number;
   setAside: number;
-  salesTax: (SalesTax & { totals: { GST: number; HST: number; QST: number; PST: number; other: number; gstPaid: number; qstPaid: number } }) | null;
+  salesTax:
+    | (SalesTax & {
+        totals: { GST: number; HST: number; QST: number; PST: number; other: number; gstPaid: number; qstPaid: number; invoices: number };
+        // Simple estimate from where they're based (null: no place chosen)
+        estimate: { place: string; rates: string; pricesIncludeTax: boolean; result: SimpleTaxResult } | null;
+      })
+    | null;
   distance: { value: number; unit: "km" | "mi" } | null;
   months: RevenueReport["buckets"];
   missingPrices: number;
@@ -70,7 +76,7 @@ export async function yearPack(siteId: string, customer: CustomerConfig, year: n
   for (const b of report.buckets) for (const [k, v] of Object.entries(b.expensesByCategory)) byCategory[k] = round2((byCategory[k] ?? 0) + v);
 
   let salesTax: YearPack["salesTax"] = null;
-  if (businessInCanada(customer)) {
+  {
     const end = Temporal.PlainDate.compare(last, today) > 0 ? today : last;
     const st = await salesTaxMonths(siteId, customer, report.expenses, today, tz, { from: first, to: end });
     const t = (f: (m: SalesTax["months"][number]) => number) => round2(st.months.reduce((n, m) => n + f(m), 0));
@@ -84,8 +90,21 @@ export async function yearPack(siteId: string, customer: CustomerConfig, year: n
         other: t((m) => m.other),
         gstPaid: t((m) => m.gstPaid),
         qstPaid: t((m) => m.qstPaid),
+        invoices: t((m) => m.invoices),
       },
+      estimate: null,
     };
+    const place = placeOf(st.simple.place);
+    if (place) {
+      const rates = ratesFor(place, st.simple.customRates);
+      const includeTax = st.simple.pricesIncludeTax ?? Boolean(place.includeTax);
+      salesTax.estimate = {
+        place: place.name,
+        rates: rates.map((r) => `${r.name} ${r.rate}%`).join(" + "),
+        pricesIncludeTax: includeTax,
+        result: simpleTax({ sales: t((m) => m.sales), taxableExpenses: t((m) => m.taxableExpenses) }, rates, includeTax),
+      };
+    }
   }
 
   // Mobile groomers: distance driven, month by month (an estimate, see mileageReport.ts).
@@ -165,11 +184,23 @@ export function yearPackCsv(p: YearPack): string {
   out.push("");
   out.push(row("PROFIT (income - team pay - expenses)", p.profit));
   if (p.setAsidePercent) out.push(row(`Set aside for income tax (${p.setAsidePercent}% of profit, estimate)`, p.setAside));
-  if (p.salesTax) {
+  const est = p.salesTax?.estimate;
+  if (est && est.result.lines.some((l) => l.rate > 0)) {
+    out.push("");
+    out.push(row(`SALES TAX ESTIMATE (${est.place}: ${est.rates}${est.pricesIncludeTax ? ", prices include tax" : ""})`, "Amount"));
+    out.push(row("Sales before tax (services, travel, shop)", est.result.salesBeforeTax));
+    for (const l of est.result.lines) {
+      out.push(row(`${l.name} on sales`, l.onSales));
+      if (l.recoverable) out.push(row(`${l.name} in expenses (estimate, claimable)`, l.inExpenses));
+      out.push(row(`${l.name} to pay`, l.net));
+    }
+    out.push(row("Total sales tax to pay (estimate)", est.result.net));
+  }
+  if (p.salesTax?.canada && (p.salesTax.totals.invoices > 0 || p.salesTax.totals.gstPaid > 0 || p.salesTax.totals.qstPaid > 0)) {
     const t = p.salesTax.totals;
     const prov = provinceOf(p.salesTax.province);
     out.push("");
-    out.push(row(`SALES TAX${prov ? ` (${prov.name})` : ""}`, "Amount"));
+    out.push(row(`SALES TAX FROM INVOICES${prov ? ` (${prov.name})` : ""}`, "Amount"));
     if (t.GST) out.push(row("GST collected", t.GST));
     if (t.HST) out.push(row("HST collected", t.HST));
     if (t.QST) out.push(row("QST collected", t.QST));

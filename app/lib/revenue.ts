@@ -9,7 +9,8 @@ import { cleanLines, linesTotal } from "@/app/lib/shop";
 import { teamEarnings } from "@/app/lib/staffEarnings";
 import { expenseHits, listExpenses, type Expense } from "@/app/lib/expenses";
 import { businessInCanada } from "@/app/lib/canada";
-import { reportProvince, taxKind, type TaxKind } from "@/app/lib/canadaTax";
+import { provinceOf, reportProvince, taxKind, type TaxKind } from "@/app/lib/canadaTax";
+import { TAXABLE_EXPENSE_CATEGORIES, choosePlace, cleanRates, placeFromContact, placeOf, type SimpleRate } from "@/app/lib/salesTaxSimple";
 import { ownerLanguage } from "@/app/lib/i18n/owner";
 
 /*
@@ -28,8 +29,9 @@ import { ownerLanguage } from "@/app/lib/i18n/owner";
  * - Expenses (app/lib/expenses.ts) come off too: profit = total - team pay
  *   - expenses. "Set aside for taxes" is a share of the profit the groomer
  *   chooses (customer.accounting.setAsidePercent).
- * - Canada only: sales tax collected per month (invoice tax lines) and tax
- *   paid on expenses, for the sales tax report (app/lib/canadaTax.ts).
+ * - Sales tax, per month: taxable sales and expenses for the simple
+ *   estimate (every country, app/lib/salesTaxSimple.ts), and in Canada the
+ *   tax on invoices and noted on expenses (app/lib/canadaTax.ts).
  */
 
 export type Period = "week" | "month" | "year";
@@ -70,12 +72,24 @@ export type TaxMonth = {
   gstPaid: number; // GST/HST paid on expenses (ITCs)
   qstPaid: number; // QST paid on expenses (ITRs)
   invoices: number;
+  sales: number; // services + travel + shop from visits that took place (simple estimate)
+  taxableExpenses: number; // expenses in categories that usually include tax (simple estimate)
 };
 
 export type SalesTax = {
-  province: string | null; // null: the groomer hasn't chosen yet
+  canada: boolean; // the invoice-based report is for Canada only
+  province: string | null; // invoice report: null until chosen
   months: TaxMonth[]; // oldest first, the last 24 months
   invoiceTaxes: { name: string; rate: number }[]; // what invoices add now (Payments)
+  simple: {
+    place: string | null; // null: not chosen yet
+    customRates: SimpleRate[] | null; // the groomer's own rates (null: the place's); manual only
+    pricesIncludeTax: boolean | null; // null: the place's usual way
+    auto: boolean; // automatic: place from Contact info, the place's rates
+    autoAvailable: boolean; // Contact info gives a place
+    suggested: boolean; // manual, not confirmed: place is a suggestion from the signup place
+  };
+  mode: "simple" | "invoices";
 };
 
 export type RevenueReport = {
@@ -88,7 +102,7 @@ export type RevenueReport = {
   expenses: Expense[]; // everything entered up to today, newest first
   expensesReady: boolean; // false: supabase/accounting.sql not run yet
   setAsidePercent: number; // 0: off
-  salesTax: SalesTax | null; // Canada only
+  salesTax: SalesTax | null;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -320,7 +334,7 @@ export async function buildReport(
     };
   });
 
-  const salesTax = opts.salesTax && businessInCanada(customer) ? await salesTaxMonths(siteId, customer, expenses, today, tz) : null;
+  const salesTax = opts.salesTax ? await salesTaxMonths(siteId, customer, expenses, today, tz) : null;
 
   return {
     currency: currencySymbol(customer),
@@ -337,10 +351,13 @@ export async function buildReport(
 }
 
 /*
- * Canada: sales tax per month for the last 24 months (or from..to for the
- * year-end pack). Collected: tax lines on invoices sent to clients (sent or
- * paid; drafts don't count), on the day they were sent. Paid: the GST/HST
- * and QST noted on expenses.
+ * Sales tax per month for the last 24 months (or from..to for the year-end
+ * pack).
+ * - Simple estimate (everyone): taxable sales from visits that took place
+ *   and expenses in taxable categories.
+ * - Canada, from invoices: tax lines on invoices sent to clients (sent or
+ *   paid; drafts don't count), on the day they were sent, and the GST/HST
+ *   and QST noted on expenses.
  */
 export async function salesTaxMonths(
   siteId: string,
@@ -354,10 +371,34 @@ export async function salesTaxMonths(
   const to = range?.to ?? today;
   const months = new Map<string, TaxMonth>();
   for (let m = from.toPlainYearMonth(); Temporal.PlainYearMonth.compare(m, to.toPlainYearMonth()) <= 0; m = m.add({ months: 1 })) {
-    months.set(m.toString(), { month: m.toString(), collected: { GST: 0, HST: 0, QST: 0, PST: 0 }, other: 0, gstPaid: 0, qstPaid: 0, invoices: 0 });
+    months.set(m.toString(), { month: m.toString(), collected: { GST: 0, HST: 0, QST: 0, PST: 0 }, other: 0, gstPaid: 0, qstPaid: 0, invoices: 0, sales: 0, taxableExpenses: 0 });
+  }
+  const canada = businessInCanada(customer);
+
+  // Taxable sales: services, travel fees and shop items of visits that took place.
+  const db = getSupabase();
+  const endMs = Math.min(Date.now(), startOfMs(to.add({ days: 1 }), tz));
+  for (let off = 0; off < 40_000; off += 1000) {
+    const { data: rows, error } = await db
+      .from("booking_appointments")
+      .select("appointment_at, service, travel_fee, shop_items, status")
+      .eq("site_id", siteId)
+      .gte("appointment_at", new Date(startOfMs(from, tz)).toISOString())
+      .lt("appointment_at", new Date(endMs).toISOString())
+      .order("appointment_at")
+      .range(off, off + 999);
+    if (error) throw new Error(`appointments: ${error.message}`);
+    for (const r of (rows ?? []) as Record<string, unknown>[]) {
+      if (String(r.status ?? "confirmed") === "no_show") continue;
+      const m = months.get(localDate(new Date(String(r.appointment_at)).getTime(), tz).toString().slice(0, 7));
+      if (!m) continue;
+      const fee = Number(r.travel_fee);
+      m.sales += (servicePrice(customer, String(r.service ?? "")).amount ?? 0) + (Number.isFinite(fee) && fee > 0 ? fee : 0) + linesTotal(cleanLines(r.shop_items));
+    }
+    if (!rows || rows.length < 1000) break;
   }
 
-  const { data } = await getSupabase()
+  const { data } = await db
     .from("invoices")
     .select("items, status, sent_at")
     .eq("site_id", siteId)
@@ -387,6 +428,7 @@ export async function salesTaxMonths(
     if (!m) continue;
     m.gstPaid += hit.gstPaid ?? 0;
     m.qstPaid += hit.qstPaid ?? 0;
+    if (TAXABLE_EXPENSE_CATEGORIES.includes(hit.category)) m.taxableExpenses += hit.amount;
   }
 
   const r = (m: TaxMonth): TaxMonth => ({
@@ -395,12 +437,27 @@ export async function salesTaxMonths(
     other: round2(m.other),
     gstPaid: round2(m.gstPaid),
     qstPaid: round2(m.qstPaid),
+    sales: round2(m.sales),
+    taxableExpenses: round2(m.taxableExpenses),
   });
 
+  const a = customer.accounting;
+  const choice = choosePlace(a, { canada, ownerLanguage: ownerLanguage(customer), signupCountry: customer.signupCountry, signupRegion: customer.signupRegion, contact: customer.contact });
   return {
-    province: reportProvince(customer.accounting, ownerLanguage(customer)),
+    canada,
+    // Invoice report: the chosen province, else Contact info, else Quebec for French editors.
+    province: provinceOf(a?.province) ? a!.province! : placeFromContact(customer.contact)?.startsWith("CA-") ? placeFromContact(customer.contact)!.slice(3) : reportProvince(a, ownerLanguage(customer)),
     months: [...months.values()].map(r),
     invoiceTaxes: customer.payments?.taxes ?? [],
+    simple: {
+      place: placeOf(choice.place) ? choice.place : null,
+      customRates: choice.auto ? null : cleanRates(a?.taxRates),
+      pricesIncludeTax: typeof a?.pricesIncludeTax === "boolean" ? a.pricesIncludeTax : null,
+      auto: choice.auto,
+      autoAvailable: choice.autoAvailable,
+      suggested: choice.suggested,
+    },
+    mode: canada && a?.taxMode === "invoices" ? "invoices" : "simple",
   };
 }
 

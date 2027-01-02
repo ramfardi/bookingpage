@@ -10,6 +10,7 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { addAdjustment, removeAdjustment, revenueReport, type Period } from "@/app/lib/revenue";
 import { addExpense, removeExpense, stopExpense } from "@/app/lib/expenses";
 import { provinceOf } from "@/app/lib/canadaTax";
+import { cleanRates, placeOf } from "@/app/lib/salesTaxSimple";
 import { getSupabase } from "@/app/lib/supabase";
 
 /*
@@ -22,7 +23,8 @@ import { getSupabase } from "@/app/lib/supabase";
  * POST { action: "expense-add", date, amount, category, note?, repeat?, gstPaid?, qstPaid? }
  * POST { action: "expense-stop", id, lastDay }   monthly: stop after lastDay
  * POST { action: "expense-remove", id }
- * POST { action: "settings", setAsidePercent?, province? }  saved in sites.data.accounting
+ * POST { action: "settings", setAsidePercent?, province?, taxPlace?, taxRates? (null: the place's), pricesIncludeTax? (null: usual), taxMode? }
+ *      saved in sites.data.accounting
  */
 const noStore = { "Cache-Control": "no-store" };
 
@@ -107,6 +109,31 @@ async function saveSettings(siteId: string, body: Record<string, unknown>) {
     if (body.province === null || body.province === "") delete accounting.province;
     else if (provinceOf(body.province)) accounting.province = String(body.province);
     else throw new Error("Choose your province.");
+  }
+  if ("taxPlace" in body) {
+    if (!placeOf(body.taxPlace)) throw new Error("Choose where you're based.");
+    if (accounting.taxPlace !== body.taxPlace) delete accounting.taxRates; // a new place starts from its own rates
+    accounting.taxPlace = String(body.taxPlace);
+    accounting.taxManual = true; // choosing a place is manual mode
+  }
+  if ("taxRates" in body) {
+    if (body.taxRates === null) delete accounting.taxRates;
+    else {
+      const rates = cleanRates(body.taxRates);
+      if (!rates) throw new Error("Enter each rate as a percentage from 0 to 30.");
+      accounting.taxRates = rates;
+      accounting.taxManual = true; // own rates are manual mode
+    }
+  }
+  if ("pricesIncludeTax" in body) {
+    if (body.pricesIncludeTax === null) delete accounting.pricesIncludeTax;
+    else accounting.pricesIncludeTax = body.pricesIncludeTax === true;
+  }
+  if ("taxMode" in body) accounting.taxMode = body.taxMode === "invoices" ? "invoices" : "simple";
+  // Automatic (from Contact info) or manual; a manual place and rates are kept for switching back.
+  if ("taxManual" in body) {
+    accounting.taxManual = body.taxManual === true;
+    if (accounting.taxManual && !placeOf(accounting.taxPlace) && placeOf(body.taxPlace ?? body.startPlace)) accounting.taxPlace = String(body.taxPlace ?? body.startPlace);
   }
   const { error: saveError } = await db.from("sites").update({ data: { ...data, accounting } }).eq("site_id", siteId);
   if (saveError) throw new Error("Couldn't save.");

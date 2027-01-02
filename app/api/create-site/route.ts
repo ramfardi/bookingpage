@@ -39,6 +39,10 @@ const site = (await req.json()) as CustomerConfig;
 	const ipCountry = req.headers.get("x-vercel-ip-country")?.trim().toUpperCase() ?? "";
 	if (/^[A-Z]{2}$/.test(ipCountry)) site.signupCountry = ipCountry;
 	else delete site.signupCountry;
+	// Province / state of the signup IP (e.g. "QC"): the automatic sales tax place (app/lib/salesTaxSimple.ts).
+	const ipRegion = req.headers.get("x-vercel-ip-country-region")?.trim().toUpperCase() ?? "";
+	if (site.signupCountry && /^[A-Z0-9]{1,3}$/.test(ipRegion)) site.signupRegion = ipRegion;
+	else delete site.signupRegion;
 	// Team from setup (app/lib/staff.ts): clean values only.
 	if (site.staff !== undefined) {
 	  const staff = cleanStaff(site.staff);

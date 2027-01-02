@@ -6,6 +6,8 @@ import { useT } from "@/components/OwnerLanguage";
 import CanadaFlag from "@/components/CanadaFlag";
 import { PROVINCES, federalKind, provinceOf, taxKind } from "@/app/lib/canadaTax";
 import type { SalesTax, TaxMonth } from "@/app/lib/revenue";
+import SimpleTaxReport from "./SimpleTaxReport";
+import { groupKey, type Freq } from "./taxPeriods";
 
 /*
  * Editor → 💰 Earnings → Sales tax report (businesses in Canada only).
@@ -14,19 +16,6 @@ import type { SalesTax, TaxMonth } from "@/app/lib/revenue";
  * The province decides which taxes apply (app/lib/canadaTax.ts).
  */
 
-type Freq = "month" | "quarter" | "year";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function groupKey(month: string, freq: Freq) {
-  const [y, m] = month.split("-").map(Number);
-  if (freq === "year") return { key: String(y), label: String(y) };
-  if (freq === "quarter") {
-    const q = Math.floor((m - 1) / 3);
-    return { key: `${y}-Q${q + 1}`, label: `${MONTHS[q * 3]}–${MONTHS[q * 3 + 2]} ${y}` };
-  }
-  return { key: month, label: `${MONTHS[m - 1]} ${y}` };
-}
 
 type Row = { key: string; label: string; GST: number; HST: number; QST: number; PST: number; other: number; gstPaid: number; qstPaid: number; invoices: number };
 
@@ -48,6 +37,10 @@ function group(months: TaxMonth[], freq: Freq): Row[] {
   return [...rows.values()].reverse();
 }
 
+/*
+ * Sales tax: the simple estimate (every country, from where you're based),
+ * and in Canada also the report from your invoices.
+ */
 export default function SalesTaxSection({
   salesTax,
   money,
@@ -58,6 +51,44 @@ export default function SalesTaxSection({
   money: (n: number) => string;
   post: (body: unknown) => Promise<boolean>;
   saving: boolean;
+}) {
+  const t = useT();
+  const tabs = salesTax.canada ? (
+    <div className="inline-flex rounded-full border bg-white p-0.5 text-xs">
+      {(["simple", "invoices"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={salesTax.mode === m}
+          disabled={saving}
+          onClick={() => salesTax.mode !== m && post({ action: "settings", taxMode: m })}
+          className={`rounded-full px-3 py-1 font-medium ${salesTax.mode === m ? "bg-slate-900 text-white" : "text-gray-700"}`}
+        >
+          {m === "simple" ? t("Simple estimate") : t("From my invoices")}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  return salesTax.mode === "invoices" && salesTax.canada ? (
+    <InvoiceTaxReport salesTax={salesTax} money={money} post={post} saving={saving} tabs={tabs} />
+  ) : (
+    <SimpleTaxReport salesTax={salesTax} money={money} post={post} saving={saving} tabs={tabs} />
+  );
+}
+
+/* Canada: from the tax lines on your invoices and the tax noted on expenses. */
+function InvoiceTaxReport({
+  salesTax,
+  money,
+  post,
+  saving,
+  tabs,
+}: {
+  salesTax: SalesTax;
+  money: (n: number) => string;
+  post: (body: unknown) => Promise<boolean>;
+  saving: boolean;
+  tabs: React.ReactNode;
 }) {
   const t = useT();
   const [freq, setFreq] = useState<Freq>("quarter");
@@ -88,6 +119,7 @@ export default function SalesTaxSection({
         <h3 className="flex items-center gap-2 font-semibold">
           <CanadaFlag className="h-3 w-6 rounded-[2px] ring-1 ring-red-200" /> {t("Sales tax report")}
         </h3>
+        <div className="mt-2">{tabs}</div>
         <p className="mt-1 text-sm text-gray-500">{t("Choose your province to see the GST/HST (and PST or QST) you collected and what you owe, ready for your return.")}</p>
         <div className="mt-3">{picker}</div>
       </section>
@@ -113,6 +145,7 @@ export default function SalesTaxSection({
         <h3 className="flex items-center gap-2 font-semibold">
           <CanadaFlag className="h-3 w-6 rounded-[2px] ring-1 ring-red-200" /> {t("Sales tax report")}
         </h3>
+        {tabs}
         <div className="flex flex-wrap items-center gap-3">
           {picker}
           <label className="flex items-center gap-2 text-sm">

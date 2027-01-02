@@ -137,6 +137,9 @@ export async function PUT(
   const signupCountry = (site.data as CustomerConfig).signupCountry;
   if (signupCountry) data.signupCountry = signupCountry;
   else delete data.signupCountry;
+  const signupRegion = (site.data as CustomerConfig).signupRegion;
+  if (signupRegion) data.signupRegion = signupRegion;
+  else delete data.signupRegion;
   // Team (app/lib/staff.ts): only clean values. Who can be booked is
   // limited by the plan's seats when booking, not here.
   if (data.staff !== undefined) {
