@@ -21,9 +21,12 @@ import { PROVINCES, provinceOf } from "./canadaTax";
 
 export type SimpleRate = { name: string; rate: number; recoverable: boolean };
 
+export type TaxRegion = "canada" | "english" | "latam" | "europe" | "other";
+
 export type TaxPlace = {
-  code: string; // "CA-QC", "GB", "US", "OTHER"...
-  name: string;
+  code: string; // "CA-QC", "GB", "MX", "FR", "OTHER"...
+  name: string; // English; the editor translates it
+  region?: TaxRegion; // groups the list (Canada provinces: "canada")
   rates: SimpleRate[];
   note?: string; // registration threshold and the like
   includeTax?: boolean; // prices usually include tax there
@@ -45,16 +48,55 @@ export const COUNTRY_PLACES: TaxPlace[] = [
   { code: "NZ", name: "New Zealand", rates: [{ name: "GST", rate: 15, recoverable: true }], includeTax: true, note: "You only charge GST once you're registered (required above $60,000 in sales a year)." },
   { code: "ZA", name: "South Africa", rates: [{ name: "VAT", rate: 15, recoverable: true }], includeTax: true, note: "You only charge VAT once you're a registered vendor (required above R1 million in sales a year)." },
   { code: "US", name: "United States", rates: [{ name: "Sales tax", rate: 0, recoverable: false }], note: "Pet grooming is taxed in only some states and cities. If you charge sales tax, enter your state + local rate." },
-  { code: "OTHER", name: "Somewhere else", rates: [{ name: "Sales tax", rate: 0, recoverable: true }], note: "Enter the sales tax or VAT rate you charge, if any." },
+
+  // Latin America and Spain (the Spanish site). Consumer prices usually include IVA.
+  { code: "MX", name: "Mexico", region: "latam", rates: [{ name: "IVA", rate: 16, recoverable: true }], includeTax: true, note: "In the northern and southern border regions the IVA rate can be 8%: change it here if that's you." },
+  { code: "PR", name: "Puerto Rico", region: "latam", rates: [{ name: "IVU", rate: 11.5, recoverable: false }], note: "IVU: 10.5% state + 1% municipal, usually added on top of the price." },
+  { code: "CO", name: "Colombia", region: "latam", rates: [{ name: "IVA", rate: 19, recoverable: true }], includeTax: true, note: "You only charge IVA if you're responsible for IVA (small businesses under the threshold usually aren't)." },
+  { code: "CL", name: "Chile", region: "latam", rates: [{ name: "IVA", rate: 19, recoverable: true }], includeTax: true },
+  { code: "CR", name: "Costa Rica", region: "latam", rates: [{ name: "IVA", rate: 13, recoverable: true }], includeTax: true },
+  { code: "PA", name: "Panama", region: "latam", rates: [{ name: "ITBMS", rate: 7, recoverable: true }], includeTax: true },
+  { code: "PE", name: "Peru", region: "latam", rates: [{ name: "IGV", rate: 18, recoverable: true }], includeTax: true },
+  { code: "DO", name: "Dominican Republic", region: "latam", rates: [{ name: "ITBIS", rate: 18, recoverable: true }], includeTax: true },
+  { code: "AR", name: "Argentina", region: "latam", rates: [{ name: "IVA", rate: 21, recoverable: true }], includeTax: true, note: "Monotributo taxpayers don't charge IVA: set the rate to 0% if that's you." },
+  { code: "EC", name: "Ecuador", region: "latam", rates: [{ name: "IVA", rate: 15, recoverable: true }], includeTax: true },
+  { code: "GT", name: "Guatemala", region: "latam", rates: [{ name: "IVA", rate: 12, recoverable: true }], includeTax: true },
+  { code: "UY", name: "Uruguay", region: "latam", rates: [{ name: "IVA", rate: 22, recoverable: true }], includeTax: true },
+  { code: "ES", name: "Spain", region: "europe", rates: [{ name: "VAT", rate: 21, recoverable: true }], includeTax: true },
+
+  // France (the French site, with Quebec above).
+  { code: "FR", name: "France", region: "europe", rates: [{ name: "VAT", rate: 20, recoverable: true }], includeTax: true, note: "Under the VAT exemption for small businesses (franchise en base), you don't charge VAT: set the rate to 0%." },
+
+  { code: "OTHER", name: "Somewhere else", region: "other", rates: [{ name: "Sales tax", rate: 0, recoverable: true }], note: "Enter the sales tax or VAT rate you charge, if any." },
 ];
 
 export const placeOf = (code: unknown): TaxPlace | null =>
   [...CANADA_PLACES, ...COUNTRY_PLACES].find((p) => p.code === code) ?? null;
 
+export const regionOf = (p: TaxPlace): TaxRegion => p.region ?? (p.code.startsWith("CA-") ? "canada" : "english");
+
+/* List groups, in the order that suits the groomer's language. */
+export function placeGroups(lang: string): { region: TaxRegion; label: string; places: TaxPlace[] }[] {
+  const label: Record<TaxRegion, string> = {
+    canada: "Canada",
+    english: "English-speaking countries",
+    latam: "Latin America",
+    europe: "Europe",
+    other: "Other",
+  };
+  const order: TaxRegion[] =
+    lang === "es" ? ["latam", "europe", "canada", "english", "other"] : lang === "fr" ? ["canada", "europe", "english", "latam", "other"] : ["canada", "english", "europe", "latam", "other"];
+  const all = [...CANADA_PLACES, ...COUNTRY_PLACES];
+  return order.map((region) => ({ region, label: label[region], places: all.filter((p) => regionOf(p) === region) })).filter((g) => g.places.length);
+}
+
 /* Expense categories that usually include sales tax (insurance and bank fees don't). */
 export const TAXABLE_EXPENSE_CATEGORIES = ["products", "fuel", "vehicle", "rent", "equipment", "software", "marketing", "other"];
 
-const SIGNUP_TO_PLACE: Record<string, string> = { GB: "GB", UK: "GB", IE: "IE", AU: "AU", NZ: "NZ", ZA: "ZA", US: "US" };
+const SIGNUP_TO_PLACE: Record<string, string> = {
+  GB: "GB", UK: "GB", IE: "IE", AU: "AU", NZ: "NZ", ZA: "ZA", US: "US",
+  MX: "MX", PR: "PR", CO: "CO", CL: "CL", CR: "CR", PA: "PA", PE: "PE", DO: "DO", AR: "AR", EC: "EC", GT: "GT", UY: "UY", ES: "ES", FR: "FR",
+};
 
 /* Typed by hand in Contact info: "Québec", "QC", "B.C.", "united kingdom"... */
 const norm = (v: unknown) =>
@@ -73,7 +115,21 @@ const COUNTRY_WORDS: [RegExp, string][] = [
   [/^(au|aus|australia)$/, "AU"],
   [/^(nz|new zealand|aotearoa)$/, "NZ"],
   [/^(za|south africa)$/, "ZA"],
-  [/^(us|usa|united states|united states of america|america)$/, "US"],
+  [/^(us|usa|united states|united states of america|america|estados unidos|eeuu|eua|etats unis)$/, "US"],
+  [/^(mx|mex|mexico|estados unidos mexicanos|mexique)$/, "MX"],
+  [/^(pr|puerto rico|porto rico)$/, "PR"],
+  [/^(co|colombia|colombie)$/, "CO"],
+  [/^(cl|chile|chili)$/, "CL"],
+  [/^(cr|costa rica)$/, "CR"],
+  [/^(pa|panama)$/, "PA"],
+  [/^(pe|peru|perou)$/, "PE"],
+  [/^(do|dominican republic|republica dominicana|rep dominicana|rd|republique dominicaine)$/, "DO"],
+  [/^(ar|argentina|argentine)$/, "AR"],
+  [/^(ec|ecuador|equateur)$/, "EC"],
+  [/^(gt|guatemala)$/, "GT"],
+  [/^(uy|uruguay)$/, "UY"],
+  [/^(es|spain|espana|espagne)$/, "ES"],
+  [/^(fr|france|francia)$/, "FR"],
 ];
 
 /* A Canadian province from what was typed ("Québec", "qc", "British Columbia"). */

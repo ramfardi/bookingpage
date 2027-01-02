@@ -158,9 +158,9 @@ export default function ExpensesSection({
                       {(x.gstPaid || x.qstPaid) && (
                         <span className="text-xs text-gray-500">
                           {" "}
-                          · {x.gstPaid ? `GST/HST ${money(x.gstPaid)}` : ""}
+                          · {x.gstPaid ? `${t("GST/HST")} ${money(x.gstPaid)}` : ""}
                           {x.gstPaid && x.qstPaid ? " · " : ""}
-                          {x.qstPaid ? `QST ${money(x.qstPaid)}` : ""}
+                          {x.qstPaid ? `${t("QST")} ${money(x.qstPaid)}` : ""}
                         </span>
                       )}
                     </span>

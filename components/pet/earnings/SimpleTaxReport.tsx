@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { useT } from "@/components/OwnerLanguage";
+import { useOwnerLanguage, useT } from "@/components/OwnerLanguage";
 import CanadaFlag from "@/components/CanadaFlag";
-import { CANADA_PLACES, COUNTRY_PLACES, placeOf, ratesFor, simpleTax, type SimpleRate } from "@/app/lib/salesTaxSimple";
+import { placeGroups, placeOf, ratesFor, simpleTax, type SimpleRate } from "@/app/lib/salesTaxSimple";
 import type { SalesTax } from "@/app/lib/revenue";
 import { groupKey, type Freq } from "./taxPeriods";
 
@@ -29,8 +29,6 @@ function group(months: SalesTax["months"], freq: Freq): Row[] {
   return [...rows.values()].reverse();
 }
 
-const ratesText = (rates: SimpleRate[]) => rates.map((r) => `${r.name} ${r.rate}%`).join(" + ");
-
 export default function SimpleTaxReport({
   salesTax,
   money,
@@ -45,6 +43,9 @@ export default function SimpleTaxReport({
   tabs: React.ReactNode;
 }) {
   const t = useT();
+  const lang = useOwnerLanguage();
+  // Tax names in the editor's language (GST -> TPS in French, VAT -> IVA in Spanish).
+  const ratesText = (list: SimpleRate[]) => list.map((r) => `${t(r.name)} ${r.rate}%`).join(" + ");
   const [freq, setFreq] = useState<Freq>("quarter");
   const [draft, setDraft] = useState<SimpleRate[] | null>(null); // rates being edited
   const s = salesTax.simple;
@@ -73,20 +74,15 @@ export default function SimpleTaxReport({
         className="rounded-lg border bg-white p-1.5"
       >
         {!place && <option value="">{t("Choose…")}</option>}
-        <optgroup label="Canada">
-          {CANADA_PLACES.map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.name}
-            </option>
-          ))}
-        </optgroup>
-        <optgroup label={t("Other countries")}>
-          {COUNTRY_PLACES.map((p) => (
-            <option key={p.code} value={p.code}>
-              {t(p.name)}
-            </option>
-          ))}
-        </optgroup>
+        {placeGroups(lang).map((g) => (
+          <optgroup key={g.region} label={t(g.label)}>
+            {g.places.map((p) => (
+              <option key={p.code} value={p.code}>
+                {t(p.name)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
       </select>
     </label>
   );
@@ -172,7 +168,7 @@ export default function SimpleTaxReport({
         <div className="mt-2 flex flex-wrap items-end gap-3">
           {editing.map((r, i) => (
             <label key={i} className="flex flex-col">
-              {r.name}
+              {t(r.name)}
               <span className="flex items-center gap-1">
                 <input
                   type="number"
@@ -251,19 +247,19 @@ export default function SimpleTaxReport({
                     <td className="px-3 py-2 text-right">{money(est.salesBeforeTax)}</td>
                     <td className="px-3 py-2 text-right">
                       {money(onSales)}
-                      {many && <span className="block text-xs text-gray-500">{est.lines.map((l) => `${l.name} ${money(l.onSales)}`).join(" · ")}</span>}
+                      {many && <span className="block text-xs text-gray-500">{est.lines.map((l) => `${t(l.name)} ${money(l.onSales)}`).join(" · ")}</span>}
                     </td>
                     <td className="px-3 py-2 text-right">
                       {inExp ? money(inExp) : "—"}
                       {many && inExp > 0 && (
                         <span className="block text-xs text-gray-500">
-                          {est.lines.filter((l) => l.recoverable).map((l) => `${l.name} ${money(l.inExpenses)}`).join(" · ")}
+                          {est.lines.filter((l) => l.recoverable).map((l) => `${t(l.name)} ${money(l.inExpenses)}`).join(" · ")}
                         </span>
                       )}
                     </td>
                     <td className={`px-3 py-2 text-right font-semibold ${est.net < 0 ? "text-emerald-700" : ""}`}>
                       {money(est.net)}
-                      {many && <span className="block text-xs font-normal text-gray-500">{est.lines.map((l) => `${l.name} ${money(l.net)}`).join(" · ")}</span>}
+                      {many && <span className="block text-xs font-normal text-gray-500">{est.lines.map((l) => `${t(l.name)} ${money(l.net)}`).join(" · ")}</span>}
                     </td>
                   </tr>
                 );
@@ -275,7 +271,7 @@ export default function SimpleTaxReport({
 
       <p className="mt-3 text-xs text-gray-500">
         {t("An estimate to plan with. Sales: your services, travel fees and shop items from visits that took place (tips and amounts added by hand aren't taxed). Tax in expenses: worked out from your expenses, except insurance and bank fees, for taxes you can claim back. A negative amount means a refund. Check with your accountant before you file.")}
-        {rates.some((r) => !r.recoverable && r.rate > 0) ? ` ${t("{taxes} can't be claimed back on expenses.", { taxes: rates.filter((r) => !r.recoverable && r.rate > 0).map((r) => r.name).join(", ") })}` : ""}
+        {rates.some((r) => !r.recoverable && r.rate > 0) ? ` ${t("{taxes} can't be claimed back on expenses.", { taxes: rates.filter((r) => !r.recoverable && r.rate > 0).map((r) => t(r.name)).join(", ") })}` : ""}
       </p>
     </section>
   );

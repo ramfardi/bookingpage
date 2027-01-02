@@ -106,7 +106,7 @@ function InvoiceTaxReport({
         {!province && <option value="">{t("Choose your province")}</option>}
         {PROVINCES.map((p) => (
           <option key={p.code} value={p.code}>
-            {p.name}
+            {t(p.name)}
           </option>
         ))}
       </select>
@@ -160,21 +160,21 @@ function InvoiceTaxReport({
       </div>
       <p className="mt-1 text-sm text-gray-500">
         {t("{province}: {taxes}. Collected = the tax on invoices you sent to clients. Paid = the tax you noted on expenses (input tax credits).", {
-          province: province.name,
-          taxes: province.taxes.map((x) => `${x.name} ${x.rate}%`).join(" + "),
+          province: t(province.name),
+          taxes: province.taxes.map((x) => `${t(x.name)} ${x.rate}%`).join(" + "),
         })}
       </p>
 
       {salesTax.invoiceTaxes.length === 0 ? (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {t("Your invoices don't add any sales tax yet. If you're registered, add {taxes} in Payments → Sales taxes.", { taxes: province.taxes.map((x) => `${x.name} ${x.rate}%`).join(" + ") })}
+          {t("Your invoices don't add any sales tax yet. If you're registered, add {taxes} in Payments → Sales taxes.", { taxes: province.taxes.map((x) => `${t(x.name)} ${x.rate}%`).join(" + ") })}
         </p>
       ) : (missing.length > 0 || extra.length > 0) && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           {t("Your invoices add {now}, but {province} uses {taxes}. Check Payments → Sales taxes.", {
             now: salesTax.invoiceTaxes.map((x) => `${x.name} ${x.rate}%`).join(" + "),
-            province: province.name,
-            taxes: province.taxes.map((x) => `${x.name} ${x.rate}%`).join(" + "),
+            province: t(province.name),
+            taxes: province.taxes.map((x) => `${t(x.name)} ${x.rate}%`).join(" + "),
           })}
         </p>
       )}
@@ -184,13 +184,13 @@ function InvoiceTaxReport({
           <thead className="bg-gray-50 text-xs uppercase text-gray-500">
             <tr>
               <th className="px-3 py-2">{t("Period")}</th>
-              <th className="px-3 py-2 text-right">{t("{tax} collected", { tax: fed === "HST" ? "HST" : "GST" })}</th>
-              <th className="px-3 py-2 text-right">{t("{tax} paid", { tax: fed === "HST" ? "HST" : "GST" })}</th>
-              <th className="px-3 py-2 text-right">{t("{tax} to remit", { tax: fed === "HST" ? "HST" : "GST" })}</th>
+              <th className="px-3 py-2 text-right">{t("{tax} collected", { tax: t(fed) })}</th>
+              <th className="px-3 py-2 text-right">{t("{tax} paid", { tax: t(fed) })}</th>
+              <th className="px-3 py-2 text-right">{t("{tax} to remit", { tax: t(fed) })}</th>
               {hasQst && <th className="px-3 py-2 text-right">{t("QST collected")}</th>}
               {hasQst && <th className="px-3 py-2 text-right">{t("QST paid")}</th>}
               {hasQst && <th className="px-3 py-2 text-right">{t("QST to remit")}</th>}
-              {pst && <th className="px-3 py-2 text-right">{t("{tax} collected", { tax: pst.name })}</th>}
+              {pst && <th className="px-3 py-2 text-right">{t("{tax} collected", { tax: t(pst.name) })}</th>}
             </tr>
           </thead>
           <tbody>
@@ -219,7 +219,7 @@ function InvoiceTaxReport({
       </div>
       <p className="mt-3 text-xs text-gray-500">
         {t("A negative amount means a refund. Invoices count in the month they were sent. Only what's on your SimpleBookMe invoices and expenses is included: add anything else yourself, and check with your accountant before you file.")}
-        {pst ? ` ${t("{tax} is filed with your province and can't be claimed back on expenses.", { tax: pst.name })}` : ""}
+        {pst ? ` ${t("{tax} is filed with your province and can't be claimed back on expenses.", { tax: t(pst.name) })}` : ""}
       </p>
     </section>
   );

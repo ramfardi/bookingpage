@@ -69,6 +69,11 @@ export type MarketingSite = {
     cardsH2: string;
     cardsIntro: string;
     learnMore: string;
+    // "For salon groomers" row (shown when the site has salon feature pages)
+    salonEyebrow?: string;
+    salonH2?: string;
+    salonIntro?: string;
+    salonAlso?: string;
     mobileEyebrow: string;
     mobileH2: string;
     mobileIntro: string;

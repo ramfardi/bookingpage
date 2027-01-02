@@ -133,7 +133,18 @@ function LocalCards({ site }: { site: MarketingSite }) {
           <p className="mt-3 text-lg text-slate-600">{t.cardsIntro}</p>
         </div>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{site.features.filter((f) => !f.group).map(card)}</div>
-        <div id="mobile-groomers" className="mt-20 rounded-[2rem] bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 px-6 py-14 text-white sm:px-10">
+        {site.features.some((f) => f.group === "salon") && (
+          <div id="salon-groomers" className="mt-20 rounded-[2rem] bg-gradient-to-br from-teal-950 via-teal-900 to-emerald-950 px-6 py-14 text-white sm:px-10">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="text-sm font-semibold uppercase tracking-widest text-emerald-300">{t.salonEyebrow}</span>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">{t.salonH2}</h2>
+              <p className="mt-3 text-lg text-teal-100">{t.salonIntro}</p>
+            </div>
+            <div className="mx-auto mt-10 grid max-w-4xl gap-6 sm:grid-cols-2">{site.features.filter((f) => f.group === "salon").map(card)}</div>
+            {t.salonAlso && <p className="mt-8 text-center text-teal-100">{t.salonAlso}</p>}
+          </div>
+        )}
+        <div id="mobile-groomers" className={`${site.features.some((f) => f.group === "salon") ? "mt-10" : "mt-20"} rounded-[2rem] bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 px-6 py-14 text-white sm:px-10`}>
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-sm font-semibold uppercase tracking-widest text-sky-300">{t.mobileEyebrow}</span>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">{t.mobileH2}</h2>
