@@ -206,7 +206,7 @@ useEffect(() => {
   const showGroomers = isPet && clientsChoose(customerConfig, groomers);
   const serviceParts = splitCombo(customerConfig, selectedService);
   const groomersForService = new Set(
-    groomers.filter((g) => !selectedService || groomerDoes(g, serviceParts.length ? serviceParts : [selectedService])).map((g) => g.id)
+    groomers.filter((g) => !selectedService || groomerDoes(g, serviceParts.length ? serviceParts : [selectedService], customerConfig.pricing?.items)).map((g) => g.id)
   );
   const staffChoice = showGroomers && groomerId && groomersForService.has(groomerId) ? groomerId : null;
 

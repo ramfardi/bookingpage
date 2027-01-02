@@ -1,4 +1,4 @@
-import type { CustomerConfig, ScheduleConfig, ScheduleDay } from "./customerConfig";
+import type { CustomerConfig, PricingItem, ScheduleConfig, ScheduleDay } from "./customerConfig";
 
 /*
  * Staff (pet grooming, Pro and Pro Plus): groomers who work with the
@@ -152,11 +152,27 @@ export const hasTeam = (groomers: Groomer[]) => groomers.length > 1;
 export const clientsChoose = (customer: Pick<CustomerConfig, "staff"> | null | undefined, groomers: Groomer[]) =>
   hasTeam(groomers) && customer?.staff?.clientsChoose !== false;
 
-/* Does this groomer do the service? Several services booked together: all of them. */
-export function groomerDoes(groomer: Groomer, serviceParts: string[]): boolean {
+/*
+ * Does this groomer do the service? Several services booked together: all
+ * of them. A service offered with one groomer only (PricingItem.onlyStaffId,
+ * from `items`, the price list) is done by that groomer and nobody else.
+ */
+export function groomerDoes(groomer: Groomer, serviceParts: string[], items?: PricingItem[] | null): boolean {
   if (!groomer.takesBookings) return false;
-  if (!groomer.services.length) return true;
-  return serviceParts.every((part) => groomer.services.some((s) => sameName(s, part)));
+  return serviceParts.every((part) => {
+    const only = items?.find((i) => i.onlyStaffId && sameName(i.label ?? "", part))?.onlyStaffId;
+    if (only) return only === groomer.id;
+    return !groomer.services.length || groomer.services.some((s) => sameName(s, part));
+  });
+}
+
+/* "with" in the clients' language, for "Full groom with Maxime". */
+const WITH: Record<string, string> = { en: "with", fr: "avec", es: "con", pt: "com", de: "mit", ar: "مع" };
+export const withGroomerLabel = (service: string, groomerName: string, lang: string) => `${service.trim()} ${WITH[lang] ?? WITH.en} ${groomerName.trim()}`;
+
+/* A price-list item clients can book: not tied to a groomer who can't be booked (removed, or no seat). */
+export function itemBookable(item: Pick<PricingItem, "onlyStaffId">, groomers: Groomer[]): boolean {
+  return !item.onlyStaffId || groomers.some((g) => g.id === item.onlyStaffId && g.takesBookings);
 }
 
 /* A groomer's weekly schedule (their own hours, or the business's). */

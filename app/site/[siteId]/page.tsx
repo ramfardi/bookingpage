@@ -44,7 +44,7 @@ import TeamSettings from "@/components/pet/TeamSettings";
 import { defaultShop } from "@/app/lib/shopDefaults";
 import OwnerVerify from "@/components/pet/OwnerVerify";
 import AccountSettings from "@/components/AccountSettings";
-import { staffOffered, visibleMembers } from "@/app/lib/staff";
+import { staffOffered, visibleMembers, withGroomerLabel } from "@/app/lib/staff";
 import PayMethodsPicker from "@/components/pet/PayMethodsPicker";
 import MarketingPanel from "@/components/pet/MarketingPanel";
 import EarningsPanel from "@/components/pet/EarningsPanel";
@@ -697,6 +697,8 @@ if (cleanedTimeZone) {
           ...(includes?.length ? { includes } : {}),
           ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
           ...(Number(item.discountPercent) > 0 ? { discountPercent: Number(item.discountPercent) } : {}),
+          // Offered with one groomer only (kept while that groomer is on the team).
+          ...(item.onlyStaffId && (customer.staff?.members ?? []).some((m) => m.id === item.onlyStaffId) ? { onlyStaffId: item.onlyStaffId } : {}),
         };
       }),
 
@@ -1882,6 +1884,63 @@ const galleryImages = (
                     {tr("Remove")}
                   </button>
                 </div>
+
+                {/* Teams: this service offered with one groomer only, or "+ Same service with one groomer". */}
+                {customer.templateId === "pet" && staffOffered() && visibleMembers(customer).length > 0 && !(item.includes?.length) && (() => {
+                  const members = visibleMembers(customer);
+                  const only = item.onlyStaffId ? members.find((m) => m.id === item.onlyStaffId) : undefined;
+                  const setItems = (items: any[]) => setCustomer({ ...customer, pricing: { ...customer.pricing, items } });
+                  if (item.onlyStaffId) {
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 px-2 py-1.5 text-sm text-violet-900">
+                        <span>👤 {only ? tr("Only {name} can be booked for this service.", { name: only.name.trim() || tr("this groomer") }) : tr("The groomer for this service was removed, so clients don't see it.")}</span>
+                        <button
+                          type="button"
+                          className="text-xs font-semibold underline"
+                          onClick={() => {
+                            const items: any[] = [...normalizedItems];
+                            const { onlyStaffId: _drop, ...rest } = items[index]; // eslint-disable-line @typescript-eslint/no-unused-vars
+                            items[index] = rest;
+                            setItems(items);
+                          }}
+                        >
+                          {tr("Offer to every groomer")}
+                        </button>
+                      </div>
+                    );
+                  }
+                  return (
+                    <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                      <span>{tr("👤 Same service with one groomer:")}</span>
+                      <select
+                        className="border rounded-md p-1.5 text-sm"
+                        value=""
+                        onChange={(e) => {
+                          const m = members.find((x) => x.id === e.target.value);
+                          if (!m) return;
+                          const label = withGroomerLabel(item.label ?? "", m.name || tr("Groomer"), clientLanguage(customer));
+                          if (normalizedItems.some((x: any) => (x.label ?? "").trim().toLowerCase() === label.toLowerCase())) {
+                            alert(tr("There's already a service called “{label}”.", { label }));
+                            return;
+                          }
+                          // The exact same service (description, price, time, photo), only with this groomer. Add a sale to it below.
+                          const { discountPercent: _sale, includes: _incl, ...same } = item as any; // eslint-disable-line @typescript-eslint/no-unused-vars
+                          const items: any[] = [...normalizedItems];
+                          items.splice(index + 1, 0, { ...same, label, onlyStaffId: m.id });
+                          setItems(items);
+                        }}
+                      >
+                        <option value="">{tr("Choose a groomer…")}</option>
+                        {members.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name.trim() || tr("Groomer")}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-xs text-gray-500">{tr("Adds a copy clients can book only with them, e.g. at a sale price.")}</span>
+                    </label>
+                  );
+                })()}
 
                 {/* Pro: a sale in percent (old price crossed out on the site) */}
                 {customer.templateId === "pet" && (() => {

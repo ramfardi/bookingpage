@@ -329,6 +329,22 @@ export const ACCOUNTING_TEXT: OwnerDict = {
     es: "Recibes este correo porque usas SimpleBookMe Pro para {business}.",
   },
 
+  // Services: the same service offered with one groomer only
+  "Only {name} can be booked for this service.": { fr: "Seul {name} peut être réservé pour ce service.", es: "Solo se puede agendar con {name} para este servicio." },
+  "this groomer": { fr: "ce toiletteur", es: "este groomer" },
+  "The groomer for this service was removed, so clients don't see it.": {
+    fr: "Le toiletteur de ce service a été retiré : les clients ne le voient plus.",
+    es: "El groomer de este servicio fue eliminado, así que los clientes ya no lo ven.",
+  },
+  "Offer to every groomer": { fr: "Offrir avec tous les toiletteurs", es: "Ofrecer con todos los groomers" },
+  "👤 Same service with one groomer:": { fr: "👤 Même service avec un seul toiletteur :", es: "👤 Mismo servicio con un solo groomer:" },
+  "There's already a service called “{label}”.": { fr: "Il y a déjà un service appelé « {label} ».", es: "Ya hay un servicio llamado “{label}”." },
+  "Choose a groomer…": { fr: "Choisir un toiletteur…", es: "Elegir un groomer…" },
+  "Adds a copy clients can book only with them, e.g. at a sale price.": {
+    fr: "Ajoute une copie que les clients peuvent réserver seulement avec cette personne, par exemple à prix réduit.",
+    es: "Agrega una copia que los clientes solo pueden agendar con esa persona, por ejemplo con descuento.",
+  },
+
   // Team tab: hours entered by hand, hourly pay
   "⏱ Hours worked": { fr: "⏱ Heures travaillées", es: "⏱ Horas trabajadas" },
   "For groomers paid by the hour: add the hours they worked, and their hourly pay shows in Earnings and the payroll CSV. Every change you make is kept.": {

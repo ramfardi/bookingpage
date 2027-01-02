@@ -220,7 +220,7 @@ export function busyFor(busy: BusyInterval[], groomers: Groomer[], staffId: stri
 /* Groomers who do every part of the service (several services booked together). */
 export function groomersFor(customer: CustomerConfig, groomers: Groomer[], service: string): Groomer[] {
   const parts = splitCombo(customer, service);
-  return groomers.filter((g) => groomerDoes(g, parts.length ? parts : [service]));
+  return groomers.filter((g) => groomerDoes(g, parts.length ? parts : [service], customer.pricing?.items));
 }
 
 /*

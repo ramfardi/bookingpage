@@ -25,6 +25,10 @@ export type PricingItem = {
   // Pro: a sale, in percent (1-90). The price shows crossed out with the
   // sale price beside it, and bookings use the sale price (servicePrice.ts).
   discountPercent?: number;
+  // Teams (pet): only this groomer can be booked for it, e.g. a copy
+  // "Full groom with Maxime" at a sale price (app/lib/staff.ts groomerDoes).
+  // Hidden from clients when that groomer can't be booked.
+  onlyStaffId?: string;
 };
 
 export type PricingSection = {

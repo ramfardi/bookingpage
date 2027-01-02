@@ -13,6 +13,7 @@ import ShopGrid, { SHOP_STORE } from "@/components/pet/ShopGrid";
 import { SERVICES_STORE, removedKeys, unnoteRemoved } from "@/app/lib/bookingSelection";
 import { linesCount, linesTotal, parseSelection, selectionParam, shopActive, shopLines } from "@/app/lib/shop";
 import { joinCombo, selectedFromParam, isPackage, isBuiltInServiceIcon } from "@/app/lib/serviceCombo";
+import { bookableGroomers, itemBookable } from "@/app/lib/staff";
 
 /*
  * Pet grooming "Services" page: every service (and package) as a card
@@ -42,8 +43,10 @@ export function menuItems(config: CustomerConfig): MenuItem[] {
     : pricing?.rows?.length
     ? pricing.rows.map((r) => ({ label: r.name, description: r.includes, price: r.price, durationMinutes: r.durationMinutes }))
     : (config.services ?? []).map((s) => ({ label: s }));
+  // "Full groom with Maxime": only while that groomer can be booked.
+  const groomers = bookableGroomers(config, config.entitlements?.staffSeats);
   return raw
-    .filter((i) => i.label?.trim())
+    .filter((i) => i.label?.trim() && itemBookable(i, groomers))
     .map((i) => {
       const price = i.price?.trim() ?? "";
       const sale = salePercent(config, i);
