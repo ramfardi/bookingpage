@@ -2,6 +2,7 @@ import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
+import PetComparison from "@/components/pet/marketing/PetComparison";
 import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import { sitePricing, siteSetup, type MarketingSite } from "@/app/lib/marketing";
@@ -146,12 +147,16 @@ export default function IndustryLanding({
       {isPet && <PetFeatureCards site={site} />}
 
       {/* ================= INDUSTRY-ONLY FEATURES ================= */}
-      {content.spotlight && (
+      {/* English pet grooming page: replaced by the comparison table below. */}
+      {content.spotlight && !(isPet && !site) && (
         <Spotlight accent={accent} spotlight={content.spotlight} site={site} />
       )}
 
       {/* Pet grooming: all features, mobile vs every groomer (app/lib/petPlans.ts) */}
       {industry.slug === "pet-grooming" && <PetFeatureColumns pricingHref={pricing} site={site} />}
+
+      {/* English pet grooming page: SimpleBookMe Pro vs MoeGo, DaySmart Pet and Gingr */}
+      {isPet && !site && <PetComparison pricingHref={pricing} setupHref={setup} />}
 
       {/* ================= WHY ================= */}
       <section className="border-y border-slate-200 bg-white">
