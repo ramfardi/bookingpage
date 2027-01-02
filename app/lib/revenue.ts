@@ -6,6 +6,11 @@ import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { getSupabase } from "@/app/lib/supabase";
 import { currencySymbol, servicePrice } from "@/app/lib/servicePrice";
 import { cleanLines, linesTotal } from "@/app/lib/shop";
+import { teamEarnings } from "@/app/lib/staffEarnings";
+import { expenseHits, listExpenses, type Expense } from "@/app/lib/expenses";
+import { businessInCanada } from "@/app/lib/canada";
+import { reportProvince, taxKind, type TaxKind } from "@/app/lib/canadaTax";
+import { ownerLanguage } from "@/app/lib/i18n/owner";
 
 /*
  * Editor → 💰 Earnings (Pro): what the business earned per week, month or
@@ -17,12 +22,26 @@ import { cleanLines, linesTotal } from "@/app/lib/shop";
  * - Each visit: listed service price (with its sale) + travel fee + shop
  *   items, before tax. Card tips (appointment_payments) separately.
  * - Days are the business's local days; weeks start on Monday.
+ * - Teams (at least one groomer besides the owner): each period also says
+ *   what goes to the groomers (commission, clocked-hours pay and their card
+ *   tips, from app/lib/staffEarnings.ts) and what the business keeps.
+ * - Expenses (app/lib/expenses.ts) come off too: profit = total - team pay
+ *   - expenses. "Set aside for taxes" is a share of the profit the groomer
+ *   chooses (customer.accounting.setAsidePercent).
+ * - Canada only: sales tax collected per month (invoice tax lines) and tax
+ *   paid on expenses, for the sales tax report (app/lib/canadaTax.ts).
  */
 
 export type Period = "week" | "month" | "year";
 
+/* One groomer's pay in a period (teams only). */
+export type TeamPayPerson = { staffId: string; name: string; color: string; removed: boolean; commission: number; hourly: number; minutes: number; tips: number; pay: number };
+
+/* Team pay in a period: groomers only (the owner keeps the rest). */
+export type TeamPay = { commission: number; hourly: number; tips: number; pay: number; kept: number; people: TeamPayPerson[] };
+
 export type RevenueBucket = {
-  key: string; // 2027-W02 / 2027-01 / 2027
+  key: string; // 2027-01-04 (week start) / 2027-01 / 2027
   label: string;
   start: string; // YYYY-MM-DD
   visits: number;
@@ -34,9 +53,30 @@ export type RevenueBucket = {
   total: number; // services + travel + shop + tips + adjustments
   cumulative: number; // running total from the first bucket shown
   missingPrices: number;
+  team?: TeamPay; // only when the business has groomers besides the owner
+  expenses: number;
+  expensesByCategory: Record<string, number>;
+  profit: number; // total - team pay - expenses
+  setAside: number; // setAsidePercent of the profit (0 when none)
 };
 
 export type Adjustment = { id: string; date: string; amount: number; note: string | null };
+
+/* Sales tax for one month (Canada). */
+export type TaxMonth = {
+  month: string; // YYYY-MM
+  collected: Record<TaxKind, number>; // from invoices sent that month
+  other: number; // tax lines with another name
+  gstPaid: number; // GST/HST paid on expenses (ITCs)
+  qstPaid: number; // QST paid on expenses (ITRs)
+  invoices: number;
+};
+
+export type SalesTax = {
+  province: string | null; // null: the groomer hasn't chosen yet
+  months: TaxMonth[]; // oldest first, the last 24 months
+  invoiceTaxes: { name: string; rate: number }[]; // what invoices add now (Payments)
+};
 
 export type RevenueReport = {
   currency: string;
@@ -44,6 +84,11 @@ export type RevenueReport = {
   buckets: RevenueBucket[];
   adjustments: Adjustment[];
   adjustmentsReady: boolean; // false: supabase/revenue_adjustments.sql not run yet
+  hasTeam: boolean; // groomers besides the owner: show team pay
+  expenses: Expense[]; // everything entered up to today, newest first
+  expensesReady: boolean; // false: supabase/accounting.sql not run yet
+  setAsidePercent: number; // 0: off
+  salesTax: SalesTax | null; // Canada only
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -87,21 +132,52 @@ const startOfMs = (d: Temporal.PlainDate, tz: string | null) => {
   return Date.parse(`${d.toString()}T00:00:00Z`);
 };
 
+export const setAsidePercentOf = (customer: CustomerConfig) => {
+  const p = Number(customer.accounting?.setAsidePercent);
+  return Number.isFinite(p) && p > 0 && p <= 60 ? Math.round(p) : 0;
+};
+
+/* The last 12 weeks / 12 months / 5 years, up to today. */
 export async function revenueReport(siteId: string, customer: CustomerConfig, period: Period, now = Date.now()): Promise<RevenueReport> {
   const tz = customer.timeZone?.trim() || null;
   const today = localDate(now, tz);
-
-  // The periods shown, oldest first (the current one last).
   const first = bucketOf(
     period === "week" ? today.subtract({ weeks: COUNT.week - 1 }) : period === "month" ? today.subtract({ months: COUNT.month - 1 }) : today.subtract({ years: COUNT.year - 1 }),
     period
   ).start;
+  return buildReport(siteId, customer, period, first, today, now, { salesTax: true });
+}
+
+/*
+ * The report for the days first..last (business-local, inclusive, never past
+ * today), in buckets of `period`. Used for the Earnings tab and the
+ * year-end pack (app/lib/yearEnd.ts).
+ */
+export async function buildReport(
+  siteId: string,
+  customer: CustomerConfig,
+  period: Period,
+  first: Temporal.PlainDate,
+  lastDay: Temporal.PlainDate,
+  now = Date.now(),
+  opts: { salesTax?: boolean } = {}
+): Promise<RevenueReport> {
+  const tz = customer.timeZone?.trim() || null;
+  const today = localDate(now, tz);
+  const last = Temporal.PlainDate.compare(lastDay, today) > 0 ? today : lastDay;
+
   const buckets = new Map<string, RevenueBucket>();
-  for (let d = first; Temporal.PlainDate.compare(d, today) <= 0; d = period === "week" ? d.add({ weeks: 1 }) : period === "month" ? d.add({ months: 1 }) : d.add({ years: 1 })) {
+  for (let d = first; Temporal.PlainDate.compare(d, last) <= 0; d = period === "week" ? d.add({ weeks: 1 }) : period === "month" ? d.add({ months: 1 }) : d.add({ years: 1 })) {
     const b = bucketOf(d, period);
-    buckets.set(b.key, { key: b.key, label: b.label, start: b.start.toString(), visits: 0, services: 0, travel: 0, shop: 0, tips: 0, adjustments: 0, total: 0, cumulative: 0, missingPrices: 0 });
+    buckets.set(b.key, {
+      key: b.key, label: b.label, start: b.start.toString(),
+      visits: 0, services: 0, travel: 0, shop: 0, tips: 0, adjustments: 0, total: 0, cumulative: 0, missingPrices: 0,
+      expenses: 0, expensesByCategory: {}, profit: 0, setAside: 0,
+    });
   }
+  const bucketKey = (day: string) => bucketOf(Temporal.PlainDate.from(day), period).key;
   const fromMs = startOfMs(first, tz);
+  const endMs = Math.min(now, startOfMs(last.add({ days: 1 }), tz));
   const db = getSupabase();
 
   // Visits that took place.
@@ -112,7 +188,7 @@ export async function revenueReport(siteId: string, customer: CustomerConfig, pe
       .select("*")
       .eq("site_id", siteId)
       .gte("appointment_at", new Date(fromMs).toISOString())
-      .lt("appointment_at", new Date(now).toISOString())
+      .lt("appointment_at", new Date(Math.max(fromMs, endMs)).toISOString())
       .order("appointment_at")
       .range(from, from + 999);
     if (error) throw new Error(`appointments: ${error.message}`);
@@ -152,7 +228,7 @@ export async function revenueReport(siteId: string, customer: CustomerConfig, pe
     .select("id, date, amount, note")
     .eq("site_id", siteId)
     .gte("date", first.toString())
-    .lte("date", today.toString())
+    .lte("date", last.toString())
     .order("date", { ascending: false })
     .limit(2000);
   if (adjError) adjustmentsReady = false;
@@ -164,15 +240,69 @@ export async function revenueReport(siteId: string, customer: CustomerConfig, pe
       note: a.note,
     }));
     for (const a of adjustments) {
-      const b = buckets.get(bucketOf(Temporal.PlainDate.from(a.date), period).key);
+      const b = buckets.get(bucketKey(a.date));
       if (b) b.adjustments += a.amount;
     }
   }
 
+  // Expenses (one-off and monthly).
+  const { expenses, ready: expensesReady } = await listExpenses(siteId, today.toString());
+  for (const hit of expenseHits(expenses, first.toString(), last.toString())) {
+    const b = buckets.get(bucketKey(hit.on));
+    if (!b) continue;
+    b.expenses += hit.amount;
+    b.expensesByCategory[hit.category] = (b.expensesByCategory[hit.category] ?? 0) + hit.amount;
+  }
+
+  // Team pay: groomers' commission, hourly pay and tips, per period.
+  const hasTeam = (customer.staff?.members ?? []).some((m) => !m.hidden);
+  const teamBy = new Map<string, Map<string, TeamPayPerson>>();
+  if (hasTeam) {
+    try {
+      const team = await teamEarnings(siteId, customer, first.toString(), last.toString(), now);
+      const add = (date: string, g: { staffId: string; name: string; color: string; removed: boolean }, part: "commission" | "hourly" | "minutes" | "tips", amount: number) => {
+        if (!amount) return;
+        const key = bucketKey(date);
+        if (!buckets.has(key)) return;
+        const people = teamBy.get(key) ?? new Map<string, TeamPayPerson>();
+        teamBy.set(key, people);
+        const p = people.get(g.staffId) ?? { staffId: g.staffId, name: g.name, color: g.color, removed: g.removed, commission: 0, hourly: 0, minutes: 0, tips: 0, pay: 0 };
+        people.set(g.staffId, p);
+        p[part] += amount;
+      };
+      for (const g of team.groomers) {
+        if (g.owner) continue; // the owner's visits and tips stay with the business
+        for (const l of g.lines) {
+          add(l.date, g, "commission", l.commission ?? 0);
+          add(l.date, g, "tips", l.tip);
+        }
+        for (const s of g.shifts) {
+          if (s.open) continue; // still clocked in: not counted yet
+          add(s.date, g, "hourly", s.pay ?? 0);
+          add(s.date, g, "minutes", s.minutes);
+        }
+      }
+    } catch (e) {
+      console.error("Earnings: team pay failed:", e);
+    }
+  }
+
+  const setAsidePercent = setAsidePercentOf(customer);
   let running = 0;
   const list = [...buckets.values()].map((b) => {
     const total = round2(b.services + b.travel + b.shop + b.tips + b.adjustments);
     running = round2(running + total);
+    let team: TeamPay | undefined;
+    if (hasTeam) {
+      const people = [...(teamBy.get(b.key)?.values() ?? [])]
+        .map((p) => ({ ...p, commission: round2(p.commission), hourly: round2(p.hourly), tips: round2(p.tips), pay: round2(p.commission + p.hourly + p.tips) }))
+        .sort((x, y) => y.pay - x.pay);
+      const sum = (f: (p: TeamPayPerson) => number) => round2(people.reduce((n, p) => n + f(p), 0));
+      const pay = sum((p) => p.pay);
+      team = { commission: sum((p) => p.commission), hourly: sum((p) => p.hourly), tips: sum((p) => p.tips), pay, kept: round2(total - pay), people };
+    }
+    const expensesTotal = round2(b.expenses);
+    const profit = round2(total - (team?.pay ?? 0) - expensesTotal);
     return {
       ...b,
       services: round2(b.services),
@@ -182,10 +312,96 @@ export async function revenueReport(siteId: string, customer: CustomerConfig, pe
       adjustments: round2(b.adjustments),
       total,
       cumulative: running,
+      ...(team ? { team } : {}),
+      expenses: expensesTotal,
+      expensesByCategory: Object.fromEntries(Object.entries(b.expensesByCategory).map(([k, v]) => [k, round2(v)])),
+      profit,
+      setAside: setAsidePercent ? round2((Math.max(0, profit) * setAsidePercent) / 100) : 0,
     };
   });
 
-  return { currency: currencySymbol(customer), period, buckets: list, adjustments, adjustmentsReady };
+  const salesTax = opts.salesTax && businessInCanada(customer) ? await salesTaxMonths(siteId, customer, expenses, today, tz) : null;
+
+  return {
+    currency: currencySymbol(customer),
+    period,
+    buckets: list,
+    adjustments,
+    adjustmentsReady,
+    hasTeam,
+    expenses,
+    expensesReady,
+    setAsidePercent,
+    salesTax,
+  };
+}
+
+/*
+ * Canada: sales tax per month for the last 24 months (or from..to for the
+ * year-end pack). Collected: tax lines on invoices sent to clients (sent or
+ * paid; drafts don't count), on the day they were sent. Paid: the GST/HST
+ * and QST noted on expenses.
+ */
+export async function salesTaxMonths(
+  siteId: string,
+  customer: CustomerConfig,
+  expenses: Expense[],
+  today: Temporal.PlainDate,
+  tz: string | null,
+  range?: { from: Temporal.PlainDate; to: Temporal.PlainDate }
+): Promise<SalesTax> {
+  const from = range?.from ?? today.with({ day: 1 }).subtract({ months: 23 });
+  const to = range?.to ?? today;
+  const months = new Map<string, TaxMonth>();
+  for (let m = from.toPlainYearMonth(); Temporal.PlainYearMonth.compare(m, to.toPlainYearMonth()) <= 0; m = m.add({ months: 1 })) {
+    months.set(m.toString(), { month: m.toString(), collected: { GST: 0, HST: 0, QST: 0, PST: 0 }, other: 0, gstPaid: 0, qstPaid: 0, invoices: 0 });
+  }
+
+  const { data } = await getSupabase()
+    .from("invoices")
+    .select("items, status, sent_at")
+    .eq("site_id", siteId)
+    .in("status", ["sent", "paid"])
+    .gte("sent_at", new Date(startOfMs(from, tz)).toISOString())
+    .lt("sent_at", new Date(startOfMs(to.add({ days: 1 }), tz)).toISOString())
+    .limit(10_000);
+  for (const inv of (data ?? []) as { items: unknown; sent_at: string | null }[]) {
+    if (!inv.sent_at) continue;
+    const m = months.get(localDate(Date.parse(inv.sent_at), tz).toString().slice(0, 7));
+    if (!m) continue;
+    let counted = false;
+    for (const item of Array.isArray(inv.items) ? (inv.items as { label?: string; cents?: number; kind?: string }[]) : []) {
+      if (item?.kind !== "tax") continue;
+      const amount = Number(item.cents) / 100;
+      if (!Number.isFinite(amount)) continue;
+      const kind = taxKind(String(item.label ?? ""));
+      if (kind) m.collected[kind] += amount;
+      else m.other += amount;
+      counted = true;
+    }
+    if (counted) m.invoices++;
+  }
+
+  for (const hit of expenseHits(expenses, from.toString(), to.toString())) {
+    const m = months.get(hit.on.slice(0, 7));
+    if (!m) continue;
+    m.gstPaid += hit.gstPaid ?? 0;
+    m.qstPaid += hit.qstPaid ?? 0;
+  }
+
+  const r = (m: TaxMonth): TaxMonth => ({
+    ...m,
+    collected: { GST: round2(m.collected.GST), HST: round2(m.collected.HST), QST: round2(m.collected.QST), PST: round2(m.collected.PST) },
+    other: round2(m.other),
+    gstPaid: round2(m.gstPaid),
+    qstPaid: round2(m.qstPaid),
+  });
+
+  return {
+    province: reportProvince(customer.accounting, ownerLanguage(customer)),
+    months: [...months.values()].map(r),
+    invoiceTaxes: customer.payments?.taxes ?? [],
+  };
 }
 
 export async function addAdjustment(siteId: string, input: { date: string; amount: number; note?: string }) {

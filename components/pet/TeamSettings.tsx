@@ -470,7 +470,7 @@ export default function TeamSettings({
 
                 <PayEditor pay={m.pay} onChange={(pay) => setMember(m.id, { pay })} />
 
-                {TIME_CLOCK && <HourlyEditor hourly={m.hourly} onChange={(hourly) => setMember(m.id, { hourly })} />}
+                <HourlyEditor hourly={m.hourly} onChange={(hourly) => setMember(m.id, { hourly })} />
 
                 <button
                   type="button"
@@ -538,7 +538,10 @@ export default function TeamSettings({
         </label>
       )}
 
-      {TIME_CLOCK && (visible.length > 0 || removed.length > 0) && <TeamHours siteId={siteId} editToken={editToken} members={team.members} />}
+      {/* Clock in/out on: groomers clock in. Off: the owner enters hours for groomers paid by the hour. */}
+      {(visible.length > 0 || removed.length > 0) && (TIME_CLOCK || team.members.some((m) => m.hourly?.length)) && (
+        <TeamHours siteId={siteId} editToken={editToken} members={team.members} manual={!TIME_CLOCK} />
+      )}
 
       {(visible.length > 0 || removed.length > 0) && <TeamEarnings siteId={siteId} editToken={editToken} />}
 
@@ -753,7 +756,11 @@ function HourlyEditor({ hourly, onChange }: { hourly: HourlyRate[] | undefined; 
           {list.length ? t("Add new rate") : t("Set rate")}
         </button>
       </div>
-      <p className="mt-1 text-xs text-gray-500">{t("Optional. Paid on clocked hours, on top of any commission. Leave empty for commission only.")}</p>
+      <p className="mt-1 text-xs text-gray-500">
+        {TIME_CLOCK
+          ? t("Optional. Paid on clocked hours, on top of any commission. Leave empty for commission only.")
+          : t("Optional. Paid on the hours you add under Hours worked, on top of any commission. Leave empty for commission only.")}
+      </p>
     </div>
   );
 }

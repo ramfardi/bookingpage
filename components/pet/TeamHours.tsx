@@ -41,7 +41,8 @@ const span = (t?: { in: string; out: string | null }) => (t ? `${when(t.in)} –
 
 type Form = { id?: string; staffId: string; date: string; inTime: string; outDate: string; outTime: string; note: string };
 
-export default function TeamHours({ siteId, editToken, members }: { siteId: string; editToken: string; members: StaffMember[] }) {
+/* manual: clock in/out is off (TIME_CLOCK), so the owner enters hourly groomers' hours here. */
+export default function TeamHours({ siteId, editToken, members, manual = false }: { siteId: string; editToken: string; members: StaffMember[]; manual?: boolean }) {
   const t = useT();
   const lang = useOwnerLanguage();
   LANG = lang;
@@ -143,9 +144,11 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
 
   return (
     <section className="rounded-2xl border bg-white p-4">
-      <h4 className="font-medium">{t("⏱ Hours (clock in / out)")}</h4>
+      <h4 className="font-medium">{manual ? t("⏱ Hours worked") : t("⏱ Hours (clock in / out)")}</h4>
       <p className="mt-1 text-sm text-gray-600">
-        {t("Groomers clock in and out on their “My day” page. Nobody is clocked out automatically: forgotten clock-outs are flagged here for you to fix. Every change you make is kept on the shift.")}
+        {manual
+          ? t("For groomers paid by the hour: add the hours they worked, and their hourly pay shows in Earnings and the payroll CSV. Every change you make is kept.")
+          : t("Groomers clock in and out on their “My day” page. Nobody is clocked out automatically: forgotten clock-outs are flagged here for you to fix. Every change you make is kept on the shift.")}
       </p>
 
       {needsVerify ? (
@@ -183,7 +186,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                 onClick={() => setForm({ staffId: active[0].id, date: iso(new Date()), inTime: "09:00", outDate: iso(new Date()), outTime: "17:00", note: "" })}
                 className="rounded-lg border px-3 py-1.5 font-semibold"
               >
-                {t("+ Add a shift")}
+                {manual ? t("+ Add hours") : t("+ Add a shift")}
               </button>
             )}
           </div>
@@ -207,7 +210,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
 
           {form && (
             <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
-              <p className="font-semibold">{form.id ? t("Fix {name}'s shift", { name: nameOf(form.staffId) }) : t("Add a shift")}</p>
+              <p className="font-semibold">{form.id ? t("Fix {name}'s shift", { name: nameOf(form.staffId) }) : manual ? t("Add hours") : t("Add a shift")}</p>
               <div className="mt-2 flex flex-wrap items-end gap-2">
                 {!form.id && (
                   <label className="flex flex-col">
@@ -222,19 +225,19 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                   </label>
                 )}
                 <label className="flex flex-col">
-                  {t("Clock-in date")}
+                  {manual ? t("Date") : t("Clock-in date")}
                   <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  {t("Clock in")}
+                  {manual ? t("Start") : t("Clock in")}
                   <input type="time" value={form.inTime} onChange={(e) => setForm({ ...form, inTime: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  {t("Clock-out date")}
+                  {manual ? t("End date") : t("Clock-out date")}
                   <input type="date" value={form.outDate} onChange={(e) => setForm({ ...form, outDate: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
                 <label className="flex flex-col">
-                  {t("Clock out")}
+                  {manual ? t("End") : t("Clock out")}
                   <input type="time" value={form.outTime} onChange={(e) => setForm({ ...form, outTime: e.target.value })} className="rounded-lg border p-1.5" />
                 </label>
               </div>
@@ -244,7 +247,7 @@ export default function TeamHours({ siteId, editToken, members }: { siteId: stri
                   type="text"
                   maxLength={300}
                   value={form.note}
-                  placeholder={t("e.g. Forgot to clock out, left at 5:30")}
+                  placeholder={manual ? t("e.g. Covered Saturday") : t("e.g. Forgot to clock out, left at 5:30")}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
                   className="rounded-lg border p-1.5"
                 />

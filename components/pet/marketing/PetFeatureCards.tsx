@@ -5,12 +5,14 @@ import { PET_FEATURE_PAGES, featureHref, type PetFeaturePage } from "@/app/lib/p
 import { siteFeature, type MarketingSite } from "@/app/lib/marketing";
 
 /*
- * /pet-grooming: the six headline features as cards, then "For mobile
- * groomers" (route optimization, offline mode), each with a "Learn more"
- * link to its own page.
+ * /pet-grooming: the six headline features as cards, then "For salon
+ * groomers" (team, accounting) and "For mobile groomers" (route
+ * optimization, offline mode), each with a "Learn more" link to its own page.
+ * Translated sites show salon cards once they have those pages.
  */
 
 const MAIN = PET_FEATURE_PAGES.filter((f) => !f.group);
+const SALON = PET_FEATURE_PAGES.filter((f) => f.group === "salon");
 const MOBILE = PET_FEATURE_PAGES.filter((f) => f.group === "mobile");
 
 export function FeatureCard({
@@ -65,8 +67,27 @@ export default function PetFeatureCards({ site }: { site?: MarketingSite }) {
           ))}
         </div>
 
+        {/* For salon groomers */}
+        <div id="salon-groomers" className="mt-20 rounded-[2rem] bg-gradient-to-br from-teal-950 via-teal-900 to-emerald-950 px-6 py-14 text-white sm:px-10">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-sm font-semibold uppercase tracking-widest text-emerald-300">✂️ For salon groomers</span>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">Your whole team, and every number, in one place</h2>
+            <p className="mt-3 text-lg text-teal-100">
+              A shared calendar with a column per groomer and commissions worked out for payday, plus expenses, real profit and tax-time reports.
+            </p>
+          </div>
+          <div className="mx-auto mt-10 grid max-w-4xl gap-6 sm:grid-cols-2">
+            {SALON.map((f) => (
+              <FeatureCard key={f.slug} f={f} />
+            ))}
+          </div>
+          <p className="mt-8 text-center text-teal-100">
+            Working alone? The accounting tools are in Pro for every groomer, and you only pay for the groomers you add.
+          </p>
+        </div>
+
         {/* For mobile groomers */}
-        <div id="mobile-groomers" className="mt-20 rounded-[2rem] bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 px-6 py-14 text-white sm:px-10">
+        <div id="mobile-groomers" className="mt-10 rounded-[2rem] bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 px-6 py-14 text-white sm:px-10">
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-sm font-semibold uppercase tracking-widest text-sky-300">🚐 For mobile groomers</span>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance md:text-4xl">Less driving, and a day that works without signal</h2>

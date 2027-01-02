@@ -323,6 +323,15 @@ export default function SitePage({
     setUpcomingOpen(true);
   }, [customer, editToken]);
 
+  /* Year-end email link (?open=earnings): open straight on 💰 Earnings (Pro). Once. */
+  const earningsLinkDone = useRef(false);
+  useEffect(() => {
+    if (earningsLinkDone.current || !customer || !editToken || customer.templateId !== "pet") return;
+    if (new URLSearchParams(window.location.search).get("open") !== "earnings") return;
+    earningsLinkDone.current = true;
+    if (!customer.entitlements || customer.entitlements.tier === "pro") setEarningsOpen(true);
+  }, [customer, editToken]);
+
   if (locked && siteId) {
     return <EditLinkExpired siteId={siteId} />;
   }

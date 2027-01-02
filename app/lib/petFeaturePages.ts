@@ -1,13 +1,15 @@
 import { FREE_BOOKINGS } from "./petPlans";
+import { staffPriceText } from "./staff";
 /*
  * The headline features on /pet-grooming: six main cards, then two under
+ * "For salon groomers" (group: "salon": team, accounting) and two under
  * "For mobile groomers" (group: "mobile"), each with its own page
  * (/pet-grooming/features/{slug}). Screenshots: put them in
  * public/images/pet/features/ with the file names below; until a file is
  * there, the page shows a neat placeholder instead.
  */
 
-export type FeatureIcon = "calendar" | "route" | "card" | "clipboard" | "bell" | "globe" | "shop" | "offline";
+export type FeatureIcon = "calendar" | "route" | "card" | "clipboard" | "bell" | "globe" | "shop" | "offline" | "team" | "ledger";
 export type Plan = "basic" | "pro";
 
 export type FeatureSection = {
@@ -20,7 +22,7 @@ export type FeatureSection = {
 
 export type PetFeaturePage = {
   slug: string;
-  group?: "mobile"; // shown under "For mobile groomers", not in the six main cards
+  group?: "mobile" | "salon"; // shown under "For mobile groomers" / "For salon groomers", not in the six main cards
   icon: FeatureIcon;
   color: string; // icon tile (Tailwind classes, written out in full)
   chip: string;
@@ -550,6 +552,143 @@ export const PET_FEATURE_PAGES: PetFeaturePage[] = [
       { text: "Grooming report cards with photos", plan: "pro" },
       { text: "Pet difficulty, groom time and health notes on bookings", plan: "pro" },
       { text: "No SimpleBookMe branding", plan: "pro" },
+    ],
+  },
+  {
+    slug: "team-management",
+    group: "salon",
+    icon: "team",
+    color: "bg-violet-600 shadow-violet-200",
+    chip: "For salons with a team",
+    chipClass: "bg-violet-50 text-violet-700",
+    title: "Your team on one shared calendar",
+    card: "Each groomer with their own hours and services, everyone's day side by side, and commissions and tips worked out for payday, without a spreadsheet.",
+    meta: {
+      title: "Team Scheduling & Commissions for Grooming Salons | SimpleBookMe",
+      description:
+        "Grooming salon software for teams: a shared calendar with a column per groomer, their own hours and services, and commission and tips ready for payroll.",
+    },
+    h1: "Run the whole salon from one calendar",
+    intro: `Add your groomers, set who works when and what they do, and see everyone's day side by side. Commissions and tips add up by themselves, so payday takes minutes. Each groomer is ${staffPriceText()}/month on Pro, and you're never counted.`,
+    sections: [
+      {
+        title: "One shared calendar for the whole team",
+        text: "Set the days and hours each groomer works and the services they do. The day view shows a column per groomer, so you see the whole salon at a glance, and bookings never clash.",
+        bullets: [
+          "Own hours, days off and services for each groomer",
+          "Day view with a column per groomer",
+          "Filter Upcoming by groomer",
+          "Move a visit to another groomer in one tap",
+        ],
+      },
+      {
+        title: "Clients choose their groomer, or anyone available",
+        text: "Your booking page shows your team with photos. Regulars pick their favourite groomer; new clients can choose \"Anyone available\" to get the most open times, and the visit goes to whoever is free.",
+        bullets: [
+          "Groomer photos and names on your booking page",
+          "\"Anyone available\" shows the most open times",
+          "Only the services each groomer does can be booked with them",
+        ],
+      },
+      {
+        title: "Commissions without the spreadsheet",
+        text: "Set each groomer's commission rate with a start date. Every visit is worked out at the rate of that day, so a raise never changes past pay. Card tips go to the groomer who did the visit.",
+        bullets: [
+          "Commission per groomer, with a start date for every change",
+          "Card tips credited to the right groomer",
+          "Team pay and what the salon keeps, shown in Earnings",
+          "Payroll CSV for your accountant or payroll service",
+        ],
+      },
+      {
+        title: "Every groomer knows their day",
+        text: "No logins to manage: each groomer gets a private My day link with today's and tomorrow's visits, pet details and notes, and can get their day by email every morning.",
+        bullets: [
+          "Private My day page for each groomer",
+          "Morning email with only their own visits",
+          "Client phone numbers only if you allow it",
+        ],
+      },
+    ],
+    included: [
+      { text: "Own hours, services and calendar for each groomer", plan: "pro" },
+      { text: "Day view with a column per groomer", plan: "pro" },
+      { text: "Clients pick a groomer or anyone available", plan: "pro" },
+      { text: "Commissions with start dates, card tips and payroll CSV", plan: "pro" },
+      { text: "Team pay and what you keep, in Earnings", plan: "pro" },
+      { text: "Private My day page and morning email for each groomer", plan: "pro" },
+    ],
+  },
+  {
+    slug: "accounting",
+    group: "salon",
+    icon: "ledger",
+    color: "bg-lime-600 shadow-lime-200",
+    chip: "Know your numbers",
+    chipClass: "bg-lime-50 text-lime-800",
+    title: "Earnings, expenses and tax-time reports",
+    card: "What you earned and what you really kept: expenses, team pay and profit every month, money to set aside for taxes, and a year-end file for your accountant.",
+    meta: {
+      title: "Accounting for Dog Groomers: Profit & Tax Reports | SimpleBookMe",
+      description:
+        "Grooming software with earnings, expenses and real profit per month, a tax set-aside, sales tax reports for Canada and a year-end pack for your accountant.",
+    },
+    h1: "Know what you really made, every month",
+    intro:
+      "Your earnings add up from your bookings by themselves. Add your expenses and see your real profit, how much to put aside for taxes, and a year-end file your accountant will love.",
+    sections: [
+      {
+        title: "Earnings, week by week",
+        text: "Every visit counts automatically: services, travel fees, shop sales and card tips. See each week, month or year next to the one before, and add cash tips or refunds by hand.",
+        bullets: [
+          "Earnings per week, month and year, from your bookings",
+          "Compared with the period before",
+          "Cash tips, walk-ins and refunds added by hand",
+        ],
+      },
+      {
+        title: "Expenses and your real profit",
+        text: "Add an expense in seconds: products, fuel, rent, insurance, tools and more. Rent and insurance repeat every month by themselves. Earnings then shows total earned, minus team pay and expenses, equals your profit.",
+        bullets: [
+          "Ten categories, with a breakdown for each month",
+          "Monthly expenses that repeat on their own",
+          "Profit after team pay and expenses, every period",
+        ],
+      },
+      {
+        title: "No surprise at tax time",
+        text: "Choose a share of your profit to set aside for income tax. Every month shows how much to put away and what's left for you to spend.",
+        bullets: [
+          "Your own percentage, or off",
+          "\"Set aside\" and \"Yours to spend\" every month",
+        ],
+      },
+      {
+        title: "Sales tax report for Canada",
+        text: "Pick your province and see the GST/HST, PST or QST you collected on your invoices, the tax you paid on expenses, and what to remit, monthly, quarterly or yearly, ready for your return.",
+        bullets: [
+          "Collected from the tax on the invoices you sent",
+          "Input tax credits from the tax on your expenses",
+          "Every province, including Quebec's QST",
+        ],
+      },
+      {
+        title: "A year-end pack for your accountant",
+        text: "One file with the whole year: income by category, team pay, expenses by category, profit, sales tax and distance driven, plus month by month. In January, your year's numbers also arrive by email.",
+        bullets: [
+          "One CSV that opens in Excel, Numbers or Google Sheets",
+          "Your year in numbers, by email every January",
+        ],
+      },
+    ],
+    included: [
+      { text: "Earnings per week, month and year", plan: "pro" },
+      { text: "Expenses with monthly repeats", plan: "pro" },
+      { text: "Profit after team pay and expenses", plan: "pro" },
+      { text: "Set aside for taxes", plan: "pro" },
+      { text: "Sales tax report (Canada)", plan: "pro" },
+      { text: "Year-end pack for your accountant", plan: "pro" },
+      { text: "GST / PST / HST on invoices", plan: "pro" },
     ],
   },
 ];

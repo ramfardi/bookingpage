@@ -60,13 +60,14 @@ export type FeatureAudience = "mobile" | "all";
  * group with a "?" that opens its features (components/pet/FeatureGroupList.tsx).
  */
 export type FeatureGroupKey =
-  | "booking" | "reminders" | "payments" | "clients" | "website" | "marketing" | "team" | "data"
+  | "booking" | "reminders" | "payments" | "accounting" | "clients" | "website" | "marketing" | "team" | "data"
   | "m-route" | "m-optimize" | "m-travel" | "m-zones" | "m-day" | "m-report";
 
 export const FEATURE_GROUPS: { key: FeatureGroupKey; icon: string; label: string; blurb: string }[] = [
   { key: "booking", icon: "📅", label: "Smart booking & calendar", blurb: "Clients book real open times for the services and pets you take." },
   { key: "reminders", icon: "🔔", label: "Reminders & messages", blurb: "Confirmations, reminders and rebook nudges go out for you." },
   { key: "payments", icon: "💳", label: "Integrated payments", blurb: "Deposits, invoices and card payments, paid straight to you." },
+  { key: "accounting", icon: "📒", label: "Earnings & accounting", blurb: "Earnings, expenses, real profit and reports for tax time." },
   { key: "clients", icon: "🐾", label: "Clients & pet profiles", blurb: "Every pet's history, notes and vaccines in one place." },
   { key: "website", icon: "🌐", label: "Your grooming website", blurb: "A homepage, gallery and services page that look like you." },
   { key: "marketing", icon: "📣", label: "Marketing & sales", blurb: "Reviews, Instagram posts, sales and a small shop." },
@@ -128,6 +129,12 @@ export const PET_FEATURES: PetFeature[] = [
   { audience: "all", plan: "pro", group: "payments", title: "Invoices you review and send after each visit", text: "When a visit ends you get the invoice by email: add or remove items, adjust the price, and send it with a Pay button or your ways to pay." },
   { audience: "all", plan: "pro", group: "payments", title: "Card payments with tips (pay link or QR code)", text: "Clients pay and tip on their phone; the money goes straight to your own Stripe account, no cut taken." },
   { audience: "all", plan: "pro", group: "payments", title: "Card on file and no-show fees", text: "Clients can save a card when booking, so you can charge your no-show fee in one tap." },
+
+  { audience: "all", plan: "pro", group: "accounting", title: "Earnings per week, month and year", text: "Services, travel fees, shop sales and tips add up from your bookings, compared with the period before. Add cash tips or refunds by hand." },
+  { audience: "all", plan: "pro", group: "accounting", title: "Expenses and real profit", text: "Add products, fuel, rent and more in seconds (rent and insurance repeat monthly) and see your profit after expenses and team pay." },
+  { audience: "all", plan: "pro", group: "accounting", title: "Set aside for taxes", text: "Choose a share of your profit to put aside, and see each month what to save and what's yours to spend." },
+  { audience: "all", plan: "pro", group: "accounting", title: "Year-end pack for your accountant", text: "One file with the year's income, expenses by category, team pay, profit, sales tax and distance driven, and your numbers by email every January." },
+  { audience: "all", plan: "pro", group: "accounting", title: "Sales tax report (Canada)", text: "GST/HST, PST or QST collected on your invoices, tax paid on expenses and what to remit, monthly, quarterly or yearly." },
 
   { audience: "all", plan: "pro", group: "clients", title: "Pet difficulty, groom time and health notes on every appointment", text: "Rate each groom easy, medium or hard, note how long it takes and flag health issues; they show as badges on the pet's next visit." },
   { audience: "all", plan: "pro", group: "clients", title: "Client tags: Regular, Long-time, Top spender, No-shows", text: "Add, remove and filter clients, and see at a glance who your best and newest clients are." },

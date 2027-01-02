@@ -80,6 +80,8 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
   }
 
   const money = (n: number) => `${data?.currency ?? "$"}${n.toFixed(2)}`;
+  // Hours columns: clock in/out on, or hours entered by hand for hourly groomers.
+  const showHours = TIME_CLOCK || Boolean(data?.groomers.some((g) => g.shifts.length > 0));
   const preset = (a: Date, b: Date) => {
     setFrom(iso(a));
     setTo(iso(b));
@@ -140,20 +142,20 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
                     <th className="py-1.5 pr-2 text-right">{t("Services")}</th>
                     <th className="py-1.5 pr-2 text-right">{t("Commission")}</th>
                     <th className="py-1.5 pr-2 text-right">{t("Tips")}</th>
-                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">{t("Hours")}</th>}
-                    {TIME_CLOCK && <th className="py-1.5 pr-2 text-right">{t("Hourly pay")}</th>}
+                    {showHours && <th className="py-1.5 pr-2 text-right">{t("Hours")}</th>}
+                    {showHours && <th className="py-1.5 pr-2 text-right">{t("Hourly pay")}</th>}
                     <th className="py-1.5 text-right">{t("To pay")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.groomers.map((g) => (
-                    <FragmentRow key={g.staffId} g={g} money={money} open={open === g.staffId} onToggle={() => setOpen(open === g.staffId ? null : g.staffId)} />
+                    <FragmentRow key={g.staffId} g={g} money={money} showHours={showHours} open={open === g.staffId} onToggle={() => setOpen(open === g.staffId ? null : g.staffId)} />
                   ))}
                 </tbody>
               </table>
               <p className="mt-2 text-xs text-gray-500">
                 {t("Tips are card tips paid through your pay links. Cash tips aren't counted. You (the owner) are shown without commission.")}
-                {TIME_CLOCK && " " + t("Hours are finished shifts (see Hours above); “To pay” includes hourly pay.")}
+                {showHours && " " + t(TIME_CLOCK ? "Hours are finished shifts (see Hours above); “To pay” includes hourly pay." : "Hours are the ones you added under Hours worked; “To pay” includes hourly pay.")}
               </p>
             </div>
           )}
@@ -166,11 +168,13 @@ export default function TeamEarnings({ siteId, editToken }: { siteId: string; ed
 function FragmentRow({
   g,
   money,
+  showHours,
   open,
   onToggle,
 }: {
   g: Earnings["groomers"][number];
   money: (n: number) => string;
+  showHours: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -195,8 +199,8 @@ function FragmentRow({
         <td className="py-2 pr-2 text-right">{money(g.services)}</td>
         <td className="py-2 pr-2 text-right">{g.owner ? "—" : money(g.commission)}</td>
         <td className="py-2 pr-2 text-right">{money(g.tips)}</td>
-        {TIME_CLOCK && <td className="py-2 pr-2 text-right">{g.owner ? "—" : hoursText(g.minutes)}</td>}
-        {TIME_CLOCK && <td className="py-2 pr-2 text-right">{g.owner ? "—" : money(g.hourlyPay)}</td>}
+        {showHours && <td className="py-2 pr-2 text-right">{g.owner ? "—" : hoursText(g.minutes)}</td>}
+        {showHours && <td className="py-2 pr-2 text-right">{g.owner ? "—" : money(g.hourlyPay)}</td>}
         <td className="py-2 text-right font-semibold">{g.owner ? "—" : money(g.total)}</td>
       </tr>
       {open &&
@@ -211,8 +215,8 @@ function FragmentRow({
               {g.owner ? "—" : l.commission === null ? "—" : `${money(l.commission)} (${l.percent}%)`}
             </td>
             <td className="py-1 pr-2 text-right">{l.tip ? money(l.tip) : ""}</td>
-            {TIME_CLOCK && <td />}
-            {TIME_CLOCK && <td />}
+            {showHours && <td />}
+            {showHours && <td />}
             <td />
           </tr>
         ))}

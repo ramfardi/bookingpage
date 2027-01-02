@@ -21,9 +21,10 @@ import { listShifts, type TimeEntry } from "@/app/lib/timeClock";
  *   visit's groomer.
  * - The owner is listed with their visits and tips, without commission.
  * - Removed groomers keep their past visits.
- * - Hours (TIME_CLOCK): finished shifts that started in the range, paid at
- *   the groomer's hourly rate on the shift's date. Shifts still open aren't
- *   paid until the groomer or owner clocks them out.
+ * - Hours: finished shifts that started in the range, paid at the
+ *   groomer's hourly rate on the shift's date. Clocked in and out on "My
+ *   day" (TIME_CLOCK), or entered by the owner on the Team tab when clock
+ *   in/out is off. Shifts still open aren't paid until clocked out.
  */
 
 export type ShiftLine = {
@@ -193,8 +194,9 @@ export async function teamEarnings(siteId: string, customer: CustomerConfig, fro
   }
 
   // Clocked hours. A problem here never stops the visits and commission.
+  // Clocked or entered by hand; none when supabase/time_clock.sql hasn't been run.
   let shifts: TimeEntry[] = [];
-  if (TIME_CLOCK) {
+  if (TIME_CLOCK || members.some((m) => m.hourly?.length)) {
     try {
       shifts = await listShifts(siteId, customer, from, to, now);
     } catch (e) {

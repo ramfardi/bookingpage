@@ -7,12 +7,12 @@ import { EDIT_TOKEN_HEADER, getSiteForEditing } from "@/app/lib/siteAccess";
 import { ownerCanAccess } from "@/app/lib/ownerSession";
 import { requirePro } from "@/app/lib/plan";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
-import { TIME_CLOCK } from "@/app/lib/staff";
 import { ClockError, listShifts, removeShift, saveShift } from "@/app/lib/timeClock";
 
 /*
  * Team tab → Hours (app/lib/timeClock.ts). Edit token + owner session,
- * like Earnings.
+ * like Earnings. Works with clock in/out off too (TIME_CLOCK): the owner
+ * then enters hourly groomers' hours by hand. Needs supabase/time_clock.sql.
  *
  * GET  ?from=YYYY-MM-DD&to=YYYY-MM-DD   shifts in that range + any still open
  * POST { action: "save", shift: { id?, staffId, date, inTime, outDate?, outTime?, note? } }
@@ -21,7 +21,6 @@ import { ClockError, listShifts, removeShift, saveShift } from "@/app/lib/timeCl
 const noStore = { "Cache-Control": "no-store" };
 
 async function ownerSite(request: Request, siteId: string): Promise<{ customer: CustomerConfig } | NextResponse> {
-  if (!TIME_CLOCK) return NextResponse.json({ error: "Clock in isn't turned on." }, { status: 404, headers: noStore });
   const site = await getSiteForEditing(siteId, request.headers.get(EDIT_TOKEN_HEADER));
   if (!site) return NextResponse.json({ error: "Not allowed." }, { status: 401, headers: noStore });
 
@@ -42,6 +41,9 @@ async function ownerSite(request: Request, siteId: string): Promise<{ customer: 
 
 function failed(error: unknown) {
   if (error instanceof ClockError) return NextResponse.json({ error: error.message }, { status: 400, headers: noStore });
+  if (error instanceof Error && /staff_time_entries/.test(error.message) && /exist|relation|schema/i.test(error.message)) {
+    return NextResponse.json({ error: "Run supabase/time_clock.sql in Supabase to add hours." }, { status: 500, headers: noStore });
+  }
   console.error("Time clock failed:", error);
   return NextResponse.json({ error: "Couldn't load hours. Please try again." }, { status: 500, headers: noStore });
 }

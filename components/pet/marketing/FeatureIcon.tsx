@@ -51,6 +51,20 @@ const PATHS: Record<Icon, React.ReactNode> = {
       <path d="M3.5 3.5l17 17" />
     </>
   ),
+  team: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <circle cx="17" cy="9" r="2.3" />
+      <path d="M15.5 14.2a4.5 4.5 0 0 1 5.5 4.3" />
+    </>
+  ),
+  ledger: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3" />
+    </>
+  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="9" />

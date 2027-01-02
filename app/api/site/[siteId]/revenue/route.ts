@@ -8,6 +8,9 @@ import { ownerCanAccess } from "@/app/lib/ownerSession";
 import { requirePro } from "@/app/lib/plan";
 import type { CustomerConfig } from "@/app/lib/customerConfig";
 import { addAdjustment, removeAdjustment, revenueReport, type Period } from "@/app/lib/revenue";
+import { addExpense, removeExpense, stopExpense } from "@/app/lib/expenses";
+import { provinceOf } from "@/app/lib/canadaTax";
+import { getSupabase } from "@/app/lib/supabase";
 
 /*
  * Editor → 💰 Earnings (app/lib/revenue.ts). Edit token + owner session
@@ -16,6 +19,10 @@ import { addAdjustment, removeAdjustment, revenueReport, type Period } from "@/a
  * GET  ?period=week|month|year
  * POST { action: "add", date, amount, note? }   amount < 0 subtracts
  * POST { action: "remove", id }
+ * POST { action: "expense-add", date, amount, category, note?, repeat?, gstPaid?, qstPaid? }
+ * POST { action: "expense-stop", id, lastDay }   monthly: stop after lastDay
+ * POST { action: "expense-remove", id }
+ * POST { action: "settings", setAsidePercent?, province? }  saved in sites.data.accounting
  */
 const noStore = { "Cache-Control": "no-store" };
 
@@ -62,8 +69,45 @@ export async function POST(request: Request, { params }: { params: Promise<{ sit
       await removeAdjustment(siteId, String(body.id ?? ""));
       return NextResponse.json({ ok: true }, { headers: noStore });
     }
+    if (body?.action === "expense-add") {
+      await addExpense(siteId, body);
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (body?.action === "expense-stop") {
+      await stopExpense(siteId, String(body.id ?? ""), String(body.lastDay ?? ""));
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (body?.action === "expense-remove") {
+      await removeExpense(siteId, String(body.id ?? ""));
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
+    if (body?.action === "settings") {
+      await saveSettings(siteId, body);
+      return NextResponse.json({ ok: true }, { headers: noStore });
+    }
     return NextResponse.json({ error: "Bad request." }, { status: 400, headers: noStore });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't save." }, { status: 400, headers: noStore });
   }
+}
+
+/* Earnings settings: written straight into the stored site (the editor never overwrites them). */
+async function saveSettings(siteId: string, body: Record<string, unknown>) {
+  const db = getSupabase();
+  const { data: site, error } = await db.from("sites").select("data").eq("site_id", siteId).single();
+  if (error || !site) throw new Error("Site not found.");
+  const data = site.data as CustomerConfig;
+  const accounting = { ...(data.accounting ?? {}) };
+  if ("setAsidePercent" in body) {
+    const p = Math.round(Number(body.setAsidePercent));
+    if (!Number.isFinite(p) || p < 0 || p > 60) throw new Error("Choose a percentage from 0 to 60.");
+    accounting.setAsidePercent = p;
+  }
+  if ("province" in body) {
+    if (body.province === null || body.province === "") delete accounting.province;
+    else if (provinceOf(body.province)) accounting.province = String(body.province);
+    else throw new Error("Choose your province.");
+  }
+  const { error: saveError } = await db.from("sites").update({ data: { ...data, accounting } }).eq("site_id", siteId);
+  if (saveError) throw new Error("Couldn't save.");
 }

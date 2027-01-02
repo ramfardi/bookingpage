@@ -80,6 +80,12 @@ export type CustomerConfig = {
   // x-vercel-ip-country, e.g. "CA"). Set only by /api/create-site; the
   // editor keeps the stored value. Used when no country was typed in.
   signupCountry?: string;
+  // Earnings settings (editor -> 💰 Earnings, app/lib/revenue.ts). Saved only
+  // by /api/site/{id}/revenue; the editor keeps the stored value.
+  accounting?: {
+    setAsidePercent?: number; // "Set aside for taxes": share of profit, 0 = off
+    province?: string; // Canada: sales tax report province (app/lib/canadaTax.ts)
+  };
 
   templateId: "hairsalon" | "cleaning" |"beauty" | "fitness" | "home" |"accounting" | "pet" | "auto" | "photo";
 

@@ -51,6 +51,8 @@ const MAIN_PAGES = [
   "/pet-grooming/features/client-history",
   "/pet-grooming/features/reminders",
   "/pet-grooming/features/grooming-website",
+  "/pet-grooming/features/team-management",
+  "/pet-grooming/features/accounting",
   "/photographers",
   "/photographers/pricing",
   "/cleaning/quote-gen",

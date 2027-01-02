@@ -12,6 +12,7 @@ import { scheduleDueSmsReminders } from "@/app/lib/sms";
 import { settleOverdueRoutePlans } from "@/app/lib/routeProposals";
 import { scheduleDayPlanEmails } from "@/app/lib/dayPlanEmails";
 import { purgeDueDeletions } from "@/app/lib/accountDeletion";
+import { sendYearEndEmails } from "@/app/lib/yearEnd";
 
 const supabase = getSupabase();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -237,9 +238,23 @@ export async function GET(request: Request) {
     dayPlans = { error: error instanceof Error ? error.message : String(error) };
   }
 
+  /*
+   * January: last year's summary to Pro groomers (app/lib/yearEnd.ts).
+   * Isolated like the others; a few per day, once per site and year.
+   */
+  let yearEnd: Awaited<ReturnType<typeof sendYearEndEmails>> | { error: string } = { error: "not run" };
+
+  try {
+    yearEnd = await sendYearEndEmails(now.getTime());
+  } catch (error) {
+    console.error("Daily year-end email error:", error);
+    yearEnd = { error: error instanceof Error ? error.message : String(error) };
+  }
+
   return Response.json({
     success: true,
     deletions,
+    yearEnd,
     dayPlans,
     sms,
     routePlans,

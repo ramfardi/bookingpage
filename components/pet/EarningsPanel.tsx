@@ -5,12 +5,19 @@ import { ownerLocale } from "@/app/lib/i18n/owner";
 import { useCallback, useEffect, useState } from "react";
 
 import OwnerVerify from "./OwnerVerify";
+import ExpensesSection from "./earnings/ExpensesSection";
+import SalesTaxSection from "./earnings/SalesTaxSection";
+import YearPackSection from "./earnings/YearPackSection";
 import type { Period, RevenueReport } from "@/app/lib/revenue";
 
 /*
  * Editor → 💰 Earnings (Pro, app/lib/revenue.ts): what the business earned
  * per week, month or year from its bookings, with a running total, and
  * amounts the owner adds or subtracts by hand (cash tips, refunds...).
+ * - Where the money goes: team pay (groomers besides the owner), expenses,
+ *   profit and "set aside for taxes".
+ * - Expenses (one-off or monthly), the year-end pack for the accountant,
+ *   and the sales tax report (businesses in Canada).
  */
 
 function todayLocal() {
@@ -28,6 +35,8 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
   const [needsVerify, setNeedsVerify] = useState(false);
   const [adj, setAdj] = useState({ date: todayLocal(), sign: "+" as "+" | "-", amount: "", note: "" });
   const [saving, setSaving] = useState(false);
+  const [pickedKey, setPickedKey] = useState(""); // period shown in "Where the money goes" ("": the current one)
+  const [aside, setAside] = useState<string | null>(null); // set-aside % being edited
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,7 +92,11 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
   const current = buckets[buckets.length - 1];
   const previous = buckets[buckets.length - 2];
   const max = Math.max(1, ...buckets.map((b) => Math.max(0, b.total)));
-  const name = period === "week" ? "week" : period === "month" ? "month" : "year";
+  const hasTeam = Boolean(data?.hasTeam);
+  const picked = buckets.find((b) => b.key === pickedKey) ?? current;
+  const share = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");
+  const canada = Boolean(data?.salesTax);
+  const quebec = data?.salesTax?.province === "QC";
 
   return (
     <div className="fixed inset-0 z-[10000] flex flex-col bg-gray-50" role="dialog" aria-modal="true" aria-label={t("Earnings")}>
@@ -113,7 +126,10 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                     key={p}
                     type="button"
                     aria-pressed={period === p}
-                    onClick={() => setPeriod(p)}
+                    onClick={() => {
+                      setPeriod(p);
+                      setPickedKey("");
+                    }}
                     className={`rounded-full px-4 py-1 font-medium ${period === p ? "bg-slate-900 text-white" : "text-gray-700"}`}
                   >
                     {t(p === "week" ? "Week" : p === "month" ? "Month" : "Year")}
@@ -141,15 +157,159 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                     )}
                   </div>
                   <div className="rounded-2xl border bg-white p-4">
-                    <p className="text-sm text-gray-500">{t(period === "week" ? "Total shown ({n} weeks)" : period === "month" ? "Total shown ({n} months)" : "Total shown ({n} years)", { n: buckets.length })}</p>
-                    <p className="text-2xl font-bold text-gray-900">{money(current.cumulative)}</p>
+                    <p className="text-sm text-gray-500">{t(period === "week" ? "Profit this week" : period === "month" ? "Profit this month" : "Profit this year")}</p>
+                    <p className={`text-2xl font-bold ${current.profit < 0 ? "text-red-700" : "text-gray-900"}`}>{money(current.profit)}</p>
+                    <p className="text-xs text-gray-500">{t(hasTeam ? "After team pay and expenses" : "After expenses")}</p>
                   </div>
                 </div>
               )}
 
+              {/* Where the money goes: team pay, expenses, profit, set aside for taxes. */}
+              {data && picked && (
+                <section className="rounded-2xl border bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">{t("📊 Where the money goes")}</h3>
+                    <select
+                      value={picked.key}
+                      onChange={(e) => setPickedKey(e.target.value)}
+                      aria-label={t(period === "week" ? "Week" : period === "month" ? "Month" : "Year")}
+                      className="rounded-lg border bg-white p-1.5 text-sm"
+                    >
+                      {[...buckets].reverse().map((b) => (
+                        <option key={b.key} value={b.key}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <dl className="mt-3 divide-y rounded-xl border text-sm">
+                    <div className="flex justify-between px-3 py-2">
+                      <dt>{t("Total earned")}</dt>
+                      <dd className="font-semibold">{money(picked.total)}</dd>
+                    </div>
+                    {hasTeam && (
+                      <div className="flex justify-between px-3 py-2 text-amber-900">
+                        <dt>− {t("Team pay")}</dt>
+                        <dd>
+                          {money(picked.team?.pay ?? 0)} <span className="text-xs">· {share(picked.team?.pay ?? 0, picked.total)}</span>
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between px-3 py-2 text-rose-800">
+                      <dt>− {t("Expenses")}</dt>
+                      <dd>
+                        {money(picked.expenses)} <span className="text-xs">· {share(picked.expenses, picked.total)}</span>
+                      </dd>
+                    </div>
+                    <div className="flex justify-between bg-teal-50 px-3 py-2 font-semibold text-teal-900">
+                      <dt>= {t("Profit")}</dt>
+                      <dd>
+                        {money(picked.profit)} <span className="text-xs font-normal">· {share(Math.max(0, picked.profit), picked.total)}</span>
+                      </dd>
+                    </div>
+                    {data.setAsidePercent > 0 && (
+                      <>
+                        <div className="flex justify-between px-3 py-2 text-gray-700">
+                          <dt>{t("Set aside for taxes ({n}% of profit)", { n: data.setAsidePercent })}</dt>
+                          <dd>{money(picked.setAside)}</dd>
+                        </div>
+                        <div className="flex justify-between px-3 py-2 font-semibold">
+                          <dt>{t("Yours to spend")}</dt>
+                          <dd>{money(picked.profit - picked.setAside)}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+
+                  {picked.total > 0 && (
+                    <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+                      {hasTeam && <span className="bg-amber-400" style={{ width: `${Math.min(100, ((picked.team?.pay ?? 0) / picked.total) * 100)}%` }} />}
+                      <span className="bg-rose-400" style={{ width: `${Math.min(100, (picked.expenses / picked.total) * 100)}%` }} />
+                      <span className="bg-teal-500" style={{ width: `${Math.max(0, Math.min(100, (picked.profit / picked.total) * 100))}%` }} />
+                    </div>
+                  )}
+
+                  {/* Set aside for taxes */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span>{t("Set aside for income tax:")}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      step={1}
+                      value={aside ?? String(data.setAsidePercent || "")}
+                      placeholder="20"
+                      onChange={(e) => setAside(e.target.value)}
+                      className="w-20 rounded-lg border p-1.5"
+                      aria-label={t("Percent of profit")}
+                    />
+                    <span>{t("% of profit")}</span>
+                    {aside !== null && Number(aside || 0) !== data.setAsidePercent && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={async () => {
+                          if (await post({ action: "settings", setAsidePercent: Number(aside || 0) })) setAside(null);
+                        }}
+                        className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                      >
+                        {saving ? t("Saving…") : t("Save")}
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">{t("Self-employed? Putting part of each month's profit aside means no surprise at tax time. Many set aside 20–30%; ask your accountant what fits you. 0 turns it off.")}</p>
+
+                  {hasTeam && picked.team && (
+                    picked.team.people.length > 0 ? (
+                      <div className="mt-4 overflow-x-auto">
+                        <p className="text-sm font-semibold">{t("👥 Team pay")}</p>
+                        <table className="mt-1 w-full min-w-[560px] text-left text-sm">
+                          <thead className="text-xs uppercase text-gray-500">
+                            <tr>
+                              <th className="py-2 pr-3">{t("Groomer")}</th>
+                              <th className="px-3 py-2 text-right">{t("Commission")}</th>
+                              {picked.team.people.some((p) => p.minutes > 0) && <th className="px-3 py-2 text-right">{t("Hours")}</th>}
+                              {picked.team.people.some((p) => p.minutes > 0) && <th className="px-3 py-2 text-right">{t("Hourly pay")}</th>}
+                              <th className="px-3 py-2 text-right">{t("Tips")}</th>
+                              <th className="px-3 py-2 text-right">{t("To pay")}</th>
+                              <th className="py-2 pl-3 text-right">{t("Share of total")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {picked.team.people.map((p) => (
+                              <tr key={p.staffId} className="border-t">
+                                <td className="py-2 pr-3">
+                                  <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ backgroundColor: p.color }} />
+                                  <span className="font-medium">{p.name}</span>
+                                  {p.removed && <span className="text-gray-500"> {t("(removed)")}</span>}
+                                </td>
+                                <td className="px-3 py-2 text-right">{p.commission ? money(p.commission) : "—"}</td>
+                                {picked.team!.people.some((x) => x.minutes > 0) && (
+                                  <td className="px-3 py-2 text-right">{p.minutes ? `${Math.floor(p.minutes / 60)} h ${String(p.minutes % 60).padStart(2, "0")}` : "—"}</td>
+                                )}
+                                {picked.team!.people.some((x) => x.minutes > 0) && <td className="px-3 py-2 text-right">{p.hourly ? money(p.hourly) : "—"}</td>}
+                                <td className="px-3 py-2 text-right">{p.tips ? money(p.tips) : "—"}</td>
+                                <td className="px-3 py-2 text-right font-semibold">{money(p.pay)}</td>
+                                <td className="py-2 pl-3 text-right text-gray-600">{share(p.pay, picked.total)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        <p className="mt-2 text-xs text-gray-500">
+                          {t("Team pay: each groomer's commission on their visits (at their rate that day), hourly pay for their hours (clocked in, or added under Hours worked in Team), and their card tips. Set rates in Team. Your own visits stay with you.")}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-gray-500">{t("No groomer visits or hours in this period yet.")}</p>
+                    )
+                  )}
+                </section>
+              )}
+
               {data && (
                 <div className="overflow-x-auto rounded-2xl border bg-white">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className={`w-full ${hasTeam ? "min-w-[960px]" : "min-w-[860px]"} text-left text-sm`}>
                     <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                       <tr>
                         <th className="px-3 py-2">{t(period === "week" ? "Week" : period === "month" ? "Month" : "Year")}</th>
@@ -160,6 +320,9 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                         <th className="px-3 py-2 text-right">{t("Tips")}</th>
                         <th className="px-3 py-2 text-right">+/-</th>
                         <th className="px-3 py-2 text-right">{t("Total")}</th>
+                        {hasTeam && <th className="px-3 py-2 text-right">{t("Team pay")}</th>}
+                        <th className="px-3 py-2 text-right">{t("Expenses")}</th>
+                        <th className="px-3 py-2 text-right">{t("Profit")}</th>
                         <th className="px-3 py-2 text-right">{t("Running total")}</th>
                       </tr>
                     </thead>
@@ -178,6 +341,9 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                           <td className="px-3 py-2 text-right">{b.tips ? money(b.tips) : "—"}</td>
                           <td className={`px-3 py-2 text-right ${b.adjustments < 0 ? "text-red-700" : ""}`}>{b.adjustments ? money(b.adjustments) : "—"}</td>
                           <td className="px-3 py-2 text-right font-semibold">{money(b.total)}</td>
+                          {hasTeam && <td className="px-3 py-2 text-right text-amber-800">{b.team?.pay ? money(b.team.pay) : "—"}</td>}
+                          <td className="px-3 py-2 text-right text-rose-800">{b.expenses ? money(b.expenses) : "—"}</td>
+                          <td className={`px-3 py-2 text-right font-semibold ${b.profit < 0 ? "text-red-700" : "text-teal-700"}`}>{money(b.profit)}</td>
                           <td className="px-3 py-2 text-right text-gray-600">{money(b.cumulative)}</td>
                         </tr>
                       ))}
@@ -191,6 +357,24 @@ export default function EarningsPanel({ siteId, editToken, onClose }: { siteId: 
                   {t("From visits that have taken place (no-shows and cancelled visits don't count): your listed service price (with any sale), travel fee and shop items, before tax. Tips are card tips paid through your pay links. Running total: from the oldest period shown.")}
                 </p>
               )}
+
+              {data && picked && (
+                <ExpensesSection
+                  expenses={data.expenses}
+                  ready={data.expensesReady}
+                  canada={canada}
+                  quebec={quebec}
+                  money={money}
+                  post={post}
+                  saving={saving}
+                  periodLabel={picked.label}
+                  byCategory={picked.expensesByCategory}
+                />
+              )}
+
+              {data?.salesTax && <SalesTaxSection salesTax={data.salesTax} money={money} post={post} saving={saving} />}
+
+              {data && <YearPackSection siteId={siteId} editToken={editToken} />}
 
               {/* Add or subtract an amount */}
               {data && (

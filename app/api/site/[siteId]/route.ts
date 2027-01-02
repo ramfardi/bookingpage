@@ -129,6 +129,10 @@ export async function PUT(
   // "Treat as Canada" is set only on /admin/plans: keep what's stored.
   if ((site.data as CustomerConfig).canadaOverride === true) data.canadaOverride = true;
   else delete data.canadaOverride;
+  // Earnings settings are saved only by /api/site/{id}/revenue.
+  const accounting = (site.data as CustomerConfig).accounting;
+  if (accounting) data.accounting = accounting;
+  else delete data.accounting;
   // Signup country (from the IP at creation) is set only by /api/create-site.
   const signupCountry = (site.data as CustomerConfig).signupCountry;
   if (signupCountry) data.signupCountry = signupCountry;
