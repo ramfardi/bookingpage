@@ -55,6 +55,7 @@ const MAIN_PAGES = [
   "/pet-grooming/features/accounting",
   "/pet-grooming/compare",
   "/es/estetica-canina/comparar",
+  "/fr/toilettage/comparer",
   "/photographers",
   "/photographers/pricing",
   "/cleaning/quote-gen",

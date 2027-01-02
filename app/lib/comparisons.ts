@@ -20,7 +20,7 @@ export type ComparisonCell = { mark: Mark; note?: string; price?: 1 | 2 | 3 | 4 
 export type ComparisonRow = { feature: string; cells: [ComparisonCell, ComparisonCell, ComparisonCell, ComparisonCell] };
 
 export type ComparisonData = {
-  lang: "en" | "es";
+  lang: "en" | "es" | "fr";
   comparedOn: string;
   columns: [string, string, string, string];
   rows: ComparisonRow[];
@@ -269,3 +269,110 @@ export const COMPARISON_ES: ComparisonData = {
     fullPage: "Comparación completa y preguntas →",
   },
 };
+
+export const COMPARISON_FR: ComparisonData = {
+  lang: "fr",
+  comparedOn: "janvier 2027",
+  columns: ["SimpleBookMe Pro", "DogPlanner", "Planipets Pro", "Woofix"],
+  rows: [
+    {
+      feature: "Prix par mois",
+      cells: [
+        { mark: "yes", price: 1, note: "Forfait Pro, sans commission" },
+        { mark: "paid", price: 2, note: "Aussi un plan gratuit limité" },
+        { mark: "paid", price: 2, note: "Après l’essai gratuit" },
+        { mark: "yes", price: 1, note: "Logiciel gratuit, textos payés à l’unité" },
+      ],
+    },
+    {
+      feature: "Gratuit pour commencer",
+      cells: [
+        { mark: "yes", note: `${FREE_BOOKINGS} premiers toilettages, sans carte` },
+        { mark: "yes", note: "Plan gratuit ou essai d’un mois" },
+        { mark: "yes", note: "3 mois d’essai" },
+        { mark: "yes", note: "Gratuit" },
+      ],
+    },
+    { feature: "Conçu pour le toilettage", cells: [{ mark: "yes" }, { mark: "yes" }, { mark: "yes" }, { mark: "yes", note: "Prix selon la race" }] },
+    { feature: "Réservation en ligne et rappels automatiques", cells: [{ mark: "yes" }, { mark: "yes" }, { mark: "yes" }, { mark: "yes" }] },
+    {
+      feature: "Rappels par texto (SMS)",
+      cells: [
+        { mark: "partial", note: "Canada seulement (Pro Plus); courriel partout" },
+        { mark: "yes", note: "Textos inclus, puis à l’unité" },
+        { mark: "yes" },
+        { mark: "paid", note: "Payés à l’unité" },
+      ],
+    },
+    {
+      feature: "Optimisation des trajets pour toiletteurs mobiles",
+      cells: [{ mark: "yes", note: "Ordre plus court, clients qui acceptent en un geste" }, { mark: "unlisted" }, { mark: "unlisted" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Acompte et paiement en ligne",
+      cells: [{ mark: "yes" }, { mark: "unlisted" }, { mark: "yes" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Commissions, pourboires et paie horaire de l’équipe",
+      cells: [{ mark: "yes", note: "Un nouveau taux ne change jamais la paie passée" }, { mark: "unlisted" }, { mark: "unlisted" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Dépenses, vrai profit et montant à mettre de côté pour l’impôt",
+      cells: [{ mark: "yes", note: "Dépenses mensuelles qui reviennent seules" }, { mark: "unlisted" }, { mark: "unlisted" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Estimation des taxes à remettre",
+      cells: [{ mark: "yes", note: "TPS/TVQ au Québec, TVA en France, taux modifiables" }, { mark: "unlisted" }, { mark: "unlisted" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Dossier de fin d’année pour votre comptable",
+      cells: [{ mark: "yes", note: "Un CSV et un résumé par courriel chaque janvier" }, { mark: "unlisted" }, { mark: "unlisted" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Gestion du stock de produits",
+      cells: [{ mark: "partial", note: "Boutique, sans gestion de stock" }, { mark: "unlisted" }, { mark: "yes" }, { mark: "unlisted" }],
+    },
+    {
+      feature: "Synchronisation Google Agenda",
+      cells: [{ mark: "partial", note: "Invitations de calendrier, sans synchronisation" }, { mark: "unlisted" }, { mark: "yes" }, { mark: "unlisted" }],
+    },
+  ],
+  text: {
+    eyebrow: "Comment on se compare",
+    h2: "SimpleBookMe Pro vs DogPlanner, Planipets Pro et Woofix",
+    intro: "L’essentiel pour votre entreprise de toilettage, à prix juste. Une comparaison honnête, y compris ce que les autres font mieux.",
+    caption: "Logiciels de toilettage comparés : SimpleBookMe Pro, DogPlanner, Planipets Pro et Woofix",
+    feature: "Fonctionnalité",
+    swipe: "Glissez pour comparer →",
+    marks: {
+      yes: "Inclus",
+      paid: "Coûte plus : un forfait supérieur ou un extra",
+      partial: "En partie",
+      no: "Non offert",
+      unlisted: "Non indiqué sur leur site",
+    },
+    priceLevels: ["Le moins cher", "Peu cher", "Plus cher", "Le plus cher"],
+    footnote:
+      "Selon le site web, les tarifs et les avis publics de chaque entreprise en janvier 2027. Les niveaux de prix comparent le forfait d’entrée de chacun pour une entreprise de toilettage, en dollars américains, avec SimpleBookMe Pro, et les prix peuvent changer. DogPlanner, Planipets et Woofix sont des marques de leurs propriétaires; nous n’avons aucun lien avec eux. Une information n’est plus à jour? Écrivez-nous à",
+    footnoteAfter: "et nous la corrigerons.",
+    startFree: `Commencer : ${FREE_BOOKINGS} toilettages offerts`,
+    allFeatures: "Voir toutes les fonctionnalités Pro",
+    fullPage: "Comparaison complète et questions →",
+  },
+};
+
+/* The compare pages, linked to each other with hreflang (same purpose, each market's own rivals). */
+export const COMPARE_PAGES = {
+  en: "/pet-grooming/compare",
+  es: "/es/estetica-canina/comparar",
+  fr: "/fr/toilettage/comparer",
+} as const;
+
+export const compareLanguages = (): Record<string, string> => ({
+  en: `https://simplebookme.com${COMPARE_PAGES.en}`,
+  "x-default": `https://simplebookme.com${COMPARE_PAGES.en}`,
+  es: `https://simplebookme.com${COMPARE_PAGES.es}`,
+  "es-MX": `https://simplebookme.com${COMPARE_PAGES.es}`,
+  fr: `https://simplebookme.com${COMPARE_PAGES.fr}`,
+  "fr-CA": `https://simplebookme.com${COMPARE_PAGES.fr}`,
+});

@@ -3,7 +3,7 @@ import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
 import PetComparison from "@/components/pet/marketing/PetComparison";
-import { COMPARISON_EN, COMPARISON_ES } from "@/app/lib/comparisons";
+import { COMPARE_PAGES, COMPARISON_EN, COMPARISON_ES, COMPARISON_FR } from "@/app/lib/comparisons";
 import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import { sitePricing, siteSetup, type MarketingSite } from "@/app/lib/marketing";
@@ -46,8 +46,8 @@ export default function IndustryLanding({
   const isPet = industry.slug === "pet-grooming";
   const createNote = site ? site.ui.createNote : CREATE_NOTE;
   // "How we compare" table (English and Spanish pet sites); it replaces the spotlight row there.
-  const comparison = isPet ? (!site ? COMPARISON_EN : site.id === "es-MX" ? COMPARISON_ES : null) : null;
-  const compareHref = !site ? "/pet-grooming/compare" : `${site.base}/comparar`;
+  const comparison = isPet ? (!site ? COMPARISON_EN : site.id === "es-MX" ? COMPARISON_ES : site.id === "fr-CA" ? COMPARISON_FR : null) : null;
+  const compareHref = COMPARE_PAGES[comparison?.lang ?? "en"];
 
   const faqItems = [
     ...content.faq.items,

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import JsonLd from "@/components/JsonLd";
 import PetComparison, { COMPARED_ON } from "@/components/pet/marketing/PetComparison";
+import { compareLanguages } from "@/app/lib/comparisons";
 import { breadcrumbSchema } from "@/app/lib/petSchema";
 import { INDUSTRIES, pricingHref, setupHref } from "@/app/lib/industries";
 import { FREE_BOOKINGS, PET_PLANS, formatPlanPrice } from "@/app/lib/petPlans";
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
     "affordable grooming software",
     "best dog grooming software for small business",
   ],
-  alternates: { canonical: PAGE_URL },
+  alternates: { canonical: PAGE_URL, languages: compareLanguages() },
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,

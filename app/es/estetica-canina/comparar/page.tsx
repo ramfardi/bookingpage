@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import JsonLd from "@/components/JsonLd";
 import PetComparison from "@/components/pet/marketing/PetComparison";
-import { COMPARISON_ES } from "@/app/lib/comparisons";
+import { COMPARISON_ES, compareLanguages } from "@/app/lib/comparisons";
 import { breadcrumbSchema } from "@/app/lib/petSchema";
 import { esMX } from "@/app/lib/marketing/esMX";
 import { siteFeature, siteHome, sitePricing, siteSetup } from "@/app/lib/marketing";
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     "software estética canina barato",
     "programa para peluquería canina",
   ],
-  alternates: { canonical: PAGE_URL },
+  alternates: { canonical: PAGE_URL, languages: compareLanguages() },
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,

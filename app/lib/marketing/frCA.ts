@@ -116,13 +116,20 @@ export const frCA: MarketingSite = {
   landing: {
     meta: {
       title: "Logiciel de toilettage et prise de rendez-vous | SimpleBookMe",
-      description: `Logiciel de toilettage en salon ou mobile : réservation en ligne, rappels par courriel et texto, fiches des animaux. ${FREE_BOOKINGS} toilettages gratuits, sans carte.`,
+      description: `Logiciel de toilettage : réservation en ligne, rappels, fiches, commissions de l’équipe, dépenses et TPS/TVQ. ${FREE_BOOKINGS} toilettages gratuits, sans carte.`,
       keywords: [
         "logiciel de toilettage",
         "logiciel toilettage chien",
         "logiciel pour toiletteur",
         "toilettage mobile",
         "rappels par texto toilettage",
+        "alternative à DogPlanner",
+        "alternative à Planipets",
+        "alternative à Woofix",
+        "comparatif logiciel toilettage",
+        "commissions toiletteurs",
+        "comptabilité salon de toilettage",
+        "TPS TVQ toiletteur",
         "prise de rendez-vous toilettage",
         "réservation en ligne toiletteur",
         "agenda toiletteur",
@@ -132,7 +139,7 @@ export const frCA: MarketingSite = {
         "rappels de rendez-vous toilettage",
       ],
       ogDescription:
-        "Réservation en ligne, rappels par courriel et texto, fiches des animaux, factures et boutique sur votre propre site de toilettage, plus l’optimisation des trajets et le mode hors ligne pour les toiletteurs mobiles.",
+        "Réservation en ligne, rappels par courriel et texto, fiches des animaux, factures et boutique sur votre propre site de toilettage, avec commissions de l’équipe, dépenses, profit et TPS/TVQ, plus l’optimisation des trajets et le mode hors ligne pour les toiletteurs mobiles.",
       ogImage: "/images/pet/og-pet-grooming-fr.jpg",
     },
     badge: "pour les toiletteurs",
@@ -228,6 +235,7 @@ export const frCA: MarketingSite = {
     faq: {
       h2: "Questions que posent les toiletteurs",
       items: [
+        { q: "Comment se compare-t-il à DogPlanner, Planipets Pro ou Woofix ?", a: "Il inclut l’essentiel du toilettage (réservation en ligne, rappels, fiches des animaux, paiements, trajets pour toiletteurs mobiles, commissions, taxes et comptabilité) à prix juste, et vos premiers toilettages sont gratuits. Les autres offrent plus sur certains points, comme les textos hors Canada, le stock de produits ou la synchronisation Google Agenda. Voyez le tableau comparatif sur cette page." },
         { q: "J’ai déjà mes habitués. Pourquoi en aurais-je besoin ?", a: "Pour qu’ils reprennent rendez-vous en une minute sans vous texter, et que leurs amis puissent vous trouver et réserver de la même façon." },
         { q: "Puis-je charger plus pour les gros chiens ou les pelages emmêlés ?", a: "Oui. L’estimation utilise votre propre prix pour chaque taille, plus le supplément que vous fixez pour les nœuds. Les propriétaires le voient avant de réserver." },
         { q: "Comment fonctionnent les rappels pour reprendre rendez-vous ?", a: "Vous choisissez à quelle fréquence la plupart des animaux reviennent, par exemple toutes les 6 semaines. Après la confirmation d’un rendez-vous, le propriétaire reçoit automatiquement un courriel une semaine avant la date prévue, avec un bouton pour réserver. S’il réserve plus tôt, le rappel n’est pas envoyé." },
