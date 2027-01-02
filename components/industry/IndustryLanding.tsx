@@ -3,6 +3,7 @@ import JsonLd from "@/components/JsonLd";
 import LandingBeforeAfter from "@/components/LandingBeforeAfter";
 import PetFeatureColumns from "@/components/industry/PetFeatureColumns";
 import PetComparison from "@/components/pet/marketing/PetComparison";
+import { COMPARISON_EN, COMPARISON_ES } from "@/app/lib/comparisons";
 import PetFeatureCards from "@/components/pet/marketing/PetFeatureCards";
 import { CREATE_NOTE } from "@/app/lib/petFeaturePages";
 import { sitePricing, siteSetup, type MarketingSite } from "@/app/lib/marketing";
@@ -44,6 +45,9 @@ export default function IndustryLanding({
   const trialChip = freeOffer(plan);
   const isPet = industry.slug === "pet-grooming";
   const createNote = site ? site.ui.createNote : CREATE_NOTE;
+  // "How we compare" table (English and Spanish pet sites); it replaces the spotlight row there.
+  const comparison = isPet ? (!site ? COMPARISON_EN : site.id === "es-MX" ? COMPARISON_ES : null) : null;
+  const compareHref = !site ? "/pet-grooming/compare" : `${site.base}/comparar`;
 
   const faqItems = [
     ...content.faq.items,
@@ -147,16 +151,16 @@ export default function IndustryLanding({
       {isPet && <PetFeatureCards site={site} />}
 
       {/* ================= INDUSTRY-ONLY FEATURES ================= */}
-      {/* English pet grooming page: replaced by the comparison table below. */}
-      {content.spotlight && !(isPet && !site) && (
+      {/* English and Spanish pet grooming pages: replaced by the comparison table below. */}
+      {content.spotlight && !comparison && (
         <Spotlight accent={accent} spotlight={content.spotlight} site={site} />
       )}
 
       {/* Pet grooming: all features, mobile vs every groomer (app/lib/petPlans.ts) */}
       {industry.slug === "pet-grooming" && <PetFeatureColumns pricingHref={pricing} site={site} />}
 
-      {/* English pet grooming page: SimpleBookMe Pro vs MoeGo, DaySmart Pet and Gingr */}
-      {isPet && !site && <PetComparison pricingHref={pricing} setupHref={setup} />}
+      {/* SimpleBookMe Pro vs MoeGo, DaySmart Pet and Gingr (English) / AgendaPro, EasyWeek and Gespet (Spanish) */}
+      {comparison && <PetComparison data={comparison} pricingHref={pricing} setupHref={setup} fullPageHref={compareHref} />}
 
       {/* ================= WHY ================= */}
       <section className="border-y border-slate-200 bg-white">

@@ -214,6 +214,10 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
         "pet grooming shop software",
         "mobile groomer fuel saving route planner",
         "dog grooming instagram post maker",
+        "moego alternative",
+        "daysmart pet alternative",
+        "gingr alternative",
+        "pet grooming software comparison",
       ],
       ogDescription:
         "Online booking, reminders, pet profiles, invoices and a shop on your own grooming website, plus route optimization and offline mode for mobile groomers.",
@@ -338,6 +342,10 @@ export const INDUSTRY_LANDING_CONTENT: Record<IndustrySlug, IndustryLandingConte
     faq: {
       h2: "Questions groomers ask",
       items: [
+        {
+          q: "How does SimpleBookMe compare to MoeGo, DaySmart Pet or Gingr?",
+          a: "It covers the grooming essentials (online booking, reminders, pet profiles, payments, route optimization, commissions and accounting) for a fraction of their price, and your first 100 bookings are free. They offer more for big operations, like native apps, card terminals and daycare. See the side-by-side table on this page.",
+        },
         {
           q: "I already have regulars. Why do I need this?",
           a: "So they can rebook in a minute without texting you, and so their friends can find you and book the same way.",

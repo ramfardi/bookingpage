@@ -131,6 +131,8 @@ export const esMX: MarketingSite = {
         "software para peluquería canina",
         "peluquería canina",
         "sistema de citas para estética canina",
+        "alternativa a AgendaPro",
+        "comparativa software peluquería canina",
       ],
       ogDescription:
         "Citas en línea, recordatorios, fichas de mascotas, facturas y tienda en tu propio sitio de estética canina, más rutas optimizadas y modo sin conexión para groomers a domicilio.",
@@ -229,6 +231,7 @@ export const esMX: MarketingSite = {
     faq: {
       h2: "Preguntas que hacen los groomers",
       items: [
+        { q: "¿Cómo se compara con AgendaPro, EasyWeek o Gespet?", a: "Incluye lo esencial para una estética canina (citas en línea, recordatorios, fichas de mascotas, cobros, rutas a domicilio, comisiones, IVA y contabilidad) a un precio justo, y tus primeros servicios son gratis. Los otros ofrecen más en algunas cosas, como recordatorios automáticos por WhatsApp, app nativa o guardería. Mira la tabla comparativa en esta página." },
         { q: "Ya tengo clientes frecuentes. ¿Para qué lo necesito?", a: "Para que vuelvan a agendar en un minuto sin escribirte, y para que sus amigos te encuentren y agenden igual." },
         { q: "¿Puedo cobrar distinto a perros grandes o con nudos?", a: "Sí. El presupuesto usa tu propio precio para cada tamaño, más el cargo extra que definas por nudos. Los dueños lo ven antes de agendar." },
         { q: "¿Cómo funcionan los recordatorios para volver a agendar?", a: "Eliges cada cuánto regresan la mayoría de las mascotas, por ejemplo cada 6 semanas. Al confirmar una cita, el dueño recibe automáticamente un correo una semana antes de que le toque, con un botón para agendar. Si agenda antes, el recordatorio no se envía." },
